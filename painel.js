@@ -262,7 +262,7 @@
 @keyframes ppIn{from{opacity:0}}@keyframes ppPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}@keyframes ppSobe{from{transform:translateY(12px);opacity:0}}
 @keyframes ppCai{to{transform:translateY(110vh) rotate(720deg);opacity:.2}}
 @media (max-width:640px){.pp-grid{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.pp-selo svg{animation:none!important}.pp-conf{animation:none!important;display:none}.pp-obox *{animation:none!important}}`;
+`;
   function estilo() { if (typeof document === "undefined" || document.getElementById("ppCss")) return; const s = document.createElement("style"); s.id = "ppCss"; s.textContent = CSS; document.head.appendChild(s); }
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   /** Chip para a barra de cima: "Teste grátis: N dias" ou o selo + "Prime ativo". Toque abre o painel. */
