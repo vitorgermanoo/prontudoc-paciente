@@ -2,16 +2,19 @@
 (() => {
   "use strict";
   const SERVIDOR = "https://ysztktjvkdbskpsosfjp.supabase.co/functions/v1/prontudoc/site";
-  const q = new URLSearchParams(location.search), DEMO = q.has("demo"), slug = (q.get("c") || "").toLowerCase(), app = document.getElementById("app");
+  const q = new URLSearchParams(location.search), DEMO = q.has("demo"), app = document.getElementById("app");
   const el = (t, c, tx, at) => { const e = document.createElement(t); if (c) e.className = c; if (tx != null) e.textContent = tx; for (const k in at || {}) e.setAttribute(k, at[k]); return e; };
-  const TR = { cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
+  const TR = { cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", lista: "M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
   const svg = (k, n) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); for (const [a, v] of Object.entries({ viewBox: "0 0 24 24", width: n || 22, height: n || 22, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(a, v); p.setAttribute("d", TR[k]); s.appendChild(p); return s; };
   const bt = (tx, c, fn, ic) => { const b = el("button", "bt " + (c || ""), null, { type: "button" }); if (ic) b.append(svg(ic)); b.append(tx); b.onclick = fn; return b; };
   const lk = (tx, url, ic, c) => { const a = el("a", c || "bt", null, { href: url, target: "_blank", rel: "noopener noreferrer" }); if (c === "at") { const s = el("span"); s.append(svg(ic)); a.append(s, tx); } else { if (ic) a.append(svg(ic)); a.append(tx); } return a; };
   const MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"], SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
   const dt = (d) => new Date(d + "T12:00:00"), porExtenso = (d) => `${SEM[dt(d).getDay()]}, ${dt(d).getDate()} de ${MES[dt(d).getMonth()]}`;
+  let slug = (q.get("c") || "").toLowerCase(), T = ""; // T = senha da visita à área do paciente (30 minutos); fica só nesta aba
+  try { T = sessionStorage.getItem("pd-area") || ""; } catch (e) { /* navegação privada */ }
+  const guardaT = (t) => { T = t; try { t ? sessionStorage.setItem("pd-area", t) : sessionStorage.removeItem("pd-area"); } catch (e) { /* navegação privada */ } };
   let P = null, S = {}, uma = 0; // P = página da clínica; S = o que o paciente escolheu
-  const KEY = "pd-site:" + slug, meus = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }, guarda = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l.slice(-5))); } catch (e) { /* navegação privada */ } };
+  const KEY = () => "pd-site:" + slug, meus = () => { try { return JSON.parse(localStorage.getItem(KEY()) || "[]"); } catch (e) { return []; } }, guarda = (l) => { try { localStorage.setItem(KEY(), JSON.stringify(l.slice(-5))); } catch (e) { /* navegação privada */ } };
   let demoMinha = null;
 
   async function pedir(corpo, p) {
@@ -23,7 +26,7 @@
   // "Ver como fica" da Agenda: mesma página, com os horários de verdade da clínica, sem enviar nada
   async function demo(c) {
     if (!c) { let d = null; try { d = JSON.parse(localStorage.getItem("pd.site.demo") || "null"); } catch (e) { d = null; } if (!d) d = exemplo(); return Object.assign(d, { minha: demoMinha }); }
-    await new Promise((f) => setTimeout(f, 500)); if (c.acao === "desmarcar") demoMinha = null; if (["marcar", "remarcar"].includes(c.acao)) demoMinha = { id: "demo", dia: c.dia, inicio: c.inicio, vale: true };
+    await new Promise((f) => setTimeout(f, 500)); if (c.acao === "entrar") return areaDemo(); if (c.acao === "desmarcar") demoMinha = null; if (["marcar", "remarcar"].includes(c.acao)) demoMinha = { id: "demo", dia: c.dia, inicio: c.inicio, vale: true };
     return { ok: true, id: "demo", dia: c.dia || S.minha.dia, inicio: c.inicio || S.minha.inicio };
   }
   // aberta direto pelo link (?demo=1), sem a Agenda: clínica inventada. ?demo=hof mostra uma clínica com harmonização e sem aparelho
@@ -31,7 +34,13 @@
     const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }, hof = q.get("demo") === "hof";
     const dias = []; for (let n = 1; n < 22; n++) { const d = iso(n); if (dt(d).getDay() % 6) dias.push({ dia: d, vagas: ["08:00", "09:00", "10:30", "13:00", "14:30", "16:00", "17:30"].filter((x, i) => (i + n) % 4) }); }
     const mot = [["avaliacao", "Primeira consulta"], ["limpeza", "Limpeza"], ["dor", "Dor ou urgência"], ["retorno", "Continuar tratamento"], ["orto", "Aparelho"], ["estetica", "Estética"], ["protese", "Implante ou prótese"], ["outro", "Outro assunto"]];
-    return { exemplo: true, clinica: "Clínica Sorriso", cor: hof ? "#8A5A6B" : "#1E8E63", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000", horario: "Atendimento: seg a sex, 08:00 às 18:00.", motivos: mot.filter((m) => !hof || m[0] !== "orto"), hof, alertaDor: "Se tiver inchaço no rosto, febre, dificuldade para respirar ou engolir, ou sangramento que não para, procure um pronto-socorro agora.", duracao: 30, dentistas: [], hoje: iso(0), dias, porDent: {} };
+    return { exemplo: true, area: true, clinica: "Clínica Sorriso", cor: hof ? "#8A5A6B" : "#1E8E63", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000", horario: "Atendimento: seg a sex, 08:00 às 18:00.", motivos: mot.filter((m) => !hof || m[0] !== "orto"), hof, alertaDor: "Se tiver inchaço no rosto, febre, dificuldade para respirar ou engolir, ou sangramento que não para, procure um pronto-socorro agora.", duracao: 30, dentistas: [], hoje: iso(0), dias, porDent: {} };
+  }
+  // paciente inventado da demonstração
+  function areaDemo() {
+    const cons = demoMinha ? [{ dia: demoMinha.dia, inicio: demoMinha.inicio, dent: "", muda: true }] : [];
+    return { t: "demo", c: slug, nome: "Mariana", fone: true, consultas: cons, plano: { l: "pt", cor: P.cor || "#1E8E63", em: P.hoje, val: P.dias[P.dias.length - 1].dia, c: { n: P.clinica, d: "", e: P.endereco || "", t: P.telefone || "" }, tot: 3130, ds: 130, pago: 950,
+      f: [["Primeiro: aliviar a dor e tratar infecções", "", [["36", "Tratamento de canal", 850, 1, "E"]]], ["Saúde da gengiva", "", [["", "Limpeza", 180, 1, ""]]], ["Restaurações", "", [["26", "Restauração em resina (MO)", 250, 0, "R:MO"], ["15", "Restauração em resina (O)", 250, 0, "R:O"]]], ["Reabilitação", "", [["36", "Coroa de porcelana", 1600, 0, "C"]]]] } };
   }
   function cores(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#1492A8"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -60,7 +69,7 @@
     li("rel", P.horario); li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + zap }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } li("ok", P.cnpj); if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
     let m = null; if (mi) { m = el("div"); m.append(cartao(mi.dia, mi.inicio, ["Sua próxima consulta"]), bt("Mudar, confirmar ou desmarcar", "", minha)); }
     const sa = P.semAtendimento || []; if (sa.length) { const x = el("div"), t = el("div"); t.append(el("b", "", "Sem atendimento"), ...sa.slice(0, 4).map((y) => el("p", "", y))); x.append(svg("cal", 20), t); d.append(x); }
-    tela(c, m, bt(mi ? "Marcar outra consulta" : "Marcar consulta", "p", motivo, "cal"), at, d); if (m) m.style.marginBottom = "10px";
+    tela(c, m, bt(mi ? "Marcar outra consulta" : "Marcar consulta", "p", motivo, "cal"), P.area ? bt("Ver meu tratamento", "", () => { S.motivo = ""; area(); }, "lista") : null, at, d); if (m) m.style.marginBottom = "10px";
   }
   // [traço, preenchido claro]: dente com lupa, dente com a seta de volta, dois balões de conversa
   const DENTE = "M20 9c-7 0-12 5-12 12.5 0 6 2.5 9.5 3.5 15C12.7 43 13.5 54 18 54c5.5 0 3-15.5 8.5-15.5S29.5 54 35 54c4.5 0 5.3-11 6.5-17.5 1-5.5 3.5-9 3.5-15C45 14 40 9 33 9c-3 0-4.3 1.7-6.5 1.7S23 9 20 9Z";
@@ -74,16 +83,16 @@
     for (const [d, f, tr] of DES[id]) { const p = document.createElementNS(N, "path"); p.setAttribute("d", d); if (f) p.setAttribute("class", "f" + f); if (tr) { p.setAttribute("transform", tr); p.setAttribute("vector-effect", "non-scaling-stroke"); } s.append(p); } c.append(s); return c;
   }
   function motivo() {
-    // R9.44: consulta e tratamento em cima, fotos no meio, "outro" no fim. Estes três levam ícone; os outros, foto.
-    const g = el("div", "mot"), lugar = { avaliacao: -2, retorno: -1, outro: 1 };
-    for (const [id, nome] of [...P.motivos].sort((a, b) => (lugar[a[0]] || 0) - (lugar[b[0]] || 0))) { const b = el("button", "mo", null, { type: "button" }); b.append(lugar[id] ? desenho(id) : el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; dentista(); }; g.append(b); }
-    tela(topo(20, inicio), ...tit("O que você precisa?", "Escolha a opção mais parecida."), g);
+    // R9.44: consulta e tratamento em cima, fotos no meio, "outro" no fim. Estes três levam ícone (cartão menor); os outros, foto.
+    const cima = el("div", "mot mi"), g = el("div", "mot"), fim = el("div", "mot mi"), lugar = { avaliacao: -2, retorno: -1, outro: 1 };
+    for (const [id, nome] of [...P.motivos].sort((a, b) => (lugar[a[0]] || 0) - (lugar[b[0]] || 0))) { const b = el("button", "mo" + (lugar[id] ? " ic" : ""), null, { type: "button" }); b.append(lugar[id] ? desenho(id) : el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; id === "retorno" && P.area ? area() : dentista(); }; (!lugar[id] ? g : lugar[id] < 0 ? cima : fim).append(b); }
+    tela(topo(20, inicio), ...tit("O que você precisa?", "Escolha a opção mais parecida."), ...[cima, g, fim].filter((x) => x.firstChild));
   }
-  const antesDoDia = () => (S.mudar ? minha() : (P.dentistas || []).length > 1 ? dentista() : motivo());
+  const antesDoDia = () => (S.mudar ? (S.minha.area ? area() : minha()) : (P.dentistas || []).length > 1 ? dentista() : S.area ? area() : motivo());
   function dentista() {
     if ((P.dentistas || []).length < 2) return dia();
     const l = [{ id: "", nome: "Primeiro horário livre" }].concat(P.dentistas).map((d) => { const b = el("button", "de", null, { type: "button" }), s = el("span"); if (d.id) s.textContent = iniciais(d.nome); else s.append(svg("rel")); b.append(s, d.nome); b.onclick = () => { S.dent = d.id; S.dentT = d.id ? d.nome : ""; S.dia = ""; dia(); }; return b; });
-    tela(topo(40, motivo), S.motivo === "dor" ? aviso(P.alertaDor, true) : null, ...tit("Com quem você quer passar?"), ...l);
+    tela(topo(40, S.area ? area : motivo), S.motivo === "dor" ? aviso(P.alertaDor, true) : null, ...tit("Com quem você quer passar?"), ...l);
   }
   function dia(msg) {
     const lista = (S.dent && P.porDent[S.dent]) || P.dias || [], livre = new Map(lista.map((d) => [d.dia, d.vagas]));
@@ -113,8 +122,9 @@
     return f;
   }
   /** Envia uma vez só: o botão trava enquanto espera, e o erro aparece perto dele. */
-  async function enviar(b, onde, fn) { const t = b.textContent; onde.querySelectorAll(".aviso.ruim.e").forEach((x) => x.remove()); b.disabled = true; b.textContent = "Só um instante…"; try { await fn(); } catch (e) { if (e.status === 409) { try { await abrir(); } catch (x) { /* mostra o erro mesmo assim */ } if (S.dia && b.isConnected) return dia(e.message); } const a = aviso(e.message, true); a.classList.add("e"); b.before(a); a.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.disabled = false; b.textContent = t; } }
+  async function enviar(b, onde, fn) { const t = b.textContent; onde.querySelectorAll(".aviso.ruim.e").forEach((x) => x.remove()); b.disabled = true; b.textContent = "Só um instante…"; try { await fn(); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(e.message); } if (e.status === 409) { try { await abrir(); } catch (x) { /* mostra o erro mesmo assim */ } if (S.dia && b.isConnected) return dia(e.message); } const a = aviso(e.message, true); a.classList.add("e"); b.before(a); a.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.disabled = false; b.textContent = t; } }
   function dados() {
+    if (S.area) { const x = el("div"), b = bt("Confirmar consulta", "p", () => enviar(b, x, async () => { const r = await pedir({ acao: "marcar", t: T, motivo: "retorno", dent: S.dent || "", dia: S.dia, inicio: S.hora, aceite: true }); lembrar(r); pronto("Consulta marcada!", "A clínica já recebeu. Até lá!"); })); x.append(b, bt("Escolher outro horário", "sutil", () => dia())); return tela(topo(85, () => dia()), ...tit("Confirma?"), cartao(S.dia, S.hora, ["Continuar tratamento", S.dentT]), x); }
     const f = formulario("Quer contar algo? (opcional)"), b = bt("Confirmar consulta", "p"); b.type = "submit"; f.append(b);
     f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => { const r = await pedir(Object.assign({ acao: "marcar", motivo: S.motivo, dent: S.dent || "", dia: S.dia, inicio: S.hora }, f.ler())); lembrar(r); pronto("Consulta marcada!", "A clínica já recebeu. Até lá!"); }); };
     tela(topo(85, () => dia()), ...tit("Falta pouco"), cartao(S.dia, S.hora, [S.motivoT, S.dentT]), f);
@@ -128,21 +138,62 @@
     const apple = lk("Salvar no iPhone ou outro calendário", "data:text/calendar;charset=utf-8," + encodeURIComponent(ics), "cal"); apple.download = "consulta.ics"; apple.removeAttribute("target");
     tela(f, cartao(m.dia, m.inicio, [P.clinica, P.endereco]), lk("Salvar no Google Agenda", "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Dentista · " + P.clinica, dates: `${d}T${h(m.inicio)}/${d}T${h(fim)}`, location: P.endereco || "" }), "cal"), apple, cp, bt("Voltar ao início", "sutil", recarregar));
   }
+  // a consulta marcada neste aparelho tem código; a que vem da área é achada pelo dia e hora dentro da ficha do paciente
+  const qual = (m) => (m.area ? { t: T, de_dia: m.dia, de_inicio: m.inicio } : { p: m.id });
   function minha() {
-    S.mudar = false; const m = S.minha, x = el("div"), c = bt("Confirmar presença", "p", () => enviar(c, x, async () => { await pedir({ acao: "confirmar", p: m.id }); c.textContent = "Presença confirmada"; }), "ok");
+    S.mudar = false; const m = S.minha, x = el("div"), c = bt("Confirmar presença", "p", () => enviar(c, x, async () => { await pedir(Object.assign({ acao: "confirmar" }, qual(m))); c.textContent = "Presença confirmada"; }), "ok");
     x.append(c, bt("Mudar o dia ou o horário", "", () => { S.mudar = true; S.dent = ""; S.dia = ""; dia(); }, "cal"), bt("Desmarcar", "sutil fora", desmarcar)); tela(topo(100, inicio), ...tit("Sua consulta"), cartao(m.dia, m.inicio, [P.clinica]), x);
   }
   function confirmaMudar() {
-    const m = S.minha, x = el("div"), b = bt("Confirmar a mudança", "p", () => enviar(b, x, async () => { S.antigo = m.id; const r = await pedir({ acao: "remarcar", p: m.id, dia: S.dia, inicio: S.hora }); lembrar(r); S.mudar = false; pronto("Consulta mudou!", "A clínica já recebeu o novo horário."); })); x.append(b, bt("Escolher outro", "sutil", () => dia()));
+    const m = S.minha, x = el("div"), b = bt("Confirmar a mudança", "p", () => enviar(b, x, async () => { S.antigo = m.id; const r = await pedir(Object.assign({ acao: "remarcar", dia: S.dia, inicio: S.hora }, qual(m))); lembrar(r); S.mudar = false; pronto("Consulta mudou!", "A clínica já recebeu o novo horário."); })); x.append(b, bt("Escolher outro", "sutil", () => dia()));
     tela(topo(85, () => dia()), ...tit("Novo horário", `Antes: ${porExtenso(m.dia)}, às ${m.inicio}.`), cartao(S.dia, S.hora, [P.clinica]), x);
   }
   function desmarcar() {
-    const m = S.minha, x = el("div"), [l, o] = campo("Quer contar o motivo? (opcional)", { maxlength: 120, rows: 3 }, "textarea"), b = bt("Sim, desmarcar", "fora", () => enviar(b, x, async () => { await pedir({ acao: "desmarcar", p: m.id, obs: o.value }); if (!DEMO) guarda(meus().filter((i) => i !== m.id)); S.minha = null; tela(...tit("Consulta desmarcada", "Obrigado por avisar. Quando quiser, é só marcar de novo."), bt("Marcar outro dia", "p", motivo, "cal"), bt("Voltar ao início", "sutil", recarregar)); }));
-    x.append(l, bt("Prefiro só mudar o dia", "p", () => { S.mudar = true; S.dent = ""; S.dia = ""; dia(); }, "cal"), b); tela(topo(100, minha), ...tit("Desmarcar a consulta?"), cartao(m.dia, m.inicio, [P.clinica]), x);
+    const m = S.minha, x = el("div"), [l, o] = campo("Quer contar o motivo? (opcional)", { maxlength: 120, rows: 3 }, "textarea"), b = bt("Sim, desmarcar", "fora", () => enviar(b, x, async () => { await pedir(Object.assign({ acao: "desmarcar", obs: o.value }, qual(m))); if (!DEMO) guarda(meus().filter((i) => i !== m.id)); S.minha = null; tela(...tit("Consulta desmarcada", "Obrigado por avisar. Quando quiser, é só marcar de novo."), bt("Marcar outro dia", "p", motivo, "cal"), bt("Voltar ao início", "sutil", recarregar)); }));
+    x.append(l, bt("Prefiro só mudar o dia", "p", () => { S.mudar = true; S.dent = ""; S.dia = ""; dia(); }, "cal"), b); tela(topo(100, m.area ? area : minha), ...tit("Desmarcar a consulta?"), cartao(m.dia, m.inicio, [P.clinica]), x);
   }
-  async function abrir() { const l = meus(), p = q.get("p") || l[l.length - 1] || ""; P = await pedir(null, S.minha ? S.minha.id : p); S.minha = P.minha && P.minha.vale ? P.minha : null; if (S.minha && !DEMO && !l.includes(S.minha.id)) guarda(l.concat(S.minha.id)); }
+  // ------------------------------------------------------------ R9.45 · área do paciente: CPF e nascimento
+  const so = (t) => t.replace(/\D/g, "");
+  function entrar(msg, clinicas) {
+    const f = el("form"), [lc, cpf] = campo("CPF", { inputmode: "numeric", autocomplete: "off", maxlength: 14, placeholder: "000.000.000-00" }), [ln, nasc] = campo("Data de nascimento", { inputmode: "numeric", autocomplete: "bday", maxlength: 10, placeholder: "dd/mm/aaaa" }), b = bt("Entrar", "p");
+    cpf.oninput = () => { cpf.value = so(cpf.value).slice(0, 11).replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2").replace(/(\.\d{3})(\d{1,2})$/, "$1-$2"); if (so(cpf.value).length === 11 && !nasc.value) nasc.focus(); };
+    nasc.oninput = () => { nasc.value = so(nasc.value).slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2"); };
+    b.type = "submit"; f.noValidate = true; f.append(lc, ln, b);
+    f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => {
+      if (so(cpf.value).length !== 11) { cpf.focus(); throw new Error("Confira o CPF: são 11 números."); } const [d, m, a] = nasc.value.split("/"), iso = `${a}-${m}-${d}`, x = new Date(iso + "T12:00:00");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(x) || x.getDate() !== +d || x > new Date()) { nasc.focus(); throw new Error("Confira a data de nascimento: dia, mês e ano."); }
+      const vai = async (c) => { const r = await pedir(Object.assign({ acao: "entrar", cpf: so(cpf.value), nasc: iso }, { c })); if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
+    }); };
+    tela(P ? topo(50, S.motivo ? motivo : inicio) : null, ...tit("Seu tratamento", "Entre com os dados que você informou na clínica."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Usamos estes dados só para encontrar a sua ficha."), P && zapDe() ? falar("bt sutil") : null);
+  }
+  // o mesmo paciente em mais de uma clínica do Prontudoc
+  function escolher(l, vai) { tela(...tit("Qual clínica?", "Você é paciente em mais de uma."), ...l.map((x) => { const b = el("button", "de", null, { type: "button" }), s = el("span", "", iniciais(x.nome)); b.append(s, x.nome); b.onclick = () => vai(x.c).catch((e) => entrar(e.message)); return b; })); }
+  async function chegou(r) { guardaT(r.t); if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } mostrarArea(r); }
+  async function area() { if (!T) return entrar(); try { await chegou(await pedir({ acao: "entrar", t: T })); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(); } entrar(e.message); } }
+  const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug);
+  function mostrarArea(r) {
+    S = { minha: S.minha, area: true, motivo: "retorno", motivoT: "Continuar tratamento" }; history.replaceState(null, "", endereco() + "#area");
+    const o = el("div", "saud"), sair = el("button", "", "Sair", { type: "button" }); sair.onclick = () => { guardaT(""); history.replaceState(null, "", endereco()); inicio(); }; o.append(el("h2", "tit", "Olá, " + r.nome + "!"), sair);
+    const marcar = bt(r.consultas.length ? "Marcar outra consulta" : "Marcar consulta", "p", () => { S.mudar = false; S.dent = ""; S.dia = ""; r.fone ? dentista() : falaFone(); }, "cal"), x = [];
+    for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, area: true }; k.append(cartao(c.dia, c.inicio, [c.dent])); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } x.push(k); }
+    // sem telefone na ficha a clínica não teria como avisar: marca pelo caminho comum, que pede nome e celular
+    const falaFone = () => { S.area = false; dentista(); };
+    tela(topo(100, inicio), o, x.length ? el("h3", "sec", x.length > 1 ? "Próximas consultas" : "Próxima consulta") : null, ...x, marcar, el("h3", "sec", "Plano de tratamento"), planoDe(r.plano));
+  }
+  const din = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  function planoDe(D) {
+    const p = el("div", "pl"); if (!D || !(D.f || []).length) { p.append(el("p", "", "A clínica ainda não lançou o seu plano. Depois da consulta ele aparece aqui.")); return p; }
+    const t = D.f.flatMap((x) => x[2]), ok = t.filter((x) => x[3]).length, q = el("div", "q"), b = el("div", "barra", null, { role: "progressbar", "aria-label": "Tratamento feito", "aria-valuenow": ok, "aria-valuemin": 0, "aria-valuemax": t.length }), i = el("i"); i.style.width = (ok / t.length) * 100 + "%"; b.append(i); q.append(el("span", "", ok === t.length ? "Tratamento concluído" : "Andamento"), el("span", "", `${ok} de ${t.length}`)); p.append(q, b);
+    for (const [nome, , its] of D.f) { const u = el("ul"); for (const y of its) { const l = el("li", y[3] ? "ft" : ""), m = el("i"); if (y[3]) m.append(svg("ok", 12)); l.append(m, el("span", "", (y[0] ? "Dente " + y[0] + ": " : "") + y[1] + (y[3] ? " (feito)" : ""))); u.append(l); } p.append(el("h4", "", nome), u); }
+    const v = el("div", "vs"), li = (k, n, forte) => { const l = el("div"); l.append(el("span", "", k), el(forte ? "b" : "span", "", n)); v.append(l); }, falta = Math.max(0, D.tot - (D.ds || 0) - (D.pago || 0));
+    if (D.tot > 0) { li("Total", din(D.tot)); if (D.ds) li("Desconto", "− " + din(D.ds)); if (D.pago) li("Já pago", din(D.pago)); li(falta ? "Falta" : "Tudo pago", din(falta), true); p.append(v); }
+    const u8 = new TextEncoder().encode(JSON.stringify(D)); let s = ""; for (const y of u8) s += String.fromCharCode(y); const a = lk("Ver na minha boca", "index.html#d=" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "ir"); a.removeAttribute("target"); if (!v.isConnected && !(D.tot > 0)) a.style.marginTop = "14px"; p.append(a); return p;
+  }
+  async function abrir() { if (S.minha && S.minha.area) { P = await pedir(); return; } const l = meus(), p = q.get("p") || l[l.length - 1] || ""; P = await pedir(null, S.minha ? S.minha.id : p); S.minha = P.minha && P.minha.vale ? P.minha : null; if (S.minha && !DEMO && !l.includes(S.minha.id)) guarda(l.concat(S.minha.id)); }
   async function recarregar() {
-    try { await abrir(); cores(P.cor); document.title = "Marcar consulta · " + P.clinica; inicio(); } catch (e) { tela(...tit("Não deu para abrir", e.message), bt("Tentar de novo", "p", () => location.reload())); }
+    if (S.minha && S.minha.area) S.minha = null;
+    if (!slug && !DEMO) return entrar(); // link sem clínica: o paciente entra e o Prontudoc acha a clínica dele
+    try { await abrir(); cores(P.cor); document.title = "Marcar consulta · " + P.clinica; location.hash === "#area" && T ? area() : inicio(); } catch (e) { tela(...tit("Não deu para abrir", e.message), bt("Tentar de novo", "p", () => location.reload())); }
   }
   if (DEMO) document.body.prepend(el("div", "demo", "Demonstração: nada é enviado e nada é marcado."));
   recarregar();
