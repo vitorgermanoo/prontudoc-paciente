@@ -31,7 +31,7 @@
     const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }, hof = q.get("demo") === "hof";
     const dias = []; for (let n = 1; n < 22; n++) { const d = iso(n); if (dt(d).getDay() % 6) dias.push({ dia: d, vagas: ["08:00", "09:00", "10:30", "13:00", "14:30", "16:00", "17:30"].filter((x, i) => (i + n) % 4) }); }
     const mot = [["avaliacao", "Primeira consulta"], ["limpeza", "Limpeza"], ["dor", "Dor ou urgência"], ["retorno", "Continuar tratamento"], ["orto", "Aparelho"], ["estetica", "Estética"], ["protese", "Implante ou prótese"], ["outro", "Outro assunto"]];
-    return { clinica: "Clínica Sorriso", cor: hof ? "#8A5A6B" : "#1E8E63", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000", horario: "Atendimento: seg a sex, 08:00 às 18:00.", motivos: mot.filter((m) => !hof || m[0] !== "orto"), hof, alertaDor: "Se tiver inchaço no rosto, febre, dificuldade para respirar ou engolir, ou sangramento que não para, procure um pronto-socorro agora.", duracao: 30, dentistas: [], hoje: iso(0), dias, porDent: {} };
+    return { exemplo: true, clinica: "Clínica Sorriso", cor: hof ? "#8A5A6B" : "#1E8E63", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000", horario: "Atendimento: seg a sex, 08:00 às 18:00.", motivos: mot.filter((m) => !hof || m[0] !== "orto"), hof, alertaDor: "Se tiver inchaço no rosto, febre, dificuldade para respirar ou engolir, ou sangramento que não para, procure um pronto-socorro agora.", duracao: 30, dentistas: [], hoje: iso(0), dias, porDent: {} };
   }
   function cores(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#1492A8"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -47,20 +47,36 @@
   const tit = (t, s) => [el("h2", "tit", t), s ? el("p", "sub", s) : null];
   function cartao(d, h, linhas) { const r = el("div", "res"), x = el("div", "dt"), t = el("div"); x.append(el("b", "", String(dt(d).getDate())), el("small", "", MES[dt(d).getMonth()].slice(0, 3))); t.append(el("h3", "", `${SEM[dt(d).getDay()].replace(/^./, (l) => l.toUpperCase())}, às ${h}`)); for (const l of linhas.filter(Boolean)) t.append(el("p", "", l)); r.append(x, t); return r; }
 
+  const zapDe = () => { const n = String(P.telefone || "").split(/[·\/,;|]| e /)[0].replace(/\D/g, ""); return n && (n.length > 11 ? n : "55" + n); };
+  /** Abre a conversa com a clínica no WhatsApp. */
+  function falar(c) { const a = lk("Falar com a clínica", "https://wa.me/" + zapDe(), "chat", c); if (P.exemplo) a.onclick = (e) => { e.preventDefault(); if (!document.querySelector(".aviso.z")) { const v = aviso("Aqui abre o WhatsApp da clínica. Nesta demonstração o número é inventado."); v.classList.add("z"); a.parentNode.after(v); } }; return a; }
   function inicio() {
     S = { minha: S.minha }; const c = el("header", "capa"); c.append(marca("logo"), el("h1", "", P.clinica), el("p", "", "Marque sua consulta em menos de um minuto."));
-    const at = el("div", "atalhos"), zap = String(P.telefone || "").split(/[·\/,;|]| e /)[0].replace(/\D/g, ""), a = (ic, t, fn) => { const b = el("button", "at", null, { type: "button" }), s = el("span"); s.append(svg(ic)); b.append(s, t); b.onclick = fn; return b; };
+    const at = el("div", "atalhos"), zap = zapDe();
     const mi = S.minha && S.minha.vale && S.minha.dia >= P.hoje ? S.minha : null;
     if (P.endereco) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at"));
-    at.append(a("chat", "Falar com a clínica", falar));
+    if (zapDe()) at.append(falar("at"));
     const d = el("div", "dados"), li = (ic, t) => { if (!t) return; const l = el("div"); l.append(svg(ic, 20), el("span", "", t)); d.append(l); };
-    li("rel", P.horario); li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + (zap.length > 11 ? zap : "55" + zap) }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } li("ok", P.cnpj); if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
+    li("rel", P.horario); li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + zap }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } li("ok", P.cnpj); if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
     let m = null; if (mi) { m = el("div"); m.append(cartao(mi.dia, mi.inicio, ["Sua próxima consulta"]), bt("Mudar, confirmar ou desmarcar", "", minha)); }
     const sa = P.semAtendimento || []; if (sa.length) { const x = el("div"), t = el("div"); t.append(el("b", "", "Sem atendimento"), ...sa.slice(0, 4).map((y) => el("p", "", y))); x.append(svg("cal", 20), t); d.append(x); }
     tela(c, m, bt(mi ? "Marcar outra consulta" : "Marcar consulta", "p", motivo, "cal"), at, d); if (m) m.style.marginBottom = "10px";
   }
+  // [traço, preenchido claro]: dente com lupa, dente com a seta de volta, dois balões de conversa
+  const DENTE = "M20 9c-7 0-12 5-12 12.5 0 6 2.5 9.5 3.5 15C12.7 43 13.5 54 18 54c5.5 0 3-15.5 8.5-15.5S29.5 54 35 54c4.5 0 5.3-11 6.5-17.5 1-5.5 3.5-9 3.5-15C45 14 40 9 33 9c-3 0-4.3 1.7-6.5 1.7S23 9 20 9Z";
+  const DES = {
+    avaliacao: [[DENTE, 1], ["M57 41a10.5 10.5 0 1 1-21 0 10.5 10.5 0 0 1 21 0Z", 2], ["m54 48.5 7 7.5"], ["M52 8v9M47.5 12.5h9"]],
+    retorno: [[DENTE, 1, "translate(16.3 15.5) scale(.6)"], ["M54.5 21A25 25 0 1 0 57 33"], ["M56 10v11.5H44.5"]],
+    outro: [["M12 8h28a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H22l-9 8v-8h-1a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6Z", 1], ["M53 24a6 6 0 0 1 5 6v14a6 6 0 0 1-6 6h-1v8l-9-8H31a6 6 0 0 1-5-3"], ["M17 21h.01M26 21h.01M35 21h.01"]]
+  };
+  function desenho(id) {
+    const N = "http://www.w3.org/2000/svg", c = el("i", "il", null, { "aria-hidden": "true" }), s = document.createElementNS(N, "svg"); s.setAttribute("viewBox", "0 0 64 64");
+    for (const [d, f, tr] of DES[id]) { const p = document.createElementNS(N, "path"); p.setAttribute("d", d); if (f) p.setAttribute("class", "f" + f); if (tr) { p.setAttribute("transform", tr); p.setAttribute("vector-effect", "non-scaling-stroke"); } s.append(p); } c.append(s); return c;
+  }
   function motivo() {
-    const g = el("div", "mot"); for (const [id, nome] of P.motivos) { const b = el("button", "mo", null, { type: "button" }); b.append(el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; dentista(); }; g.append(b); }
+    // R9.44: consulta e tratamento em cima, fotos no meio, "outro" no fim. Estes três levam ícone; os outros, foto.
+    const g = el("div", "mot"), lugar = { avaliacao: -2, retorno: -1, outro: 1 };
+    for (const [id, nome] of [...P.motivos].sort((a, b) => (lugar[a[0]] || 0) - (lugar[b[0]] || 0))) { const b = el("button", "mo", null, { type: "button" }); b.append(lugar[id] ? desenho(id) : el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; dentista(); }; g.append(b); }
     tela(topo(20, inicio), ...tit("O que você precisa?", "Escolha a opção mais parecida."), g);
   }
   const antesDoDia = () => (S.mudar ? minha() : (P.dentistas || []).length > 1 ? dentista() : motivo());
@@ -71,7 +87,7 @@
   }
   function dia(msg) {
     const lista = (S.dent && P.porDent[S.dent]) || P.dias || [], livre = new Map(lista.map((d) => [d.dia, d.vagas]));
-    if (!lista.length) return tela(topo(60, antesDoDia), ...tit("Sem horários livres agora", "Deixe uma mensagem e a clínica fala com você."), bt("Falar com a clínica", "p", falar, "chat"));
+    if (!lista.length) return tela(topo(60, antesDoDia), ...tit("Sem horários livres agora", zapDe() ? "Chame a clínica no WhatsApp para ver um encaixe." : "Tente de novo mais tarde."), zapDe() ? falar("bt p") : null);
     const cx = el("div", "cx"), hs = el("div"), meses = [...new Set(lista.map((d) => d.dia.slice(0, 7)))]; if (!livre.has(S.dia)) S.dia = lista[0].dia; let mi = meses.indexOf(S.dia.slice(0, 7));
     const horas = () => {
       hs.replaceChildren(); const v = livre.get(S.dia) || []; const t = el("h3", "", porExtenso(S.dia).replace(/^./, (l) => l.toUpperCase())); t.style.cssText = "margin-top:22px;font-size:18px"; hs.append(t);
@@ -87,13 +103,13 @@
     cal(); horas(); tela(topo(60, antesDoDia), msg ? aviso(msg, true) : null, !S.mudar && S.motivo === "dor" && (P.dentistas || []).length < 2 ? aviso(P.alertaDor, true) : null, ...tit(S.mudar ? "Para quando você quer mudar?" : "Escolha o dia e o horário"), cx, hs);
   }
   const campo = (r, at, tag) => { const l = el("label", "f"), i = el(tag || "input", "", null, at); l.append(el("span", "", r), i); return [l, i]; };
-  function formulario(rotObs, obrig) {
-    const f = el("form"), [ln, nome] = campo("Nome completo", { autocomplete: "name", maxlength: 80, required: "", placeholder: "Nome e sobrenome" }), [lt, tel] = campo("Celular com DDD", { type: "tel", autocomplete: "tel-national", inputmode: "tel", maxlength: 16, required: "", placeholder: "(11) 90000-0000" }), [lo, obs] = campo(rotObs, Object.assign({ maxlength: obrig ? 300 : 120, rows: 3 }, obrig ? { required: "" } : {}), "textarea");
+  function formulario(rotObs) {
+    const f = el("form"), [ln, nome] = campo("Nome completo", { autocomplete: "name", maxlength: 80, required: "", placeholder: "Nome e sobrenome" }), [lt, tel] = campo("Celular com DDD", { type: "tel", autocomplete: "tel-national", inputmode: "tel", maxlength: 16, required: "", placeholder: "(11) 90000-0000" }), [lo, obs] = campo(rotObs, { maxlength: 120, rows: 3 }, "textarea");
     tel.oninput = () => { const d = tel.value.replace(/\D/g, "").replace(/^55(?=\d{10})/, "").slice(0, 11); tel.value = d.length < 3 ? d : `(${d.slice(0, 2)}) ` + (d.length < 7 ? d.slice(2) : d.slice(2, d.length - 4) + "-" + d.slice(-4)); };
     nome.value = S.nome || ""; tel.value = S.tel || ""; obs.value = S.obs || "";
     const isca = el("input", "isca", null, { tabindex: "-1", autocomplete: "off", "aria-hidden": "true", name: "site" }), ac = el("label", "ac"), ck = el("input", "", null, { type: "checkbox", required: "" }); ac.append(ck, el("span", "", "Autorizo " + P.clinica + " a usar meu nome e telefone para este atendimento e para me lembrar da consulta."));
     f.append(ln, lt, lo, isca, ac); f.noValidate = true;
-    f.ler = () => { S.nome = nome.value.trim(); S.tel = tel.value; S.obs = obs.value.trim(); if (!/\S{2,}\s+\S/.test(S.nome)) { nome.focus(); throw new Error("Escreva o nome e o sobrenome."); } if (tel.value.replace(/\D/g, "").length < 10) { tel.focus(); throw new Error("Confira o celular com DDD."); } if (obrig && !S.obs) { obs.focus(); throw new Error("Escreva a sua mensagem."); } if (!ck.checked) { ck.focus(); throw new Error("Marque a autorização para continuar."); } return { nome: S.nome, telefone: S.tel, obs: S.obs, aceite: true, site: isca.value }; };
+    f.ler = () => { S.nome = nome.value.trim(); S.tel = tel.value; S.obs = obs.value.trim(); if (!/\S{2,}\s+\S/.test(S.nome)) { nome.focus(); throw new Error("Escreva o nome e o sobrenome."); } if (tel.value.replace(/\D/g, "").length < 10) { tel.focus(); throw new Error("Confira o celular com DDD."); } if (!ck.checked) { ck.focus(); throw new Error("Marque a autorização para continuar."); } return { nome: S.nome, telefone: S.tel, obs: S.obs, aceite: true, site: isca.value }; };
     return f;
   }
   /** Envia uma vez só: o botão trava enquanto espera, e o erro aparece perto dele. */
@@ -123,11 +139,6 @@
   function desmarcar() {
     const m = S.minha, x = el("div"), [l, o] = campo("Quer contar o motivo? (opcional)", { maxlength: 120, rows: 3 }, "textarea"), b = bt("Sim, desmarcar", "fora", () => enviar(b, x, async () => { await pedir({ acao: "desmarcar", p: m.id, obs: o.value }); if (!DEMO) guarda(meus().filter((i) => i !== m.id)); S.minha = null; tela(...tit("Consulta desmarcada", "Obrigado por avisar. Quando quiser, é só marcar de novo."), bt("Marcar outro dia", "p", motivo, "cal"), bt("Voltar ao início", "sutil", recarregar)); }));
     x.append(l, bt("Prefiro só mudar o dia", "p", () => { S.mudar = true; S.dent = ""; S.dia = ""; dia(); }, "cal"), b); tela(topo(100, minha), ...tit("Desmarcar a consulta?"), cartao(m.dia, m.inicio, [P.clinica]), x);
-  }
-  function falar() {
-    const f = formulario("Sua mensagem", true), b = bt("Enviar para a clínica", "p"); b.type = "submit"; f.append(b);
-    f.onsubmit = (e) => { e.preventDefault(); S.dia = ""; enviar(b, f, async () => { await pedir(Object.assign({ acao: "mensagem" }, f.ler())); S.obs = ""; tela(...tit("Mensagem enviada", "A clínica vai responder no seu celular."), bt("Voltar ao início", "p", inicio)); }); };
-    tela(topo(50, inicio), ...tit("Falar com a clínica", "A equipe responde no celular que você deixar aqui."), f);
   }
   async function abrir() { const l = meus(), p = q.get("p") || l[l.length - 1] || ""; P = await pedir(null, S.minha ? S.minha.id : p); S.minha = P.minha && P.minha.vale ? P.minha : null; if (S.minha && !DEMO && !l.includes(S.minha.id)) guarda(l.concat(S.minha.id)); }
   async function recarregar() {

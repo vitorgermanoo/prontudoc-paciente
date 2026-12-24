@@ -10,4 +10,9 @@ window.PDMarca = (D, m) => {
   if (D.demo && !document.querySelector(".demo")) document.body.prepend(el("div", "demo", "Demonstração: nada é enviado."));
   return capa;
 };
-PDMarca.exemplo = { demo: true, t: "", k: "", n: "Ana", q: "Ana Exemplo", d: "Anamnese", c: "Clínica Sorriso", cor: "#1E8E63", m: { dentista: "Dra. Marina Exemplo", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000" } }; // assinar.html#demo e anamnese.html#demo
+PDMarca.exemplo = { demo: true, t: "", k: "", n: "Ana", q: "Ana Exemplo", d: "Orçamento odontológico", c: "Clínica Sorriso", cor: "#1E8E63", m: { dentista: "Dra. Marina Exemplo", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000" },
+  x: { titulo: "Orçamento odontológico", codigo: "EXEMPLO", linhas: ["Paciente: Ana Exemplo · nascimento 10/05/1990.", "Profissional: Dra. Marina Exemplo.", "Emitido em 05/01, válido por 15 dias."], itens: [
+    { t: "Opção A · Implante com coroa · R$ 4.200,00 (recomendada)", p: ["Vantagens: não mexe nos dentes vizinhos e é a opção mais parecida com o dente natural.", "Limitações, riscos e manutenção: precisa de cirurgia e de alguns meses de cicatrização. Pede limpeza e revisão."], l: ["Dente 36 · Implante · R$ 2.600,00", "Dente 36 · Coroa sobre implante · R$ 1.600,00"] },
+    { t: "Opção B · Ponte fixa · R$ 2.900,00", p: ["Vantagens: fica pronta mais rápido e não precisa de cirurgia.", "Limitações, riscos e manutenção: desgasta os dentes vizinhos."], l: ["Dentes 35 a 37 · Ponte fixa de 3 elementos · R$ 2.900,00"] },
+    { t: "Escolha do paciente: opção A · Implante com coroa", p: ["Total dos itens aceitos agora: R$ 4.200,00."] },
+    { t: "Declaração", p: ["Li as opções, entendi as diferenças, os riscos e a manutenção, e escolho a opção acima."] }] } }; // assinar.html#demo e anamnese.html#demo

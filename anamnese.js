@@ -28,15 +28,15 @@
   const codigo = async (o) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(o))))].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 16).toUpperCase();
   /** Depois de responder: assinar agora ou na consulta. As respostas já foram enviadas. */
   function assinar(R, nome, cod) {
-    const inf = !!D.i, er = el("p", "aviso ruim", null, { role: "alert" }), ja = el("button", "bt p", "Assinar agora pelo gov.br", { type: "button" }), nao = el("button", "bt", "Não sei meu gov.br", { type: "button" }); er.hidden = true;
+    const inf = !!D.i, er = el("p", "aviso ruim", null, { role: "alert" }), ja = el("button", "bt p", "Assinar agora pelo gov.br", { type: "button" }), nao = el("button", "bt", "Assinar na consulta", { type: "button" }); er.hidden = true;
     nao.onclick = () => fim("Tudo certo, obrigado!", "Suas respostas já chegaram. Você assina no dia da consulta. Pode fechar esta página.");
     ja.onclick = async () => {
-      if (D.demo) { location.href = "assinar.html#demo"; return; }
+      if (D.demo) { sessionStorage.setItem("pd.texto.demo", JSON.stringify({ titulo: "Anamnese odontológica", linhas: ["Paciente: " + nome + ".", "Profissional: Dra. Marina Exemplo."], itens: PR.folhaAnam(R, inf), codigo: "EXEMPLO" })); location.href = "assinar.html#demo=a"; return; }
       ja.disabled = true;
       try {
         if (!window.SMPdf) await new Promise((ok, ruim) => { const s = el("script", "", null, { src: "pdfdoc.js" }); s.onload = ok; s.onerror = ruim; document.head.append(s); });
-        const u = SMPdf.pdf(SMPdf.termo(Object.assign({}, G.dd, { titulo: "Anamnese odontológica", linhas: G.linhas, itens: PR.folhaAnam(R, inf), assina: nome + (inf ? " (responsável legal)" : ""), codigo: cod, data: new Date() })));
-        sessionStorage.setItem("pd.ficha." + D.g, b64(u)); // só nesta aba: some quando ela fecha
+        const txt = { titulo: "Anamnese odontológica", linhas: G.linhas, itens: PR.folhaAnam(R, inf), codigo: cod }, u = SMPdf.pdf(SMPdf.termo(Object.assign({}, G.dd, txt, { assina: nome + (inf ? " (responsável legal)" : ""), data: new Date() })));
+        sessionStorage.setItem("pd.ficha." + D.g, b64(u)); sessionStorage.setItem("pd.texto." + D.g, JSON.stringify(txt)); // só nesta aba: some quando ela fecha
         location.href = "assinar.html#s=" + b64(new TextEncoder().encode(JSON.stringify({ t: D.g, k: D.k, n: nome.split(/\s+/)[0], q: nome, d: "Anamnese", c: D.c, cor: D.cor })));
       } catch (e) { er.textContent = "Não deu para abrir a assinatura neste celular. Você assina no dia da consulta."; er.hidden = false; ja.disabled = false; }
     };

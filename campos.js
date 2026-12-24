@@ -121,7 +121,7 @@
   // R9.42: a anamnese respondida como documento, igual na ficha (pacientes.js) e no celular do paciente (portal/anamnese.js)
   const respAnam = (t, a) => t === "ta" || t === "op" ? a || "" : a && a.v ? (a.v === "s" ? "Sim" : "Não") + (a.d ? " · " + a.d : "") + (a.r ? " · Reação: " + a.r : "") : "";
   const DECL_ANAM = { t: "Declaração", p: ["Declaro que as respostas são verdadeiras e autorizo o uso destes dados de saúde no meu atendimento ou no de quem represento."] };
-  const folhaAnam = (A, inf) => (inf ? ANAMNESE_INFANTIL : ANAMNESE_ADULTO).map(([t, qs]) => ({ t, l: qs.map(([k, rot, tp]) => { const v = respAnam(tp, A[k]); return v && rot + ": " + v; }).filter(Boolean) })).filter((s) => s.l.length).concat(DECL_ANAM);
+  const folhaAnam = (A, inf) => (inf ? ANAMNESE_INFANTIL : ANAMNESE_ADULTO).map(([t, qs]) => ({ t, l: qs.map(([k, rot, tp]) => { const v = respAnam(tp, A[k]); return v && rot + (/\?$/.test(rot) ? " " : ": ") + v; }).filter(Boolean) })).filter((s) => s.l.length).concat(DECL_ANAM);
   root.SMProntuario = { respAnam, folhaAnam, DECL_ANAM, FICHA_ADULTO, FICHA_INFANTIL, ANAMNESE_ADULTO, ANAMNESE_INFANTIL, DECLARACAO, ENDO, SESSOES, CANAIS, ODONTOMETRIA, PQC, ORTO, ORTO_CONS, ARCOS, HOF, HOF_APL, REGIOES };
   if (typeof module === "object" && module && module.exports) module.exports = root.SMProntuario;
 })(typeof globalThis !== "undefined" ? globalThis : this);
