@@ -8,8 +8,8 @@
   const CFG = { url: "https://ysztktjvkdbskpsosfjp.supabase.co", chave: "sb_publishable_ugt0DI2qNcGS5-FXU29JZA_gRAC1Qrx" };
   // R9.49: painel do dono do Prontudoc. O login curto vira o e-mail da empresa (a senha nunca fica aqui) e a sessão é outra:
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
-  const DONO = { login: "adminadmin", email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
-  const ehDono = (l) => [DONO.login, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
+  const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
+  const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
   const KEY = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-dono") ? DONO.sessao : "pd.conta.sessao";
   const temChrome = () => typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
   async function ler() {
@@ -48,8 +48,9 @@
   /** Endereço para onde o link do e-mail e o Google voltam (a própria página de conta da extensão). */
   function voltaPara(extra) { try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
 
-  async function criarConta({ nome, email, senha, telefone, novidades, termos }) {
+  async function criarConta({ nome, email, senha, telefone, novidades, termos, codigo }) {
     const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: "extensao" };
+    if (codigo) dados.codigo = codigo; // cupom ou indicação: usado uma vez, ao entrar
     if (termos) { dados.termos_versao = String(termos); dados.termos_em = new Date().toISOString(); } // aceite dos Termos de Uso (versão e data)
     const j = await api("/auth/v1/signup?redirect_to=" + encodeURIComponent(voltaPara("?confirmado=1")), { corpo: { email: String(email || "").trim(), password: senha, data: dados } });
     // projeto sem confirmação de e-mail: já volta com a sessão
@@ -107,7 +108,7 @@
       catch (e) { if (e.message !== "sem-janela") throw e; fim = null; } // navegador sem a janela própria (alguns no Android): segue pela própria aba
       if (fim) { const r = await lerRetorno(fim); if (!r || r.erro) throw new Error(r && r.erro ? r.erro : nome + " não devolveu a entrada."); return true; }
     }
-    location.href = url(voltaPara());
+    window.top.location.href = url(voltaPara()); // o Google não abre dentro de um quadro (a página inicial mostra "Entrar" num)
     return false;
   }
   const google = () => oauth("google", "o Google");
@@ -346,6 +347,28 @@
     if (d > 5) return { n: "atencao", t: "Não abre há " + d + " dias" };
     return q < 5 ? { n: "atencao", t: q === 1 ? "Só 1 consulta em 30 dias" : "Só " + q + " consultas em 30 dias" } : { n: "bem", t: q + " consultas em 30 dias" };
   }
+  // R9.50: e-mails prontos. O dono pode mudar assunto e texto (config.emails); {nome}, {clinica}, {data}, {valor} e {link} são trocados na hora.
+  const FIMTX = "\n\nQualquer dúvida, é só responder este e-mail.\n\nEquipe Prontudoc";
+  const EMAILS = [
+    { id: "bem", nome: "Boas-vindas", assunto: "Bem-vindo ao Prontudoc", texto: "Olá, {nome}!\n\nSua conta está pronta e o teste vai até {data}, com tudo liberado.\n\nPara começar, siga os Primeiros passos na tela Hoje: perfil, horários e o primeiro paciente.\n\nAbrir o Prontudoc: {link}" + FIMTX },
+    { id: "t7", nome: "Falta 1 semana de teste", assunto: "Falta 1 semana do seu teste do Prontudoc", texto: "Olá, {nome}!\n\nO teste grátis do Prontudoc vai até {data}. Está dando para usar tudo o que você precisa?\n\nSe quiser, ajudamos a trazer os pacientes do sistema antigo ou a treinar a recepção." + FIMTX },
+    { id: "t3", nome: "Faltam poucos dias de teste", assunto: "Seu teste do Prontudoc acaba em {data}", texto: "Olá, {nome}!\n\nO teste grátis acaba em {data}. Para continuar sem parar a agenda, escolha o plano em “Meu plano”, no menu do seu nome.\n\nOs seus pacientes continuam guardados.\n\nAbrir o Prontudoc: {link}" + FIMTX },
+    { id: "ultimo", nome: "Último dia de teste", assunto: "Último dia do seu teste do Prontudoc", texto: "Olá, {nome}!\n\nO teste grátis do Prontudoc acaba em {data}. Responda este e-mail com o plano que você quer e deixamos tudo ligado.\n\nOs seus pacientes continuam guardados." + FIMTX },
+    { id: "fim", nome: "O teste acabou", assunto: "Seus pacientes continuam guardados no Prontudoc", texto: "Olá, {nome}!\n\nO teste grátis acabou em {data}, mas nada foi apagado. Escolha um plano e siga de onde parou.\n\nFaltou alguma coisa para a sua clínica? Conte para nós: isso nos ajuda a melhorar." + FIMTX },
+    { id: "vence", nome: "Plano perto de vencer", assunto: "Seu plano do Prontudoc vence em {data}", texto: "Olá, {nome}!\n\nO plano da {clinica} vence em {data}. O valor da próxima mensalidade é {valor}.\n\nResponda este e-mail para receber os dados do pagamento." + FIMTX },
+    { id: "venceu", nome: "Pagamento em atraso", assunto: "O plano da {clinica} venceu", texto: "Olá, {nome}!\n\nO plano venceu em {data} e o pagamento de {valor} ainda não apareceu aqui. Se já pagou, mande o comprovante e liberamos na hora.\n\nOs seus pacientes continuam guardados." + FIMTX },
+    { id: "volta", nome: "Parou de usar", assunto: "Sentimos sua falta no Prontudoc", texto: "Olá, {nome}!\n\nVimos que a {clinica} não abre o Prontudoc há alguns dias. Ficou alguma dúvida ou faltou alguma coisa?\n\nPodemos marcar 10 minutos para ajudar.\n\nAbrir o Prontudoc: {link}" + FIMTX },
+    { id: "novidade", nome: "Novidade", assunto: "Novidade no Prontudoc", texto: "Olá, {nome}!\n\nTemos uma novidade no Prontudoc:\n\n\n\nAbrir o Prontudoc: {link}" + FIMTX },
+  ];
+  /** Troca {nome} e os outros; sem nome, "Olá, !" vira "Olá!". */
+  const preencher = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] == null ? m : v[k])).replace(/, !/g, "!");
+  /** Qual e-mail faz sentido mandar hoje para esta clínica ("" = nenhum). Espera sit e saude prontos. */
+  function emailDe(c, hoje) {
+    const { s, dias: d } = c.sit;
+    if (s === "teste") return d <= 1 ? "ultimo" : d <= 3 ? "t3" : d <= 7 ? "t7" : c.criado_em && dias(String(c.criado_em).slice(0, 10), hoje) <= 3 ? "bem" : c.saude.n === "parada" ? "volta" : "";
+    if (s === "fim") return d >= -30 ? "fim" : ""; if (s === "vencido") return "venceu"; if (s === "ativo" && d <= 5) return "vence";
+    return /ativo|vitalicio/.test(s) && c.saude.n === "parada" ? "volta" : "";
+  }
   /** Quanto este gasto pesa no mês. Mensal: todo mês entre início e fim; anual: no mês do aniversário; parcelas: N meses seguidos. */
   function gastoNoMes(g, mes) {
     const ini = String(g.inicio).slice(0, 7), k = entreMeses(ini, mes); if (k < 0 || (g.fim && mes > String(g.fim).slice(0, 7))) return 0;
@@ -380,7 +403,7 @@
       if (e.estado === "novo" || (e.estado === "vendo" && x.estado !== "novo")) x.estado = e.estado; }
     return [...m.values()].map((x) => Object.assign(x, { versoes: [...x.versoes].sort() })).sort((a, b) => String(b.ultimo).localeCompare(String(a.ultimo)));
   }
-  const API = { iso, mais, maisMeses, moverMes, entreMeses, dias, precoDe, temDesconto, cobranca, situacao, receitaMensal, saude, gastoNoMes, dividir, mes, saldos, juntarErros };
+  const API = { iso, mais, maisMeses, moverMes, entreMeses, dias, precoDe, temDesconto, cobranca, situacao, receitaMensal, saude, gastoNoMes, dividir, mes, saldos, juntarErros, EMAILS, preencher, emailDe };
   root.SMDonoCalc = API; if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
@@ -403,6 +426,8 @@
       erros: [{ conta_id: "c0", marca: "a", tipo: "auto", msg: "Cannot read properties of null (reading (texto))", pagina: "agenda.html · agenda.js:412", versao: "1.5.192", aparelho: "Opera no computador", n: 7, estado: "novo", primeiro: t(-3), ultimo: t(0) }, { conta_id: "c3", marca: "a", tipo: "auto", msg: "Cannot read properties of null (reading (texto))", pagina: "agenda.html · agenda.js:412", versao: "1.5.192", aparelho: "Chrome no Android", n: 2, estado: "novo", primeiro: t(-2), ultimo: t(-1) }, { conta_id: "c1", marca: "b", tipo: "relato", msg: "O orçamento não imprime no tablet, fica uma folha em branco.", pagina: "pacientes", versao: "1.5.193", aparelho: "Chrome no Android", n: 1, estado: "vendo", primeiro: t(-1), ultimo: t(-1) }],
       avisos: [{ id: 1, conta_id: "c1", tipo: "desconto", titulo: "Você ganhou um desconto", texto: "20% de desconto até " + d(40).split("-").reverse().join("/") + ".", criado_em: t(-5), visto_em: t(-4) }],
       historico: [{ id: 1, conta_id: "c1", texto: "Desconto de 20% por 2 meses", criado_em: t(-5) }],
+      cupons: [{ codigo: "SORRISO30", tipo: "gratis", valor: 30, meses: null, limite: 50, usos: 12, validade: d(60), ativo: true }, { codigo: "CONGRESSO20", tipo: "pct", valor: 20, meses: 3, limite: null, usos: 4, validade: null, ativo: true }],
+      usos: [{ conta_id: "c1", codigo: "PD7A21F0", quem: "c0", criado_em: t(-150), premiado_em: t(-120) }, { conta_id: "c3", codigo: "PD7A21F0", quem: "c0", criado_em: t(-26), premiado_em: null }],
       cfg: { socios: [{ id: "s1", nome: "Sócio A", pct: 60 }, { id: "s2", nome: "Sócio B", pct: 40 }], imposto: 6, reserva: 10, meta: 20 } };
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -411,7 +436,7 @@
 // A tela não protege nada sozinha: quem decide o que pode ser lido é o servidor (docs/conta/11-supabase-dono.sql). Só em português: é de uso interno.
 (function () {
   "use strict";
-  const X = window.SMDonoCalc, K = window.SMConta, PL = window.SMPlanos, app = document.getElementById("app"), q = new URLSearchParams(location.search), EXT = location.protocol === "chrome-extension:";
+  const X = window.SMDonoCalc, K = window.SMConta, PL = window.SMPlanos, app = document.getElementById("app"), q = new URLSearchParams(location.search), EXT = location.protocol === "chrome-extension:" || !!window.PDWEB;
   let D = null, hoje = X.iso(new Date()), aba = "geral", mes = hoje.slice(0, 7), exemplo = q.get("exemplo") === "1", filtro = "todos", busca = "", errAba = "abertos", tabela = false;
 
   // ------------------------------------------------------------ peças
@@ -461,8 +486,8 @@
     hoje = X.iso(new Date());
     if (exemplo) D = D || window.SMDonoExemplo();
     else {
-      const [contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg] = await Promise.all([rest("rpc/dono_contas", "POST", {}), tudo("assinaturas", "conta_id"), tudo("uso", "conta_id"), tudo("avisos", "id.desc"), rest("dono_erros?select=*&order=ultimo.desc&limit=1000"), tudo("pagamentos", "data.desc,id"), tudo("gastos", "criado_em,id"), tudo("retiradas", "data.desc,id"), rest("dono_historico?select=*&order=id.desc&limit=1000"), rest("dono_config?select=c&id=eq.1")]);
-      D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg: (cfg[0] || {}).c || { socios: [] } };
+      const [contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg, cupons, usos] = await Promise.all([rest("rpc/dono_contas", "POST", {}), tudo("assinaturas", "conta_id"), tudo("uso", "conta_id"), tudo("avisos", "id.desc"), rest("dono_erros?select=*&order=ultimo.desc&limit=1000"), tudo("pagamentos", "data.desc,id"), tudo("gastos", "criado_em,id"), tudo("retiradas", "data.desc,id"), rest("dono_historico?select=*&order=id.desc&limit=1000"), rest("dono_config?select=c&id=eq.1"), tudo("cupons", "criado_em.desc,codigo"), tudo("usos", "criado_em.desc,conta_id")]);
+      D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cupons, usos, cfg: (cfg[0] || {}).c || { socios: [] } };
     }
     const A = new Map(D.assinaturas.map((a) => [a.conta_id, a])), U = new Map(D.uso.map((u) => [u.conta_id, u]));
     D.clientes = D.contas.filter((c) => !c.equipe_de).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
@@ -517,7 +542,7 @@
     const m = X.mes(D, hoje.slice(0, 7)), n = (s) => D.clientes.filter((c) => c.sit.s === s).length, pag = n("ativo"), rs = resolver(), hr = new Date().getHours();
     const kpi = (icone, cor, rot, v, sub, fn) => h("button.kpi", { type: "button", onclick: fn }, ic(icone, cor), h("span", rot), h("b", v), h("small", sub));
     const sau = ["bem", "atencao", "parada", "nova"].map((k) => [k, D.clientes.filter((c) => c.saude.n === k).length]), foramTeste = D.clientes.filter((c) => /ativo|vencido|cancelado|fim/.test(c.sit.s)).length, conv = foramTeste ? Math.round((pag + n("vencido") + n("cancelado")) / foramTeste * 100) : null, meta = Number(D.cfg.meta) || 0;
-    return [h("div.ola", h("div", h("h1", hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"), h("p", mesBR(hoje.slice(0, 7)) + " · " + plural(D.clientes.length, "conta cadastrada", "contas cadastradas")))),
+    return [h("div.ola", h("div", h("h1", hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"), h("p", mesBR(hoje.slice(0, 7)) + " · " + plural(D.clientes.length, "conta cadastrada", "contas cadastradas"))), bt("Abrir o Prontudoc", "vai", abrirPront)),
       h("div.kpis", kpi("pagar", "verde", "Receita mensal", brl(X.receitaMensal(D.clientes, PL.PLANOS, hoje)), plural(pag, "clínica pagando", "clínicas pagando"), () => { filtro = "ativo"; ir("clientes"); }), kpi("dinheiro", "azul", "Recebido no mês", brl(m.recebido), "Gastos " + brl(m.gastos + m.imposto), () => { mes = m.mes; ir("dinheiro"); }), kpi("geral", m.lucro < 0 ? "verm" : "teal", "Lucro do mês", brl(m.lucro), m.partes.map((p) => p.nome + " " + brl(p.valor)).join(" · "), () => { mes = m.mes; ir("dinheiro"); }), kpi("relogio", "amar", "Em teste grátis", String(n("teste")), n("vitalicio") ? plural(n("vitalicio"), "conta vitalícia", "contas vitalícias") : "Nenhuma conta vitalícia", () => { filtro = "teste"; ir("clientes"); })),
       h("div.duas", h("div", grafico(), cartao("Como as clínicas estão", null, h("div.saude", sau.map(([k, v]) => h("button.sau.c-" + SAU[k][1], { type: "button", onclick: () => { filtro = "s:" + k; ir("clientes"); } }, h("b", String(v)), h("span", h("i"), SAU[k][0])))), h("div.linhas", h("p", "Do teste para o plano pago", h("b", conv == null ? "Ainda sem dados" : conv + "%")), h("p", "Meta de clínicas pagando", h("b", meta ? pag + " de " + meta : "Defina em Configurações"))), meta > 0 && h("div.meta", { role: "progressbar", "aria-valuenow": pag, "aria-valuemax": meta }, h("i", { style: "width:" + Math.min(100, pag / meta * 100) + "%" })))),
         cartao("Para resolver", rs.length ? h("span.conta", String(rs.length)) : null, rs.length ? h("div.lista", rs.slice(0, 12).map(([cor, i, t, s, fn]) => h("button.lin", { type: "button", onclick: fn }, ic(i, cor), h("span.tx", h("b", t), h("small", s))))) : vazio("Tudo em dia. Nada para resolver agora.")))];
@@ -540,7 +565,7 @@
     const fecha = janela(c.rotulo, (cp) => {
       const dado = (r, v) => v && h("p", h("span", r), h("b", v)), nota = h("textarea", { rows: 3, maxlength: 2000, placeholder: "Só vocês dois veem" }); nota.value = a.nota || "";
       poe(cp, h("div.topo", chip(SIT[c.sit.s]), chip([c.saude.t, SAU[c.saude.n][1]]), h("span", prazo(c.sit))),
-        h("div.acoes", [["Registrar pagamento", "pagar", "verde", () => fPagar(c)], ["Dar desconto", "desconto", "laranja", () => fDesconto(c)], ["Dar tempo grátis", "gratis", "rosa", () => fGratis(c)], [a.situacao === "vitalicio" ? "Tirar a vitalícia" : "Conta vitalícia", "vitalicio", "roxo", () => fVitalicia(c)], ["Mudar o plano", "plano", "azul", () => fPlano(c)], ["Mandar aviso", "avisos", "teal", () => fAviso("c:" + c.id)], tel && ["WhatsApp", "zap", "verde", () => open("https://wa.me/" + (tel.length <= 11 ? "55" : "") + tel, "_blank", "noopener")], ["E-mail", "email", "azul", () => open("mailto:" + encodeURIComponent(c.email))]].filter(Boolean).map(([t, i, cor, fn]) => h("button.ac", { type: "button", onclick: fn }, ic(i, cor), t))),
+        h("div.acoes", [["Registrar pagamento", "pagar", "verde", () => fPagar(c)], ["Dar desconto", "desconto", "laranja", () => fDesconto(c)], ["Dar tempo grátis", "gratis", "rosa", () => fGratis(c)], [a.situacao === "vitalicio" ? "Tirar a vitalícia" : "Conta vitalícia", "vitalicio", "roxo", () => fVitalicia(c)], ["Mudar o plano", "plano", "azul", () => fPlano(c)], ["Mandar aviso", "avisos", "teal", () => fAviso("c:" + c.id)], tel && ["WhatsApp", "zap", "verde", () => open("https://wa.me/" + (tel.length <= 11 ? "55" : "") + tel, "_blank", "noopener")], ["E-mail", "email", "azul", () => fEmail(c)]].filter(Boolean).map(([t, i, cor, fn]) => h("button.ac", { type: "button", onclick: fn }, ic(i, cor), t))),
         h("h3", "Assinatura"), h("div.dados", dado("Plano", planoNome(a.plano) + (a.plano && a.situacao !== "vitalicio" ? " · " + (a.ciclo === "ano" ? "anual" : "mensal") : "")), dado("Próxima cobrança", /ativo|vencido/.test(c.sit.s) && brl(X.cobranca(a, PL.PLANOS, hoje)) + " em " + dBR(c.sit.ate)), dado("Válido até", !/ativo|vencido/.test(c.sit.s) && c.sit.ate && dBR(c.sit.ate)), dado("Desconto", X.temDesconto(a, hoje) && avisoDesc(a)), dado("Escolheu no cadastro", !a.plano && u.plano && planoNome(u.plano))),
         h("h3", "Contato"), h("div.dados", dado("Responsável", c.nome), dado("E-mail", c.email + (c.confirmado ? "" : " (não confirmado)")), dado("Telefone", c.telefone), dado("Endereço", [u.endereco, u.cidade].filter(Boolean).join(" · ")), dado("Conta criada em", dBR(diaDe(c.criado_em))), dado("Aceita novidades", c.novidades ? "Sim" : "Não")),
         (u.unidades || []).length > 0 && [h("h3", "Clínicas cadastradas"), h("div.dados", u.unidades.map((x) => dado(x.nome, x.endereco || "Sem endereço")))],
@@ -640,36 +665,83 @@
   function telaAvisos() {
     const m = new Map(); for (const a of D.avisos) { const k = a.titulo + "|" + a.texto + "|" + String(a.criado_em).slice(0, 16), x = m.get(k) || Object.assign({ n: 0, v: 0, ids: [] }, a); x.n++; if (a.visto_em) x.v++; x.ids.push(a.conta_id); m.set(k, x); }
     const IC = { desconto: ["desconto", "laranja"], gratis: ["gratis", "rosa"], vitalicio: ["vitalicio", "roxo"], aviso: ["avisos", "teal"] };
-    return [h("div.ola", h("h1", "Avisos"), bt("Mandar aviso", "mais", () => fAviso(), "pri")), h("section.card.sem", m.size ? h("div.lista", [...m.values()].slice(0, 100).map((a) => h("div.lin.qb", ic(...IC[a.tipo]), h("span.tx", h("b", a.titulo), h("small", a.texto)), h("span.dir", h("b", a.n === 1 ? nomeDe(a.ids[0]) : a.n + " clínicas"), h("small", (a.n === 1 ? (a.v ? "Já viu" : "Ainda não viu") : a.v + " já viram") + " · " + dBR(diaDe(a.criado_em))))))) : vazio("Nenhum aviso mandado. O aviso aparece na tela da clínica quando ela abre o Prontudoc."))];
+    return [h("section.card.sem", m.size ? h("div.lista", [...m.values()].slice(0, 100).map((a) => h("div.lin.qb", ic(...IC[a.tipo]), h("span.tx", h("b", a.titulo), h("small", a.texto)), h("span.dir", h("b", a.n === 1 ? nomeDe(a.ids[0]) : a.n + " clínicas"), h("small", (a.n === 1 ? (a.v ? "Já viu" : "Ainda não viu") : a.v + " já viram") + " · " + dBR(diaDe(a.criado_em))))))) : vazio("Nenhum aviso mandado. O aviso aparece na tela da clínica quando ela abre o Prontudoc."))];
+  }
+
+  // ------------------------------------------------------------ divulgação: avisos na tela, e-mails prontos, cupons e indicação (R9.50)
+  let divAba = "emails";
+  const APP = "https://vitorgermanoo.github.io/prontudoc-paciente/app";
+  const telaDivulgar = () => [h("div.ola", h("h1", "Divulgação"), divAba === "cupons" ? bt("Novo cupom", "mais", () => fCupom(), "pri") : divAba === "avisos" ? bt("Mandar aviso", "mais", () => fAviso(), "pri") : bt("Mudar os textos", "lapis", fTextos)), escolha([["emails", "E-mails"], ["cupons", "Cupons"], ["avisos", "Avisos"]], divAba, (v) => { divAba = v; desenhar(); }), ...(divAba === "cupons" ? telaCupons() : divAba === "avisos" ? telaAvisos() : telaEmails())];
+  const textoDe = (id) => Object.assign({}, X.EMAILS.find((m) => m.id === id), (D.cfg.emails || {})[id]);
+  const mandados = (c) => D.historico.filter((x) => x.conta_id === c.id && /^E-mail: /.test(x.texto) && diaDe(x.criado_em) >= X.mais(hoje, -20));
+  function telaEmails() {
+    const l = D.clientes.map((c) => ({ c, m: X.emailDe(c, hoje) })).filter((x) => x.m).map((x) => Object.assign(x, { foi: mandados(x.c).find((y) => y.texto === "E-mail: " + textoDe(x.m).nome) })).sort((a, b) => !!a.foi - !!b.foi || (a.c.sit.dias == null ? 99 : a.c.sit.dias) - (b.c.sit.dias == null ? 99 : b.c.sit.dias));
+    return [h("section.card.sem", l.length ? h("div.lista", l.map(({ c, m, foi }) => h("button.lin" + (foi ? ".foi" : ""), { type: "button", onclick: () => fEmail(c, m) }, ic(foi ? "ok" : "email", foi ? "verde" : { bem: "teal", venceu: "verm", volta: "amar" }[m] || "azul"), h("span.tx", h("b", c.rotulo), h("small", textoDe(m).nome)), h("span.dir", h("small", foi ? "Mandado em " + dBR(diaDe(foi.criado_em)) : prazo(c.sit)))))) : vazio("Ninguém para lembrar agora. Quem estiver com o teste ou o plano acabando aparece aqui.")), h("p.nota", "Toque na clínica: o e-mail abre pronto no Gmail, no Outlook ou no seu aplicativo. É só enviar. Sozinho, sem toque, só quando ligarmos o serviço de envio (Resend).")];
+  }
+  function fEmail(c, id) {
+    janela("E-mail para " + c.rotulo, (cp, fechar) => {
+      const s = sel(X.EMAILS.map((m) => [m.id, textoDe(m.id).nome]), id || X.emailDe(c, hoje) || "novidade"), a = inp("", { maxlength: 150 }), t = h("textarea", { rows: 9, maxlength: 3000 }), tel = String(c.telefone || "").replace(/\D/g, "");
+      const pinta = () => { const m = textoDe(s.value), v = { nome: String(c.nome || "").split(" ")[0], clinica: c.rotulo, data: dBR(c.sit.ate), valor: brl(X.cobranca(Object.assign({}, c.a, { situacao: "ativo", plano: (c.a && c.a.plano) || (c.uso && c.uso.plano) || "solo" }), PL.PLANOS, hoje)), link: APP }; a.value = X.preencher(m.assunto, v); t.value = X.preencher(m.texto, v); }; s.onchange = pinta; pinta();
+      const via = (u) => { if (u) open(u, "_blank", "noopener"); fechar(); acao(c, null, null, null, "E-mail: " + textoDe(s.value).nome).catch((e) => recado(e.message, true)); }, e = encodeURIComponent;
+      cp.append(campo("Qual e-mail", s), campo("Assunto", a), campo("Texto", t), h("h3", "Enviar por"), h("div.acoes", [["Gmail", "email", "verm", () => via(`https://mail.google.com/mail/?view=cm&fs=1&to=${e(c.email)}&su=${e(a.value)}&body=${e(t.value)}`)], ["Outlook", "email", "azul", () => via(`https://outlook.live.com/mail/0/deeplink/compose?to=${e(c.email)}&subject=${e(a.value)}&body=${e(t.value)}`)], ["Aplicativo", "email", "teal", () => via(`mailto:${e(c.email)}?subject=${e(a.value)}&body=${e(t.value.replace(/\n/g, "\r\n"))}`)], tel && ["WhatsApp", "zap", "verde", () => via(`https://wa.me/${tel.length <= 11 ? "55" : ""}${tel}?text=${e(t.value)}`)], ["Copiar", "copiar", "cinza", async () => { try { await navigator.clipboard.writeText(t.value); via(); } catch (x) { recado("Não deu para copiar.", true); } }]].filter(Boolean).map(([n, i, cor, fn]) => h("button.ac", { type: "button", onclick: fn }, ic(i, cor), n))), h("p.nota", "Sai do e-mail que estiver aberto no navegador. Ao tocar, fica marcado como mandado."));
+    });
+  }
+  function fTextos() {
+    janela("Mudar os textos", (cp) => {
+      const tx = Object.assign({}, D.cfg.emails), s = sel(X.EMAILS.map((m) => [m.id, m.nome])), a = inp("", { maxlength: 150 }), t = h("textarea", { rows: 9, maxlength: 3000 }), de = (id) => Object.assign({}, X.EMAILS.find((m) => m.id === id), tx[id]), guarda = () => { const o = X.EMAILS.find((m) => m.id === s.value); if (a.value === o.assunto && t.value === o.texto) delete tx[o.id]; else tx[o.id] = { assunto: a.value, texto: t.value }; }, pinta = () => { a.value = de(s.value).assunto; t.value = de(s.value).texto; };
+      s.onchange = pinta; a.oninput = t.oninput = guarda; pinta(); cp.append(campo("Qual e-mail", s), campo("Assunto", a), campo("Texto", t, "{nome}, {clinica}, {data}, {valor} e {link} são trocados sozinhos."), bt("Voltar ao texto original", "atual", () => { delete tx[s.value]; pinta(); }));
+      return { rot: "Salvar", fn: () => salvarCfg(Object.assign({}, D.cfg, { emails: tx })) };
+    });
+  }
+  const cupomTx = (k) => (k.tipo === "gratis" ? plural(k.valor, "dia grátis", "dias grátis") : k.valor + "% de desconto" + (k.meses ? " por " + plural(k.meses, "mês", "meses") : ", sem prazo")), copiar = async (t, ok) => { try { await navigator.clipboard.writeText(t); recado(ok); } catch (e) { recado("Não deu para copiar.", true); } };
+  function telaCupons() {
+    const muda = async (k, ativo) => { try { if (exemplo) k.ativo = ativo; else await rest("dono_cupons?codigo=eq." + encodeURIComponent(k.codigo), "PATCH", { ativo }, { Prefer: "return=minimal" }); await recarregar(); } catch (e) { recado(e.message, true); } }, ind = D.usos.filter((u) => u.quem);
+    const estado = (k) => (!k.ativo ? ["Pausado", "cinza"] : k.validade && k.validade < hoje ? ["Venceu", "cinza"] : k.limite && k.usos >= k.limite ? ["Esgotado", "amar"] : ["Valendo", "verde"]);
+    return [cartao("Cupons", null, D.cupons.length ? h("div.lista", D.cupons.map((k) => h("div.lin.qb", ic("desconto", "laranja"), h("span.tx", h("b", k.codigo), h("small", [cupomTx(k), k.usos + (k.limite ? " de " + k.limite : "") + (k.usos === 1 && !k.limite ? " uso" : " usos"), k.validade && "até " + dBR(k.validade)].filter(Boolean).join(" · "))), h("span.dir.cp-a", chip(estado(k)), icBt("Copiar o link do cupom " + k.codigo, "copiar", () => copiar(APP + "?codigo=" + k.codigo, "Link do cupom copiado.")), bt(k.ativo ? "Pausar" : "Ativar", null, () => muda(k, !k.ativo)))))) : vazio("Crie um cupom para dar dias grátis ou desconto a quem entrar com ele.")),
+      cartao("Indicações", null, ind.length ? h("div.lista", ind.map((u) => h("div.lin", ic("gratis", "rosa"), h("span.tx", h("b", nomeDe(u.quem)), h("small", "Trouxe " + nomeDe(u.conta_id) + " em " + dBR(diaDe(u.criado_em)))), h("span.dir", chip(u.premiado_em ? ["Já ganhou", "verde"] : ["Esperando pagar", "amar"]))))) : vazio("Cada clínica tem um código em “Indicar e ganhar”, no menu do nome. Quem entrar por ele aparece aqui."), h("p.nota", "Cada conta usa um código só, uma vez. Os dias da indicação se mudam em Configurações."))];
+  }
+  function fCupom() {
+    janela("Novo cupom", (cp) => {
+      const cod = inp("", { maxlength: 24, placeholder: "SORRISO30", autocapitalize: "characters", autocomplete: "off" }), v = inp("30", { inputmode: "numeric" }), m = sel([["1", "1 mês"], ["2", "2 meses"], ["3", "3 meses"], ["6", "6 meses"], ["12", "1 ano"], ["0", "Sem prazo"]], "3"), lim = inp("", { inputmode: "numeric", placeholder: "Sem limite" }), val = inp("", { type: "date", min: hoje }), cv = campo("Quantos dias", v), cm = campo("Por quanto tempo", m), pinta = () => { const g = tp.valor() === "gratis"; cv.firstChild.textContent = g ? "Quantos dias" : "Desconto (%)"; cm.hidden = g; }, tp = escolha([["gratis", "Dias grátis"], ["pct", "Desconto"]], "gratis", pinta); pinta();
+      cp.append(campo("Código", cod, "Só letras, números e traço."), tp, h("div.par", cv, cm), h("div.par", campo("Quantas clínicas podem usar", lim), campo("Vale até (opcional)", val)));
+      return { rot: "Criar cupom", fn: async () => { const c = semAc(cod.value).toUpperCase().trim(), g = tp.valor() === "gratis"; if (!/^[A-Z0-9-]{3,24}$/.test(c)) { cod.focus(); throw new Error("O código precisa ter de 3 a 24 letras ou números, sem espaço."); } if (D.cupons.some((k) => k.codigo === c)) { cod.focus(); throw new Error("Já existe um cupom com esse código."); } const o = { codigo: c, tipo: tp.valor(), valor: Math.trunc(pedeNum(v, g ? "Dias" : "Desconto", 1, g ? 365 : 100)), meses: g || m.value === "0" ? null : Number(m.value), limite: lim.value.trim() ? Math.trunc(pedeNum(lim, "Limite", 1, 100000)) : null, validade: val.value ? pedeData(val) : null }; if (exemplo) D.cupons.unshift(Object.assign({ usos: 0, ativo: true }, o)); else await rest("dono_cupons", "POST", o, { Prefer: "return=minimal" }); recado("Cupom criado."); await recarregar(); } };
+    });
+  }
+  /** Abre o sistema das clínicas com tudo liberado, sem conta de clínica. No painel solto (painel.html) vai para o link, que pede o login. */
+  async function abrirPront() {
+    if (!EXT) { location.href = "app"; return; }
+    const g = await chrome.storage.local.get(["pd.conta.sessao", "pd.plano"]), t = Date.now(); if (!g["pd.conta.sessao"] && !(g["pd.plano"] || {}).assinado) await chrome.storage.local.set({ "pd.plano": { id: "clinica", inicio: t, dono: true, assinado: { id: "clinica", ciclo: "mes", desde: t, ate: new Date("2999-12-31T12:00:00").getTime(), vitalicio: true } } });
+    location.href = "gtos.html?clinica=1";
   }
 
   // ------------------------------------------------------------ configurações
   function telaConfig() {
-    const c = D.cfg, soc = (c.socios || []).map((s) => Object.assign({}, s)), cx = h("div.sls"), soma = h("p.nota"), num1 = (v) => inp(v ? String(v).replace(".", ",") : "", { inputmode: "decimal", placeholder: "0" }), imp = num1(c.imposto), res = num1(c.reserva), meta = num1(c.meta);
+    const c = D.cfg, soc = (c.socios || []).map((s) => Object.assign({}, s)), cx = h("div.sls"), soma = h("p.nota"), num1 = (v) => inp(v ? String(v).replace(".", ",") : "", { inputmode: "decimal", placeholder: "0" }), imp = num1(c.imposto), res = num1(c.reserva), meta = num1(c.meta), I0 = Object.assign({ indicado: 15, quem: 30 }, c.indicacao), iN = inp(I0.indicado, { inputmode: "numeric" }), iQ = inp(I0.quem, { inputmode: "numeric" });
     const conta = () => { const t = Math.round(soc.reduce((x, s) => x + (Number(s.pct) || 0), 0) * 100) / 100; soma.textContent = t === 100 ? "Soma 100%." : "A soma está em " + t.toLocaleString("pt-BR") + "%. Precisa dar 100%."; soma.classList.toggle("ruim", t !== 100); return t === 100; };
     const pinta = () => { cx.replaceChildren(...soc.map((s, i) => h("div.sl", inp(s.nome, { "aria-label": "Nome do sócio", maxlength: 60, oninput: (e) => (s.nome = e.target.value) }), inp(String(s.pct).replace(".", ","), { "aria-label": "Porcentagem de " + (s.nome || "sócio"), inputmode: "decimal", oninput: (e) => { s.pct = num(e.target.value) || 0; conta(); } }), h("span", "%"), soc.length > 1 && icBt("Tirar " + (s.nome || "sócio"), "lixo", () => { if (D.retiradas.some((r) => r.socio === s.id)) return recado("Este sócio já tem retiradas. Deixe em 0% em vez de tirar.", true); soc.splice(i, 1); pinta(); })))); conta(); }; pinta();
     const pct = (e, r) => (e.value.trim() ? pedeNum(e, r, 0, 100) : 0);
     return [h("div.ola", h("h1", "Configurações")), h("div.duas.igual", cartao("Sócios", bt("Novo sócio", "mais", () => { soc.push({ id: "s" + Date.now().toString(36), nome: "", pct: 0 }); pinta(); }), cx, soma, h("p.nota", "Se mudar a divisão, os saldos antigos são refeitos com a porcentagem nova. Antes de mudar, zerem os saldos com retiradas."), bt("Salvar sócios", null, async () => { try { if (soc.some((s) => !s.nome.trim())) throw new Error("Escreva o nome de cada sócio."); if (soc.some((s) => !(s.pct >= 0))) throw new Error("Confira as porcentagens."); if (!conta()) throw new Error("A soma precisa dar 100%."); await salvarCfg(Object.assign({}, D.cfg, { socios: soc })); } catch (e) { recado(e.message, true); } }, "pri")),
       cartao("Contas da empresa", null, campo("Imposto sobre o que entra (%)", imp, "Confirme com o contador."), campo("Reserva da empresa (%)", res, "Parte do lucro que fica guardada antes de dividir."), campo("Meta de clínicas pagando", meta), bt("Salvar", null, async () => { try { await salvarCfg(Object.assign({}, D.cfg, { imposto: pct(imp, "Imposto"), reserva: pct(res, "Reserva"), meta: meta.value.trim() ? Math.trunc(pedeNum(meta, "Meta", 0, 100000)) : 0 })); } catch (e) { recado(e.message, true); } }, "pri"))),
+      cartao("Indicação", null, h("div.par", campo("Dias grátis para a clínica nova", iN), campo("Dias grátis para quem indicou", iQ, "Entram quando a clínica nova fizer o primeiro pagamento.")), bt("Salvar", null, async () => { try { await salvarCfg(Object.assign({}, D.cfg, { indicacao: { indicado: Math.trunc(pedeNum(iN, "Dias", 0, 365)), quem: Math.trunc(pedeNum(iQ, "Dias", 0, 365)) } })); } catch (e) { recado(e.message, true); } }, "pri")),
       cartao("Planos e preços", null, h("div.planos", PL.PLANOS.map((p) => h("div", h("b", p.nome), h("span", brl(p.mes) + " por mês"), h("span", brl(p.ano) + " por ano"), h("small", p.espTx)))), h("p.nota", "São os preços que aparecem no Prontudoc. Para mudar, peça uma nova versão. Para uma clínica só, use “Mudar o plano” na ficha dela.")),
-      cartao("Esta conta", null, h("div.eb", EXT && bt("Abrir como clínica", "clientes", () => { location.href = "gtos.html?clinica=1"; }), !exemplo && bt("Trocar a senha", null, fSenha), bt(exemplo ? "Sair do exemplo" : "Sair", "sair", sair, "ruim")), h("p.nota", "Vocês dois usam o mesmo login. Se alguém descobrir a senha, troque aqui."))];
+      cartao("Esta conta", null, h("div.eb", bt("Abrir o Prontudoc", "vai", abrirPront), !exemplo && bt("Trocar a senha", null, fSenha), bt(exemplo ? "Sair do exemplo" : "Sair", "sair", sair, "ruim")), h("p.nota", "Vocês dois usam o mesmo login. Se alguém descobrir a senha, troque aqui."))];
   }
   const senhaOk = (s) => s.length >= 8 && /[a-z]/i.test(s) && /\d/.test(s), SENHA_RUIM = "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
   function fSenha() { janela("Trocar a senha", (cp) => { const s = inp("", { type: "password", autocomplete: "new-password", maxlength: 72 }); cp.append(campo("Nova senha", s, "Pelo menos 8 caracteres, com letras e números.")); return { rot: "Trocar", fn: async () => { if (!senhaOk(s.value)) { s.focus(); throw new Error(SENHA_RUIM); } await K.novaSenha(s.value); recado("Senha trocada."); } }; }); }
   async function sair() { if (exemplo) { exemplo = false; D = null; history.replaceState(null, "", location.pathname); } else await K.sair(); D = null; telaEntrar(); }
 
   // ------------------------------------------------------------ casca
-  const ABAS = [["geral", "Visão geral", "geral", "azul", telaGeral], ["clientes", "Clientes", "clientes", "teal", telaClientes], ["dinheiro", "Financeiro", "dinheiro", "verde", telaDinheiro], ["erros", "Problemas", "erros", "verm", telaErros], ["avisos", "Avisos", "avisos", "laranja", telaAvisos], ["config", "Configurações", "config", "cinza", telaConfig]];
+  const ABAS = [["geral", "Visão geral", "geral", "azul", telaGeral], ["clientes", "Clientes", "clientes", "teal", telaClientes], ["dinheiro", "Financeiro", "dinheiro", "verde", telaDinheiro], ["erros", "Problemas", "erros", "verm", telaErros], ["avisos", "Divulgação", "avisos", "laranja", telaDivulgar], ["config", "Configurações", "config", "cinza", telaConfig]];
   const marca = () => h("span.marca", h("img", { src: EXT || /dono\.html$/.test(location.pathname) ? "icons/icon-128.png" : "img/prontudoc-simbolo.svg", alt: "" }), h("span", h("b", "Prontudoc"), h("small", "Painel do dono")));
   function ir(a) { aba = a; try { history.replaceState(null, "", location.pathname + location.search + "#" + a); } catch (e) { /* ok */ } desenhar(); scrollTo(0, 0); }
   function desenhar() {
     if (!D) return; const nov = X.juntarErros(D.erros).filter((e) => e.estado === "novo").length, at = ABAS.find((a) => a[0] === aba) || ABAS[0], foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.aba;
-    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov))))), icBt("Atualizar", "atual", async () => { await recarregar(); recado("Atualizado."); })), exemplo && h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
+    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov))))), icBt("Atualizar", "atual", async () => { await recarregar(); recado("Atualizado."); })), exemplo && h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
     if (foco) { const b = app.querySelector(`[data-aba="${foco}"]`); if (b) b.focus(); }
   }
   function telaEntrar(msg) {
     const l = inp("", { autocomplete: "username", autocapitalize: "none", spellcheck: "false" }), s = inp("", { type: "password", autocomplete: "current-password" }), er = h("p.erro", { role: "alert" }, msg || ""), b = h("button.bt.pri.larg", { type: "submit" }, "Entrar");
-    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: () => { exemplo = true; abrir(); } }, "Ver um exemplo antes"), h("button.lnk", { type: "button", onclick: async () => { try { await K.esqueci(K.DONO.login); er.textContent = ""; recado("Mandamos um link para o e-mail da empresa. Abra para criar a senha."); } catch (x) { er.textContent = x.message; } } }, "Primeiro acesso ou esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
+    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: () => { exemplo = true; abrir(); } }, "Ver um exemplo antes"), h("button.lnk", { type: "button", onclick: async () => { try { await K.esqueci(K.DONO.email); er.textContent = ""; recado("Mandamos um link para o e-mail da empresa. Abra para criar a senha."); } catch (x) { er.textContent = x.message; } } }, "Primeiro acesso ou esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
   }
   /** Voltou do link do e-mail (primeiro acesso ou senha esquecida): cria a senha antes de abrir. */
   function telaSenha() {
