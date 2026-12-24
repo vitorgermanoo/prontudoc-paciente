@@ -18,15 +18,21 @@
   ];
   // falta de ar, inchaço, desmaio e hospital viram "reação grave" (seguranca-rx.js)
   const REACOES = ["Falta de ar", "Inchaço no rosto, na boca ou na garganta", "Desmaio ou queda de pressão", "Precisou de hospital", "Manchas, coceira ou vermelhidão", "Enjoo ou dor de barriga", "Não lembro"];
+  // R9.46: respondeu Sim? As opções aparecem para tocar, sem digitar. so = no celular do paciente não há campo de texto; um = só uma opção.
+  // Os nomes entre parênteses são reconhecidos pelos alertas da receita (seguranca-rx.js): há teste.
+  const op = (l, x) => Object.assign({ lista: [["", l]] }, x);
+  const DOENCAS = ["Pressão alta", "Diabetes", "Problema no coração", "Colesterol alto", "Tireoide", "Problema nos rins", "Problema no fígado ou hepatite", "Gastrite ou úlcera", "Epilepsia ou convulsão", "Anemia", "Osteoporose", "Ansiedade ou depressão", "Câncer", "HIV", "Lúpus ou artrite reumatoide"];
+  const REMEDIOS = ["Pressão (losartana, enalapril)", "Diabetes (metformina, insulina)", "Anticoagulante (Xarelto, Marevan)", "AAS", "Colesterol (sinvastatina)", "Tireoide (levotiroxina)", "Antidepressivo (fluoxetina, sertralina)", "Calmante ou para dormir (Rivotril, zolpidem)", "Corticoide (prednisona)", "Osteoporose (alendronato)", "Estômago (omeprazol)", "Vitaminas"];
+  const RUINS = ["Tontura", "Desmaio", "Coração acelerado", "Falta de ar", "Coceira ou manchas", "Inchaço", "Enjoo", "Não lembro"];
   const ANAMNESE_ADULTO = [
     ["Histórico de saúde", [
-      ["sistemica", "Tem alguma doença sistêmica?", "sn", { det: "Qual?" }], ["medic", "Toma algum medicamento?", "sn", { det: "Qual?" }], ["alergia", "Tem alguma alergia?", "sn", { det: "A quê?", lista: ALERGIAS, reac: REACOES }],
-      ["anestR", "Já passou mal com anestesia de dentista?", "sn", { det: "O que aconteceu?" }], ["asma", "Tem asma, bronquite ou rinite?", "sn", { det: "Qual?" }],
+      ["sistemica", "Tem alguma doença sistêmica?", "sn", op(DOENCAS, { det: "Qual?" })], ["medic", "Toma algum medicamento?", "sn", op(REMEDIOS, { det: "Qual?" })], ["alergia", "Tem alguma alergia?", "sn", { det: "A quê?", lista: ALERGIAS, outra: "Outra alergia: escreva aqui", reac: REACOES }],
+      ["anestR", "Já passou mal com anestesia de dentista?", "sn", op(RUINS, { det: "O que aconteceu?" })], ["asma", "Tem asma, bronquite ou rinite?", "sn", op(["Asma", "Bronquite", "Rinite"], { det: "Qual?", so: true })],
       ["pressaoN", "Pressão arterial", "op", { op: ["Normal", "Alta", "Baixa", "Não sabe / não aferida"] }], ["convOdonto", "Tem convênio odontológico?", "sn", { det: "Qual?" }],
-      ["gravida", "Está grávida?", "sn", { det: "Quantos meses?", fem: true }], ["anticonc", "Usa anticoncepcional?", "sn", { fem: true }],
+      ["gravida", "Está grávida?", "sn", op(["1 mês", "2 meses", "3 meses", "4 meses", "5 meses", "6 meses", "7 meses", "8 meses", "9 meses", "Não sei"], { det: "Quantos meses?", fem: true, so: true, um: true })], ["anticonc", "Usa anticoncepcional?", "sn", { fem: true }],
     ]],
     ["O que o paciente sente", [
-      ["dor", "Sente dor em algum dente?", "sn", { det: "Onde?" }], ["sensib", "Sente sensibilidade (frio, doce)?", "sn"], ["sangraEsc", "A gengiva sangra ao escovar?", "sn"],
+      ["dor", "Sente dor em algum dente?", "sn", op(["Em cima, lado direito", "Em cima, na frente", "Em cima, lado esquerdo", "Embaixo, lado direito", "Embaixo, na frente", "Embaixo, lado esquerdo", "Não sei dizer"], { det: "Onde?" })], ["sensib", "Sente sensibilidade (quente, frio ou doce)?", "sn", op(["Quente", "Frio", "Doce"], { det: "Com o quê?", so: true })], ["sangraEsc", "A gengiva sangra ao escovar?", "sn"],
     ]],
     ["Exame clínico inicial (feito pelo dentista)", [
       ["caries", "Cáries?", "sn", { det: "Onde?" }], ["tartaro", "Tártaro?", "sn"], ["sangra", "Sangramento gengival?", "sn"], ["ausentes", "Dentes ausentes?", "sn", { det: "Quais?" }], ["orto", "Necessidade ortodôntica?", "sn"],
@@ -35,13 +41,13 @@
   ];
   const ANAMNESE_INFANTIL = [
     ["Histórico médico", [
-      ["alergia", "Tem alguma alergia?", "sn", { det: "A quê?", lista: ALERGIAS, reac: REACOES }], ["tratMed", "Está em tratamento médico?", "sn", { det: "Qual?" }], ["medic", "Toma algum medicamento?", "sn", { det: "Qual?" }], ["reacao", "Já teve reação a medicamento ou anestesia?", "sn", { det: "Qual?" }],
-      ["cronica", "Tem doença crônica?", "sn", { det: "Qual?" }], ["cirurgia", "Já fez cirurgia ou ficou internado?", "sn", { det: "Por quê?" }], ["asma", "Asma, bronquite ou alergias?", "sn", { det: "Qual?" }],
-      ["convulsao", "Já teve convulsões?", "sn"], ["sangra", "Sangra muito quando se machuca?", "sn"], ["defic", "Tem alguma deficiência ou necessidade especial?", "sn", { det: "Qual?" }],
+      ["alergia", "Tem alguma alergia?", "sn", { det: "A quê?", lista: ALERGIAS, outra: "Outra alergia: escreva aqui", reac: REACOES }], ["tratMed", "Está em tratamento médico?", "sn", op(["Pediatra", "Alergia ou respiração", "Coração", "Diabetes", "Neurologista", "Psicólogo ou psiquiatra"], { det: "Qual?" })], ["medic", "Toma algum medicamento?", "sn", op(["Vitaminas ou ferro", "Antialérgico", "Bombinha para asma", "Corticoide (prednisolona)", "Remédio para convulsão", "Ritalina ou Venvanse", "Insulina"], { det: "Qual?" })], ["reacao", "Já teve reação a medicamento ou anestesia?", "sn", { det: "Qual?", lista: [ALERGIAS[0], ["No dentista", ["Anestésico local"]]], reac: REACOES }],
+      ["cronica", "Tem doença crônica?", "sn", op(["Diabetes", "Problema no coração", "Problema nos rins", "Epilepsia ou convulsão", "Anemia", "Refluxo"], { det: "Qual?" })], ["cirurgia", "Já fez cirurgia ou ficou internado?", "sn", op(["Amígdala ou adenoide", "Hérnia", "Apendicite", "Pneumonia ou bronquite", "Coração", "Fratura", "Fimose"], { det: "Por quê?" })], ["asma", "Asma, bronquite ou alergias?", "sn", op(["Asma", "Bronquite", "Rinite", "Alergia"], { det: "Qual?", so: true })],
+      ["convulsao", "Já teve convulsões?", "sn"], ["sangra", "Sangra muito quando se machuca?", "sn"], ["defic", "Tem alguma deficiência ou necessidade especial?", "sn", op(["Autismo (TEA)", "TDAH", "Síndrome de Down", "Física ou motora", "Auditiva", "Visual", "Intelectual"], { det: "Qual?" })],
     ]],
     ["Histórico odontológico e hábitos", [
-      ["dentista", "Já foi ao dentista?", "sn"], ["medo", "Tem medo de dentista?", "sn"], ["chupeta", "Usa ou usou chupeta ou chupa o dedo?", "sn", { det: "Até quando?" }], ["mamadeira", "Usa mamadeira?", "sn"],
-      ["bruxismo", "Range os dentes (bruxismo)?", "sn"], ["escova", "Escova os dentes todos os dias?", "sn", { det: "Quantas vezes?" }], ["supervis", "A escovação é supervisionada?", "sn", { det: "Por quem?" }],
+      ["dentista", "Já foi ao dentista?", "sn"], ["medo", "Tem medo de dentista?", "sn"], ["chupeta", "Usa ou usou chupeta ou chupa o dedo?", "sn", op(["Ainda usa", "Parou antes dos 2 anos", "Parou com 2 ou 3 anos", "Parou depois dos 3 anos"], { det: "Até quando?", so: true, um: true })], ["mamadeira", "Usa mamadeira?", "sn"],
+      ["bruxismo", "Range os dentes (bruxismo)?", "sn"], ["escova", "Escova os dentes todos os dias?", "sn", op(["1 vez", "2 vezes", "3 vezes ou mais"], { det: "Quantas vezes?", so: true, um: true })], ["supervis", "A escovação é supervisionada?", "sn", op(["Mãe", "Pai", "Avó ou avô", "Outra pessoa"], { det: "Por quem?", so: true })],
       ["fluor", "Usa creme dental com flúor?", "sn"], ["doces", "Come doces com frequência?", "sn"],
     ]],
     ["Outras informações", [["info", "Informações adicionais", "ta"], ["gostos", "Gostos da criança (desenho, time, música…)", "ta"]]],
