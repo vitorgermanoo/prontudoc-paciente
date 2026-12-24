@@ -10,7 +10,6 @@
   const lk = (tx, url, ic, c) => { const a = el("a", c || "bt", null, { href: url, target: "_blank", rel: "noopener noreferrer" }); if (c === "at") { const s = el("span"); s.append(svg(ic)); a.append(s, tx); } else { if (ic) a.append(svg(ic)); a.append(tx); } return a; };
   const MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"], SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
   const dt = (d) => new Date(d + "T12:00:00"), porExtenso = (d) => `${SEM[dt(d).getDay()]}, ${dt(d).getDate()} de ${MES[dt(d).getMonth()]}`;
-  const ICONES = { avaliacao: "especialista.svg", limpeza: "profilaxia.png", dor: "canal.svg", retorno: "restauracao.svg", orto: "aparelho-fixo.png", estetica: "faceta.svg", protese: "coroa.svg" };
   let P = null, S = {}, uma = 0; // P = página da clínica; S = o que o paciente escolheu
   const KEY = "pd-site:" + slug, meus = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }, guarda = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l.slice(-5))); } catch (e) { /* navegação privada */ } };
   let demoMinha = null;
@@ -23,9 +22,16 @@
   }
   // "Ver como fica" da Agenda: mesma página, com os horários de verdade da clínica, sem enviar nada
   async function demo(c) {
-    if (!c) { let d = null; try { d = JSON.parse(localStorage.getItem("pd.site.demo") || "null"); } catch (e) { d = null; } if (!d) throw new Error("Abra esta demonstração pela Agenda do Prontudoc."); return Object.assign(d, { minha: demoMinha }); }
+    if (!c) { let d = null; try { d = JSON.parse(localStorage.getItem("pd.site.demo") || "null"); } catch (e) { d = null; } if (!d) d = exemplo(); return Object.assign(d, { minha: demoMinha }); }
     await new Promise((f) => setTimeout(f, 500)); if (c.acao === "desmarcar") demoMinha = null; if (["marcar", "remarcar"].includes(c.acao)) demoMinha = { id: "demo", dia: c.dia, inicio: c.inicio, vale: true };
     return { ok: true, id: "demo", dia: c.dia || S.minha.dia, inicio: c.inicio || S.minha.inicio };
+  }
+  // aberta direto pelo link (?demo=1), sem a Agenda: clínica inventada. ?demo=hof mostra uma clínica com harmonização e sem aparelho
+  function exemplo() {
+    const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }, hof = q.get("demo") === "hof";
+    const dias = []; for (let n = 1; n < 22; n++) { const d = iso(n); if (dt(d).getDay() % 6) dias.push({ dia: d, vagas: ["08:00", "09:00", "10:30", "13:00", "14:30", "16:00", "17:30"].filter((x, i) => (i + n) % 4) }); }
+    const mot = [["avaliacao", "Primeira consulta"], ["limpeza", "Limpeza"], ["dor", "Dor ou urgência"], ["retorno", "Continuar tratamento"], ["orto", "Aparelho"], ["estetica", "Estética"], ["protese", "Implante ou prótese"], ["outro", "Outro assunto"]];
+    return { clinica: "Clínica Sorriso", cor: hof ? "#8A5A6B" : "#1E8E63", endereco: "Rua das Flores, 120 · São Paulo/SP", telefone: "(11) 90000-0000", horario: "Atendimento: seg a sex, 08:00 às 18:00.", motivos: mot.filter((m) => !hof || m[0] !== "orto"), hof, alertaDor: "Se tiver inchaço no rosto, febre, dificuldade para respirar ou engolir, ou sangramento que não para, procure um pronto-socorro agora.", duracao: 30, dentistas: [], hoje: iso(0), dias, porDent: {} };
   }
   function cores(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#1492A8"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -48,13 +54,13 @@
     if (P.endereco) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at"));
     at.append(a("chat", "Falar com a clínica", falar));
     const d = el("div", "dados"), li = (ic, t) => { if (!t) return; const l = el("div"); l.append(svg(ic, 20), el("span", "", t)); d.append(l); };
-    li("rel", P.horario); li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + (zap.length > 11 ? zap : "55" + zap) }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
+    li("rel", P.horario); li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + (zap.length > 11 ? zap : "55" + zap) }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } li("ok", P.cnpj); if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
     let m = null; if (mi) { m = el("div"); m.append(cartao(mi.dia, mi.inicio, ["Sua próxima consulta"]), bt("Mudar, confirmar ou desmarcar", "", minha)); }
     const sa = P.semAtendimento || []; if (sa.length) { const x = el("div"), t = el("div"); t.append(el("b", "", "Sem atendimento"), ...sa.slice(0, 4).map((y) => el("p", "", y))); x.append(svg("cal", 20), t); d.append(x); }
     tela(c, m, bt(mi ? "Marcar outra consulta" : "Marcar consulta", "p", motivo, "cal"), at, d); if (m) m.style.marginBottom = "10px";
   }
   function motivo() {
-    const g = el("div", "mot"); for (const [id, nome] of P.motivos) { const b = el("button", "mo", null, { type: "button" }); let i; if (ICONES[id]) { i = el("span", "ic"); i.style.setProperty("--i", `url("${new URL("img/" + ICONES[id], document.baseURI)}")`); } else { i = el("span"); i.style.color = "var(--c)"; i.append(svg("chat", 44)); } b.append(i, nome); b.onclick = () => { S.motivo = id; S.motivoT = nome; dentista(); }; g.append(b); }
+    const g = el("div", "mot"); for (const [id, nome] of P.motivos) { const b = el("button", "mo", null, { type: "button" }); b.append(el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; dentista(); }; g.append(b); }
     tela(topo(20, inicio), ...tit("O que você precisa?", "Escolha a opção mais parecida."), g);
   }
   const antesDoDia = () => (S.mudar ? minha() : (P.dentistas || []).length > 1 ? dentista() : motivo());
