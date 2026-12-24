@@ -1,0 +1,693 @@
+// Prontudoc R8.80 · Conta do usuário (login e cadastro) no Supabase, só com fetch (sem biblioteca de fora).
+// - Entrar com e-mail e senha, com o Google ou com a Apple (R8.85); criar conta (nome, e-mail, telefone, aceite de novidades opcional — LGPD).
+// - A sessão fica em chrome.storage.local e é renovada sozinha: a pessoa não é deslogada.
+// - A senha vai direto para o Supabase (guardada cifrada lá); o Prontudoc nunca guarda nem vê a senha.
+// - A chave abaixo é a PÚBLICA (publishable): pode estar no código. As chaves secretas nunca entram aqui.
+(function (root) {
+  "use strict";
+  const CFG = { url: "https://ysztktjvkdbskpsosfjp.supabase.co", chave: "sb_publishable_ugt0DI2qNcGS5-FXU29JZA_gRAC1Qrx" };
+  // R9.49: painel do dono do Prontudoc. O login curto vira o e-mail da empresa (a senha nunca fica aqui) e a sessão é outra:
+  // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
+  const DONO = { login: "adminadmin", email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
+  const ehDono = (l) => [DONO.login, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
+  const KEY = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-dono") ? DONO.sessao : "pd.conta.sessao";
+  const temChrome = () => typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
+  async function ler() {
+    try { if (temChrome()) return (await chrome.storage.local.get(KEY))[KEY] || null; } catch (e) { /* localStorage */ }
+    try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; }
+  }
+  async function gravar(s, KEY_ = KEY) {
+    try { if (temChrome()) { if (s) await chrome.storage.local.set({ [KEY_]: s }); else await chrome.storage.local.remove(KEY_); return; } } catch (e) { /* localStorage */ }
+    try { if (s) localStorage.setItem(KEY_, JSON.stringify(s)); else localStorage.removeItem(KEY_); } catch (e) { /* ok */ }
+  }
+
+  // mensagens do Supabase em português, sem termos técnicos
+  function msgErro(j, st) {
+    const t = String((j && (j.msg || j.error_description || j.message || j.error)) || "").toLowerCase(), c = String((j && (j.error_code || j.code)) || "");
+    if (/invalid login|invalid_credentials/.test(t + c)) return "E-mail ou senha incorretos.";
+    if (/not confirmed|email_not_confirmed/.test(t + c)) return "Falta confirmar o e-mail: abra a mensagem que enviamos e toque no link.";
+    if (/already registered|user_already_exists|already been registered/.test(t + c)) return "Já existe uma conta com este e-mail. Use “Entrar” ou “Esqueci a senha”.";
+    if (/password.*(short|at least|characters)|weak_password/.test(t + c)) return "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
+    if (/rate limit|too many|over_email_send_rate_limit|over_request_rate_limit/.test(t + c) || st === 429) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+    if (/invalid.*email|email_address_invalid/.test(t + c)) return "Confira o e-mail digitado.";
+    if (/signups? not allowed|signup_disabled/.test(t + c)) return "Novos cadastros estão desligados no momento.";
+    if (/provider is not enabled|provider_disabled/.test(t + c)) return "Essa forma de entrar (Google ou Apple) ainda não foi ligada no servidor.";
+    return "Não foi possível agora. Confira a internet e tente de novo.";
+  }
+  async function api(caminho, { metodo = "POST", corpo, token, headers } = {}) {
+    let r;
+    try {
+      r = await fetch(CFG.url + caminho, { method: metodo, headers: { apikey: CFG.chave, "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}), ...(headers || {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
+    } catch (e) { const er = new Error("Sem conexão com o servidor. Confira a internet."); er.rede = true; throw er; }
+    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    if (!r.ok) { const er = new Error(msgErro(j, r.status)); er.status = r.status; er.dados = j; throw er; }
+    return j;
+  }
+  const comSessao = (j) => ({ access_token: j.access_token, refresh_token: j.refresh_token, expira: Date.now() + (Number(j.expires_in) || 3600) * 1000, user: j.user || null });
+
+  /** Endereço para onde o link do e-mail e o Google voltam (a própria página de conta da extensão). */
+  function voltaPara(extra) { try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
+
+  async function criarConta({ nome, email, senha, telefone, novidades, termos }) {
+    const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: "extensao" };
+    if (termos) { dados.termos_versao = String(termos); dados.termos_em = new Date().toISOString(); } // aceite dos Termos de Uso (versão e data)
+    const j = await api("/auth/v1/signup?redirect_to=" + encodeURIComponent(voltaPara("?confirmado=1")), { corpo: { email: String(email || "").trim(), password: senha, data: dados } });
+    // projeto sem confirmação de e-mail: já volta com a sessão
+    if (j && j.access_token) { await gravar(comSessao(j)); return { entrou: true }; }
+    return { entrou: false, confirmar: true };
+  }
+  async function entrar(email, senha) { const j = await api("/auth/v1/token?grant_type=password", { corpo: { email: emailDe(email), password: senha } }); await gravar(comSessao(j), ehDono(email) ? DONO.sessao : KEY); return j.user; }
+  async function reenviar(email) { await api("/auth/v1/resend", { corpo: { type: "signup", email: String(email || "").trim(), options: { emailRedirectTo: voltaPara("?confirmado=1") } } }); }
+  async function esqueci(email) { await api("/auth/v1/recover?redirect_to=" + encodeURIComponent(ehDono(email) ? DONO.volta : voltaPara("?nova-senha=1")), { corpo: { email: emailDe(email) } }); }
+  async function novaSenha(senha) { const s = await sessao(); if (!s) throw new Error("Entre de novo pelo link do e-mail."); const u = await api("/auth/v1/user", { metodo: "PUT", corpo: { password: senha }, token: s.access_token }); s.user = u; await gravar(s); }
+
+  /** Sessão válida (renova sozinha alguns minutos antes de vencer). Sem internet, mantém a última: a pessoa continua dentro. */
+  async function sessao() {
+    const s = await ler(); if (!s || !s.refresh_token) return null;
+    if (Date.now() < (s.expira || 0) - 5 * 60 * 1000) return s;
+    try { const j = await api("/auth/v1/token?grant_type=refresh_token", { corpo: { refresh_token: s.refresh_token } }); const n = comSessao(j); await gravar(n); return n; }
+    catch (e) { if (e.rede || (e.status && e.status >= 500)) return s; await gravar(null); return null; } // só sai quando o servidor diz que a sessão acabou
+  }
+  async function usuario() { const s = await sessao(); return s && s.user ? s.user : null; }
+  async function sair() { const s = await ler(); await gravar(null); if (s && s.access_token) { try { await api("/auth/v1/logout", { token: s.access_token }); } catch (e) { /* já saiu daqui */ } } }
+
+  /** Atualiza nome, telefone e o aceite de novidades (metadados da conta; a tabela "contas" acompanha pelo gatilho do banco). */
+  async function salvarDados({ nome, telefone, novidades }) {
+    const s = await sessao(); if (!s) throw new Error("Entre na sua conta de novo.");
+    const ant = (s.user && s.user.user_metadata) || {};
+    const data = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? (ant.novidades ? ant.novidades_em : new Date().toISOString()) : null };
+    const u = await api("/auth/v1/user", { metodo: "PUT", corpo: { data }, token: s.access_token }); s.user = u; await gravar(s); return u;
+  }
+
+  /** Volta do Google ou do link do e-mail: #access_token=...&refresh_token=... no endereço. */
+  async function lerRetorno(href) {
+    const h = String(href || "").split("#")[1] || ""; if (!/access_token=/.test(h)) { const er = /error_description=([^&]+)/.exec(h); return er ? { erro: decodeURIComponent(er[1].replace(/\+/g, " ")) } : null; }
+    const p = new URLSearchParams(h), tk = p.get("access_token"), rf = p.get("refresh_token");
+    if (!tk || !rf) return null;
+    let user = null; try { user = await api("/auth/v1/user", { metodo: "GET", token: tk }); } catch (e) { user = null; }
+    await gravar({ access_token: tk, refresh_token: rf, expira: Date.now() + (Number(p.get("expires_in")) || 3600) * 1000, user });
+    return { ok: true, tipo: p.get("type") || "" };
+  }
+  /** Entrar com Google ou Apple: janela própria do navegador (chrome.identity) quando existe; senão abre o provedor nesta aba e volta para conta.html. */
+  // R8.87: quais formas de entrar estão ligadas no servidor (lista pública do Supabase); null = não deu para saber
+  let provCache = null;
+  async function provedores() {
+    if (provCache) return provCache;
+    try { const j = await api("/auth/v1/settings", { metodo: "GET" }); provCache = (j && j.external) || null; } catch (e) { provCache = null; }
+    return provCache;
+  }
+  async function oauth(prov, nome) {
+    const ex = await provedores();
+    if (ex && ex[prov] === false) throw new Error("Entrar com " + nome + " ainda não está disponível. Por enquanto, use o e-mail" + (prov === "apple" ? " ou o Google." : "."));
+    const url = (volta) => CFG.url + "/auth/v1/authorize?provider=" + prov + "&redirect_to=" + encodeURIComponent(volta);
+    const viaJanela = typeof chrome !== "undefined" && chrome.identity && chrome.identity.launchWebAuthFlow && chrome.identity.getRedirectURL;
+    if (viaJanela) {
+      let fim = null;
+      try { fim = await new Promise((ok, no) => chrome.identity.launchWebAuthFlow({ url: url(chrome.identity.getRedirectURL("supabase")), interactive: true }, (u) => { const e = chrome.runtime.lastError; if (e || !u) { const er = new Error(e && /cancel|closed|did not approve/i.test(e.message) ? "Entrada com " + nome + " cancelada." : "sem-janela"); no(er); } else ok(u); })); }
+      catch (e) { if (e.message !== "sem-janela") throw e; fim = null; } // navegador sem a janela própria (alguns no Android): segue pela própria aba
+      if (fim) { const r = await lerRetorno(fim); if (!r || r.erro) throw new Error(r && r.erro ? r.erro : nome + " não devolveu a entrada."); return true; }
+    }
+    location.href = url(voltaPara());
+    return false;
+  }
+  const google = () => oauth("google", "o Google");
+  const apple = () => oauth("apple", "a Apple"); // R8.85: precisa do provedor Apple ligado no Supabase (conta Apple Developer)
+  // R9.01: tabelas do servidor (marcação automática pelo WhatsApp etc.) com a sessão da conta; sem conta, não faz nada
+  async function rest(caminho, opts) { const s = await sessao(); if (!s) { const er = new Error("Entre na sua conta Prontudoc."); er.semConta = true; throw er; } return api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s.access_token })); }
+  /** R9.45: função do servidor com a sessão da conta. */
+  async function funcao(rota, corpo) { const s = await sessao(); if (!s) throw new Error("Entre na sua conta Prontudoc."); return api("/functions/v1/" + rota, { corpo, token: s.access_token }); }
+  root.SMConta = { CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, lerRetorno, google, apple, provedores, msgErro };
+})(typeof window !== "undefined" ? window : globalThis);
+
+// Prontudoc · planos e especialidades (R9.07).
+// Planos: Pro (1 dentista + 1 secretária), Prime (até 5 dentistas) e Elite (sem limite, clínicas e redes). Todos com 30 dias grátis, sem cartão.
+// Especialidades: o que cada dentista lança no odontograma (o resto aparece apagadinho). O dono da clínica pode mudar por dentista ("pode").
+(function (root) {
+  const DIAS_GRATIS = 30;
+  // R9.08: nomes premium (Pro, Prime, Elite). Os ids continuam solo/equipe/clinica para não perder o que já foi salvo.
+  // R9.09: o que muda de um plano para o outro é a equipe e as especialidades (Ortodontia, Endodontia, Implantodontia, HOF).
+  // O clínico geral vem em todos. "esp" = quantas especialidades a clínica pode ligar (Infinity = todas).
+  const PLANOS = [
+    { id: "solo", nome: "Pro", mes: 99, ano: 990, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "Clínico geral + 1 especialidade", para: "Para o dentista que atende no próprio consultório ou em sala alugada.",
+      tem: ["1 dentista + 1 secretária", "Clínico geral completo", "1 especialidade à sua escolha: Ortodontia, Endodontia, Implantodontia ou HOF", "Financeiro do consultório"] },
+    { id: "equipe", nome: "Prime", mes: 199, ano: 1990, dentistas: 5, equipe: 5, unidades: 1, esp: 2, espTx: "Clínico geral + 2 especialidades", dest: true, para: "Para a clínica com vários dentistas, recepção e laboratório.",
+      tem: ["Até 5 dentistas, cada um com login e CRO", "Até 5 na equipe (secretária, TSB, ASB)", "2 especialidades à sua escolha", "Especialidades e repasse por dentista", "Laboratório, esterilização e estoque"] },
+    { id: "clinica", nome: "Elite", mes: 399, ano: 3990, dentistas: Infinity, equipe: Infinity, unidades: Infinity, esp: Infinity, espTx: "Todas as especialidades", para: "Para clínicas grandes e redes com mais de uma unidade.",
+      tem: ["Dentistas e equipe sem limite", "Todas as especialidades: Ortodontia, Endodontia, Implantodontia e HOF", "Mais de uma unidade na mesma conta", "Suporte prioritário", "Ajuda para trazer os dados do sistema antigo", "Treinamento da equipe"] },
+  ];
+  // em todos os planos (aparece uma vez, embaixo dos cartões)
+  const TODOS = ["Prontuário com odontograma desenhado", "Orçamento A, B e C com assinatura do paciente", "Agenda com lembrete pelo WhatsApp", "Explicar ao paciente: galeria, desenho e Libras", "Receitas e encaminhamentos com o seu logo", "Cópia dos dados na nuvem"];
+  // Especialidades do CFO usadas no consultório + clínico geral. "k": o que lança no odontograma (chaves do odontograma.js).
+  const ESPECIALIDADES = [
+    { id: "geral", nome: "Clínica geral", k: ["R", "GI", "SE", "C", "E", "T", "X", "F", "CAP", "CDV"] }, // tudo o básico; implante não
+    { id: "dentistica", nome: "Dentística", k: ["R", "GI", "SE", "F", "CAP", "CDV"] },
+    { id: "protese", nome: "Prótese", k: ["C", "F"] }, // + placa de bruxismo, PPR e PT nos extras
+    { id: "perio", nome: "Periodontia", k: ["GP", "GE", "ENX"] }, // + raspagem nos extras
+    { id: "endo", nome: "Endodontia", k: ["E", "T", "R", "CAP", "CDV"] },
+    { id: "implanto", nome: "Implantodontia", k: ["I", "X", "ENX"] },
+    { id: "cirurgia", nome: "Cirurgia (bucomaxilo)", k: ["X", "ENX"] },
+    { id: "orto", nome: "Ortodontia", k: [] }, // lança na aba Ortodontia
+    { id: "odontoped", nome: "Odontopediatria", k: ["R", "GI", "SE", "E", "X", "CAP"] },
+    { id: "hof", nome: "Harmonização orofacial", k: [] }, // lança na aba HOF
+    { id: "estomato", nome: "Estomatologia", k: ["X"] },
+    { id: "radiologia", nome: "Radiologia", k: [] },
+    { id: "dtm", nome: "DTM e dor orofacial", k: [] },
+    { id: "pne", nome: "Pacientes com necessidades especiais", k: ["R", "GI", "SE", "X"] },
+    { id: "sono", nome: "Odontologia do sono", k: [] },
+  ];
+  const espDe = (id) => ESPECIALIDADES.find((e) => e.id === id || e.nome === id) || null;
+  /** O que a pessoa lança no odontograma: null = tudo (dono ou sem especialidade); Set = só essas chaves. */
+  function areaDe(p) {
+    if (!p || p.funcao !== "dent") return null;
+    if (Array.isArray(p.pode) && p.pode.length) return new Set(p.pode); // o dono escolheu à mão
+    const esp = (p.esp || []).map(espDe).filter(Boolean); if (!esp.length) return null;
+    return new Set(esp.flatMap((e) => e.k));
+  }
+  const get = async (k) => { try { return (await chrome.storage.local.get(k))[k]; } catch (e) { return undefined; } };
+  async function atual() { const p = (await get("pd.plano")) || null; return p && PLANOS.find((x) => x.id === p.id) ? p : null; }
+  async function escolher(id) { const p = (await atual()) || {}; const novo = { id, inicio: p.inicio || Date.now() }; try { await chrome.storage.local.set({ "pd.plano": novo }); } catch (e) { /* fora da extensão */ } return novo; }
+  const diasRestantes = (p, agora) => (p && p.inicio ? Math.max(0, DIAS_GRATIS - Math.floor(((agora || Date.now()) - p.inicio) / 864e5)) : DIAS_GRATIS);
+  const planoDe = (id) => PLANOS.find((x) => x.id === id) || null;
+  /** Pessoa da equipe que está usando agora (localStorage "pd.usuario"); null = o dono. */
+  async function quemUsa() {
+    let id = ""; try { id = localStorage.getItem("pd.usuario") || ""; } catch (e) { id = ""; }
+    if (!id) return null; const eq = (await get("pd.equipe")) || {};
+    return (eq.pessoas || []).find((x) => x.id === id) || null;
+  }
+  // R9.12: atalhos do lançamento (o que fica na tela principal do odontograma): cada pessoa escolhe e ordena os dela (chave com o id de quem usa);
+  // sem escolha, o padrão vem da especialidade. "dente" = procedimentos no dente; "extra" = sem dente (raspagem, PPR e PT ficam para todos).
+  const ATALHOS = {
+    dente: { base: ["R", "C", "E", "T", "I", "X", "F"], esp: { endo: ["E", "T", "R", "CAP"], implanto: ["I", "X", "ENX"], odontoped: ["R", "GI", "SE", "X", "CAP"], protese: ["C", "F", "I"], dentistica: ["R", "F", "GI", "CDV"], perio: ["GP", "GE", "R"], cirurgia: ["X", "I", "ENX"] } },
+    extra: { base: ["RASP", "PPR", "PT", "CLAR", "FL"], esp: { orto: ["ORTO"], protese: ["PB", "PR"], implanto: ["PR"], perio: ["GP", "GE"], dtm: ["PB"], geral: ["PB"] } },
+  };
+  const semAc = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  /** Especialidades de quem está usando: a pessoa da equipe (dentista) ou, no administrador, o texto do perfil. */
+  async function espAtual() {
+    const p = await quemUsa(); if (p) return p.funcao === "dent" ? (p.esp || []).slice() : [];
+    const t = semAc(((await get("perfil")) || {}).especialidade); if (!t) return [];
+    return ESPECIALIDADES.filter((e) => { const w = semAc(e.nome).split(/[ (]/)[0]; return w.length > 3 && t.includes(w.slice(0, 6)); }).map((e) => e.id);
+  }
+  const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const atalhos = {
+    padrao(tipo, esp) {
+      const A = ATALHOS[tipo], ex = (esp || []).filter((e) => A.esp[e]).flatMap((e) => A.esp[e]);
+      return [...new Set(tipo === "dente" ? (ex.length ? ex : A.base) : A.base.concat(ex))];
+    },
+    chave(tipo) { const u = lsGet("pd.usuario"); return (tipo === "dente" ? "pd.lancFav" : "pd.extrasFav") + (u ? "." + u : ""); },
+    ler(tipo, esp) { const v = lsGet(atalhos.chave(tipo)) || (tipo === "dente" && !lsGet("pd.usuario") ? lsGet("pd.lancFav") : ""); return v ? v.split(",").filter(Boolean) : atalhos.padrao(tipo, esp); },
+    gravar(tipo, lista) { try { if (lista) localStorage.setItem(atalhos.chave(tipo), lista.join(",")); else localStorage.removeItem(atalhos.chave(tipo)); } catch (e) { /* sem storage */ } },
+  };
+  const brl = (v) => "R$ " + String(v);
+  // R9.10: senha de cada pessoa (qualquer texto, não só 4 números). Guardada como SHA-256 com sal ("s1:sal:hash"), nunca o texto;
+  // senhas antigas de 4 números (texto puro) continuam valendo até a pessoa trocar.
+  const hex = (b) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
+  async function hashSenha(v, sal) { return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sal + ":" + v))); }
+  const senha = {
+    async gerar(v) { v = String(v || ""); if (!v) return ""; const sal = hex(crypto.getRandomValues(new Uint8Array(8))); return "s1:" + sal + ":" + (await hashSenha(v, sal)); },
+    async conferir(v, guardada) { if (!guardada) return true; const g = String(guardada); if (!g.startsWith("s1:")) return String(v || "") === g; const [, sal, h] = g.split(":"); return (await hashSenha(String(v || ""), sal)) === h; },
+    tem: (g) => !!g,
+  };
+
+  // ---------------------------------------------------------------- R9.08: situação do plano, selo, painel e agradecimento
+  // R9.19: os três ícones contam o tamanho da equipe: um dente (1 dentista), três dentes (equipe) e a arcada inteira (sem limite)
+  const DT = "M-3.1-4C-4.6-4-5.6-2.9-5.5-1.300-5.400.1-4.700 1-4.400 2.300-4.100 3.700-3.900 5.500-2.900 5.500-1.900 5.500-2 2.600 0 2.600S1.900 5.500 2.900 5.500C3.900 5.500 4.100 3.700 4.400 2.300 4.700 1 5.400.1 5.500-1.300 5.600-2.900 4.600-4 3.100-4 1.900-4 1.200-3.400 0-3.400S-1.900-4-3.100-4Z";
+  const DIA = 864e5, SELO = {
+    solo: `<path transform="translate(12 11.2) scale(1.6)" d="${DT}"/>`,
+    equipe: `<path opacity=".5" transform="translate(5.6 13) scale(.92)" d="${DT}"/><path opacity=".5" transform="translate(18.4 13) scale(.92)" d="${DT}"/><path stroke="var(--surface,#fff)" stroke-width="1" transform="translate(12 11) scale(1.25)" d="${DT}"/>`,
+    clinica: '<circle cx="3.7" cy="17.6" r="2.35"/><circle cx="4.8" cy="12.6" r="2.35"/><circle cx="7.9" cy="8.9" r="2.1"/><circle cx="12.0" cy="7.6" r="2.1"/><circle cx="16.2" cy="8.9" r="2.1"/><circle cx="19.2" cy="12.6" r="2.35"/><circle cx="20.3" cy="17.6" r="2.35"/>',
+  };
+  const selo = (id, cls) => `<span class="pp-selo pp-${id}${cls ? " " + cls : ""}" aria-hidden="true"><svg viewBox="0 0 24 24">${SELO[id] || SELO.solo}</svg></span>`;
+  /** { fase: "teste" | "ativo" | "fim", dias, plano, ate } — teste: 30 dias do 1º uso; ativo: assinatura paga até "ate". */
+  async function status(agora) {
+    agora = agora || Date.now(); const p = (await get("pd.plano")) || {}, ini = Number(await get("pd.teste.inicio")) || p.inicio || agora;
+    const plano = planoDe(p.id) || null, a = p.assinado;
+    if (a && a.ate > agora) return { fase: "ativo", dias: Math.ceil((a.ate - agora) / DIA), plano: planoDe(a.id || p.id) || plano || PLANOS[0], ate: a.ate, ciclo: a.ciclo, vitalicio: !!a.vitalicio };
+    const dias = Math.max(0, DIAS_GRATIS - Math.floor((agora - ini) / DIA), Math.ceil(((p.gratisAte || 0) - agora) / DIA)); // R9.49: ou o tempo grátis que o Prontudoc deu
+    return dias > 0 ? { fase: "teste", dias, plano } : { fase: "fim", dias: 0, plano };
+  }
+  // shortcut: sem pagamento ligado ainda; quando o pagamento (servidor) confirmar, ele chama assinar() e a Central mostra o agradecimento.
+  async function assinar(id, ciclo) {
+    const p = (await get("pd.plano")) || {}, agora = Date.now(), ate = agora + (ciclo === "ano" ? 365 : 30) * DIA;
+    const novo = Object.assign({}, p, { id, inicio: p.inicio || agora, assinado: { id, ciclo: ciclo === "ano" ? "ano" : "mes", desde: agora, ate }, celebrar: true });
+    try { await chrome.storage.local.set({ "pd.plano": novo }); } catch (e) { /* fora da extensão */ } return novo;
+  }
+  const dataBR = (t) => new Date(t).toLocaleDateString("pt-BR");
+  const frase = (st) => st.vitalicio ? `Plano ${st.plano.nome} vitalício, sem mensalidade` : st.fase === "ativo" ? `Plano ${st.plano.nome} ativo · renova em ${dataBR(st.ate)} (${st.dias === 1 ? "1 dia" : st.dias + " dias"})`
+    : st.fase === "teste" ? (st.dias === 1 ? "Teste grátis: último dia, tudo liberado" : `Teste grátis: faltam ${st.dias} dias, tudo liberado`) : "O teste grátis terminou";
+  const CSS = `.pp-selo{display:inline-grid;place-items:center;width:22px;height:22px;flex:none}
+.pp-selo svg{width:100%;height:100%;display:block;overflow:visible;fill:currentColor}.pp-selo{color:var(--pd,#1492A8)}.pp-obox .pp-selo{color:#fff}
+.pp-big{width:84px;height:84px}
+.pp-chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 6px;border-radius:999px;border:1px solid var(--line,#dde3e6);background:var(--surface,#fff);color:var(--text,#16202a);font:600 12.5px/1 var(--sans,inherit);cursor:pointer;white-space:nowrap}
+.pp-chip.teste{padding-left:12px}.pp-chip.fim5{border-color:#E2B24A;background:#FFF8E6;color:#7A5410}
+.pp-chip.pp-c-equipe{border-color:color-mix(in srgb,#2BA6C9 55%,transparent)}
+.pp-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,26,.42);display:grid;place-items:center;padding:16px;animation:ppIn .18s ease}
+.pp-box{width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface,#fff);color:var(--text,#16202a);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.25);padding:22px;font-family:var(--sans,inherit)}
+.pp-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}.pp-h b{font-size:19px}.pp-h small{display:block;color:var(--text-2,#4c5a66);font-size:13px;margin-top:3px}.pp-x{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line,#dde3e6);background:none;color:inherit;font-size:18px;cursor:pointer}
+.pp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pp-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line,#dde3e6);border-radius:16px;background:var(--surface,#fff)}
+.pp-card.eu{border-color:var(--pd,#1492A8);box-shadow:0 0 0 2px color-mix(in srgb,var(--pd,#1492A8) 22%,transparent)}
+.pp-card .t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}.pp-card .v{font-size:20px;font-weight:800}.pp-card .v small{font-size:12px;font-weight:600;color:var(--text-2,#4c5a66)}
+.pp-card p{margin:0;font-size:12.5px;color:var(--text-2,#4c5a66);line-height:1.4}.pp-card ul{margin:2px 0 6px;padding-left:16px;font-size:12.5px;line-height:1.45;flex:1}
+.pp-card.dest{border-color:var(--pd,#1492A8);background:linear-gradient(180deg,color-mix(in srgb,var(--pd,#1492A8) 8%,var(--surface,#fff)),var(--surface,#fff) 55%)}
+.pp-todos{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface-2,#f6f8f9);font-size:12.5px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-todos b{color:var(--text,#16202a)}
+.pp-card .tag{position:absolute;top:10px;right:10px;font:700 10.5px/1 var(--sans,inherit);padding:4px 8px;border-radius:99px;background:var(--pd,#1492A8);color:#fff}
+.pp-btn{height:40px;border-radius:12px;border:0;background:var(--pd,#1492A8);color:#fff;font:700 13.5px/1 var(--sans,inherit);cursor:pointer;text-decoration:none;display:grid;place-items:center}.pp-btn.gh{background:transparent;color:var(--text,#16202a);border:1px solid var(--line,#dde3e6)}
+.pp-nota{margin:12px 0 0;font-size:12px;color:var(--text-2,#4c5a66)}
+.pp-obg{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(20,146,168,.35),rgba(6,16,22,.72));animation:ppIn .25s ease}
+.pp-obox{position:relative;text-align:center;color:#fff;padding:30px 26px;max-width:420px;font-family:var(--sans,inherit)}
+.pp-obox .pp-selo{animation:ppPop .7s cubic-bezier(.34,1.56,.64,1) both}.pp-obox h2{margin:18px 0 6px;font-size:26px;animation:ppSobe .5s .25s both}.pp-obox p{margin:0 0 18px;opacity:.9;animation:ppSobe .5s .35s both}
+.pp-obox .pp-btn{display:inline-grid;padding:0 26px;animation:ppSobe .5s .45s both}
+.pp-conf{position:absolute;width:8px;height:14px;border-radius:2px;top:-10px;animation:ppCai 2.6s linear forwards}
+@keyframes ppIn{from{opacity:0}}@keyframes ppPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}@keyframes ppSobe{from{transform:translateY(12px);opacity:0}}
+@keyframes ppCai{to{transform:translateY(110vh) rotate(720deg);opacity:.2}}
+@media (max-width:640px){.pp-grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.pp-selo svg{animation:none!important}.pp-conf{animation:none!important;display:none}.pp-obox *{animation:none!important}}`;
+  function estilo() { if (typeof document === "undefined" || document.getElementById("ppCss")) return; const s = document.createElement("style"); s.id = "ppCss"; s.textContent = CSS; document.head.appendChild(s); }
+  const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  /** Chip para a barra de cima: "Teste grátis: N dias" ou o selo + "Prime ativo". Toque abre o painel. */
+  async function chip() {
+    estilo(); const st = await status(), b = h("button", "pp-chip"); b.type = "button"; b.id = "ppChip";
+    if (st.fase === "ativo") { b.classList.add("pp-c-" + st.plano.id); b.innerHTML = selo(st.plano.id); b.append(st.plano.nome + " ativo"); }
+    else { b.classList.add("teste"); if (st.dias <= 5) b.classList.add("fim5"); b.textContent = st.fase === "fim" ? "Escolher plano" : st.dias === 1 ? "Teste grátis: último dia" : `Teste grátis: ${st.dias} dias`; }
+    b.title = frase(st); b.onclick = painel; return b;
+  }
+  /** Janela "Seu plano": situação, os três planos com o que tem em cada um, e o botão para melhorar. */
+  async function painel() {
+    estilo(); const st = await status(), bg = h("div", "pp-bg"), bx = h("div", "pp-box"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true"); bx.setAttribute("aria-label", "Seu plano");
+    const fecha = () => { bg.remove(); removeEventListener("keydown", esc); }, esc = (e) => { if (e.key === "Escape") fecha(); };
+    const hd = h("div", "pp-h"); hd.innerHTML = selo(st.plano ? st.plano.id : "solo"); const tx = h("div"); tx.append(h("b", "", st.fase === "ativo" ? "Plano " + st.plano.nome : "Seu plano"), h("small", "", frase(st))); const x = h("button", "pp-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; hd.append(tx, x);
+    const g = h("div", "pp-grid"), meu = st.plano && st.plano.id;
+    for (const p of PLANOS) {
+      const c = h("div", "pp-card pp-k-" + p.id + (p.id === meu ? " eu" : "") + (p.dest ? " dest" : "")), t = h("div", "t"); t.innerHTML = selo(p.id); t.append(p.nome);
+      const v = h("div", "v", brl(p.mes)); v.append(h("small", "", " /mês · " + brl(Math.round(p.ano / 12)) + "/mês no anual"));
+      const ul = h("ul"); for (const i of p.tem) ul.appendChild(h("li", "", i));
+      const bt = h("a", "pp-btn" + (p.id === meu && st.fase === "ativo" ? " gh" : ""), p.id === meu && st.fase === "ativo" ? "Seu plano" : p.id === meu ? "Assinar o " + p.nome : "Quero o " + p.nome);
+      bt.href = "mailto:contato.prontudoc@gmail.com?subject=" + encodeURIComponent("Quero o plano " + p.nome + " do Prontudoc"); bt.target = "_blank"; bt.rel = "noopener";
+      if (p.id === meu) c.appendChild(h("span", "tag", "Seu plano")); else if (p.dest) c.appendChild(h("span", "tag", "Recomendado"));
+      c.append(t, h("p", "", p.para), v, bt, ul); g.appendChild(c);
+    }
+    const td = h("p", "pp-todos"); td.append(h("b", "", "Em todos os planos: "), TODOS.join(" · ") + ".");
+    const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
+    if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); hd.style.marginBottom = "0"; av.style.marginBottom = "14px"; hd.appendChild(av); hd.style.flexWrap = "wrap"; av.style.flexBasis = "100%"; av.style.marginTop = "0"; }
+    bx.append(hd, g, td, h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. O pagamento pelo aplicativo chega em breve; por enquanto, a assinatura é feita pelo e-mail contato.prontudoc@gmail.com."));
+    bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus();
+  }
+  /** Agradecimento quando a assinatura entra (selo grande, confete curto). */
+  async function celebrar() {
+    estilo(); const st = await status(); if (st.fase !== "ativo") return;
+    const bg = h("div", "pp-obg"), bx = h("div", "pp-obox"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true");
+    bx.innerHTML = selo(st.plano.id, "pp-big"); bx.append(h("h2", "", "Obrigado por confiar no Prontudoc!"), h("p", "", "O seu plano " + st.plano.nome + " está ativo. Bom trabalho e ótimos atendimentos."));
+    const ok = h("button", "pp-btn", "Começar"); ok.type = "button"; bx.appendChild(ok);
+    const cores = st.plano.id === "clinica" ? ["#E9C46A", "#F2D58A", "#fff", "#B8923A"] : ["#1BA3BA", "#7FD6E3", "#fff", "#2D7FD3"];
+    for (let i = 0; i < 36; i++) { const c = h("i", "pp-conf"); c.style.left = Math.random() * 100 + "vw"; c.style.background = cores[i % cores.length]; c.style.animationDelay = Math.random() * 0.8 + "s"; c.style.animationDuration = 2 + Math.random() * 1.6 + "s"; bg.appendChild(c); }
+    bg.appendChild(bx); document.body.appendChild(bg); ok.focus();
+    ok.onclick = async () => { bg.remove(); try { const p = (await get("pd.plano")) || {}; delete p.celebrar; await chrome.storage.local.set({ "pd.plano": p }); } catch (e) { /* ok */ } };
+  }
+  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, TODOS, ESPECIALIDADES, espDe, areaDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+// Prontudoc R9.49 · contas do painel do dono, sem tela: situação de cada cliente, receita mensal, gastos do mês e divisão entre os sócios.
+// Dinheiro sempre em centavos inteiros por dentro; datas "AAAA-MM-DD" e meses "AAAA-MM" em texto (comparam certo e não mudam com o fuso).
+(function (root) {
+  "use strict";
+  const cts = (v) => Math.round((Number(v) || 0) * 100), p2 = (n) => String(n).padStart(2, "0");
+  const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const mais = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return iso(x); };
+  /** Soma meses sem pular: 31/01 + 1 mês = 28/02. */
+  const maisMeses = (d, n) => { const [y, m, dia] = d.split("-").map(Number), a = new Date(y, m - 1 + n, 1, 12), fim = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate(); return iso(new Date(a.getFullYear(), a.getMonth(), Math.min(dia, fim), 12)); };
+  const moverMes = (m, n) => maisMeses(m + "-01", n).slice(0, 7);
+  const entreMeses = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
+  const dias = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+
+  const precoDe = (planos, id, ciclo) => { const p = (planos || []).find((x) => x.id === id); return p ? (ciclo === "ano" ? p.ano : p.mes) : 0; };
+  const temDesconto = (a, hoje) => !!(a && a.desconto_tipo && Number(a.desconto) > 0 && (!a.desconto_ate || a.desconto_ate >= hoje));
+  /** Valor da próxima cobrança (com desconto), no ciclo da assinatura. */
+  function cobranca(a, planos, hoje) {
+    if (!a || a.situacao === "vitalicio") return 0;
+    const cheio = cts(a.valor != null && a.valor !== "" ? a.valor : precoDe(planos, a.plano, a.ciclo)); if (!temDesconto(a, a.ate > hoje ? a.ate : hoje)) return cheio / 100; // vale o desconto do dia da cobrança
+    return Math.max(0, a.desconto_tipo === "pct" ? Math.round(cheio * (100 - Math.min(100, Number(a.desconto))) / 100) : cheio - cts(a.desconto)) / 100;
+  }
+  /** { s: vitalicio | ativo | vencido | teste | fim | cancelado, ate, dias } — "dias" até acabar (negativo = já passou). */
+  function situacao(c, hoje) {
+    const a = c.a || {}, d = (ate) => ({ ate, dias: ate ? dias(hoje, ate) : null });
+    if (a.situacao === "vitalicio") return { s: "vitalicio", ate: null, dias: null };
+    if (a.situacao === "cancelado") return Object.assign({ s: "cancelado" }, d(a.ate));
+    if (a.situacao === "ativo") { const ate = a.gratis_ate && a.gratis_ate > (a.ate || "") ? a.gratis_ate : a.ate; return Object.assign({ s: ate && ate >= hoje ? "ativo" : "vencido" }, d(ate)); }
+    const t = [a.gratis_ate, c.uso && c.uso.teste_ate, c.criado_em && mais(String(c.criado_em).slice(0, 10), 30)].filter(Boolean).sort().pop();
+    return Object.assign({ s: t && t >= hoje ? "teste" : "fim" }, d(t));
+  }
+  /** Receita mensal prevista: só quem paga e está em dia; o anual conta 1/12. */
+  function receitaMensal(clientes, planos, hoje) { return clientes.reduce((t, c) => { if (situacao(c, hoje).s !== "ativo") return t; const v = cts(cobranca(c.a, planos, hoje)); return t + (c.a.ciclo === "ano" ? Math.round(v / 12) : v); }, 0) / 100; }
+  /** Como a clínica está: bem | atencao | parada | nova (ainda não abriu esta versão). */
+  function saude(uso, hoje) {
+    if (!uso || !uso.visto_em) return { n: "nova", t: "Sem dados de uso ainda" };
+    const d = dias(String(uso.visto_em).slice(0, 10), hoje), q = Number(uso.consultas30) || 0;
+    if (d > 14) return { n: "parada", t: "Não abre há " + d + " dias" };
+    if (d > 5) return { n: "atencao", t: "Não abre há " + d + " dias" };
+    return q < 5 ? { n: "atencao", t: q === 1 ? "Só 1 consulta em 30 dias" : "Só " + q + " consultas em 30 dias" } : { n: "bem", t: q + " consultas em 30 dias" };
+  }
+  /** Quanto este gasto pesa no mês. Mensal: todo mês entre início e fim; anual: no mês do aniversário; parcelas: N meses seguidos. */
+  function gastoNoMes(g, mes) {
+    const ini = String(g.inicio).slice(0, 7), k = entreMeses(ini, mes); if (k < 0 || (g.fim && mes > String(g.fim).slice(0, 7))) return 0;
+    const r = g.repete || "mes"; return (r === "mes" || (r === "uma" && k === 0) || (r === "ano" && k % 12 === 0) || (r === "parcelas" && k < Number(g.parcelas))) ? cts(g.valor) / 100 : 0;
+  }
+  /** Divide centavos pelos sócios: a sobra do arredondamento fica com quem tem a maior parte. */
+  function dividir(total, socios) {
+    const t = cts(total), l = socios.map((s) => ({ s, v: Math.trunc(t * (Number(s.pct) || 0) / 100) })); if (!l.length) return [];
+    const maior = l.reduce((a, b) => (Number(b.s.pct) > Number(a.s.pct) ? b : a)); if (Math.round(socios.reduce((x, s) => x + (Number(s.pct) || 0), 0) * 100) === 10000) maior.v += t - l.reduce((x, y) => x + y.v, 0);
+    return l.map((x) => ({ id: x.s.id, nome: x.s.nome, pct: Number(x.s.pct) || 0, valor: x.v / 100 }));
+  }
+  /** O mês fechado: recebido − imposto − gastos = lucro; o lucro menos a reserva é dividido. Prejuízo também se divide (sem reserva). */
+  function mes(d, m) {
+    const cfg = d.cfg || {}, rec = d.pagamentos.filter((p) => String(p.data).slice(0, 7) === m).reduce((t, p) => t + cts(p.valor), 0);
+    const imposto = Math.round(rec * (Number(cfg.imposto) || 0) / 100), gastos = d.gastos.reduce((t, g) => t + cts(gastoNoMes(g, m)), 0), lucro = rec - imposto - gastos;
+    const reserva = lucro > 0 ? Math.round(lucro * (Number(cfg.reserva) || 0) / 100) : 0, dv = lucro - reserva;
+    return { mes: m, recebido: rec / 100, imposto: imposto / 100, gastos: gastos / 100, lucro: lucro / 100, reserva: reserva / 100, dividir: dv / 100, partes: dividir(dv / 100, cfg.socios || []) };
+  }
+  /** Saldo de cada sócio até o fim do mês: soma das partes de todos os meses menos o que já retirou.
+   *  shortcut: usa a porcentagem de hoje para os meses antigos; se um dia a divisão mudar, guardar a porcentagem por mês. */
+  function saldos(d, ate) {
+    const ds = [...d.pagamentos.map((p) => p.data), ...d.gastos.map((g) => g.inicio), ...d.retiradas.map((r) => r.data)].map((x) => String(x).slice(0, 7)).sort(), out = {}; for (const s of (d.cfg || {}).socios || []) out[s.id] = 0;
+    if (ds.length) for (let m = ds[0]; m <= ate; m = moverMes(m, 1)) for (const p of mes(d, m).partes) out[p.id] += cts(p.valor);
+    for (const r of d.retiradas) if (r.socio in out && String(r.data).slice(0, 7) <= ate) out[r.socio] -= cts(r.valor);
+    for (const k in out) out[k] /= 100; return out;
+  }
+  /** Junta o mesmo erro de várias clínicas numa linha só, o mais recente primeiro. */
+  function juntarErros(l) {
+    const m = new Map();
+    for (const e of l) { const k = e.tipo === "relato" ? e.conta_id + e.marca : e.marca, x = m.get(k) || { marca: e.marca, tipo: e.tipo, msg: e.msg, pagina: e.pagina, n: 0, contas: [], versoes: new Set(), estado: "resolvido", primeiro: e.primeiro, ultimo: e.ultimo }; m.set(k, x);
+      x.n += Number(e.n) || 1; x.contas.push(e.conta_id); if (e.versao) x.versoes.add(e.versao); if (e.ultimo > x.ultimo) x.ultimo = e.ultimo; if (e.primeiro < x.primeiro) x.primeiro = e.primeiro;
+      if (e.estado === "novo" || (e.estado === "vendo" && x.estado !== "novo")) x.estado = e.estado; }
+    return [...m.values()].map((x) => Object.assign(x, { versoes: [...x.versoes].sort() })).sort((a, b) => String(b.ultimo).localeCompare(String(a.ultimo)));
+  }
+  const API = { iso, mais, maisMeses, moverMes, entreMeses, dias, precoDe, temDesconto, cobranca, situacao, receitaMensal, saude, gastoNoMes, dividir, mes, saldos, juntarErros };
+  root.SMDonoCalc = API; if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+// Prontudoc R9.49 · dados inventados para ver o painel do dono sem entrar (dono.html?exemplo=1). Nada aqui é de cliente de verdade.
+(function (root) {
+  "use strict";
+  root.SMDonoExemplo = function () {
+    const X = root.SMDonoCalc, h = X.iso(new Date()), d = (n) => X.mais(h, n), t = (n) => d(n) + "T10:00:00Z";
+    const C = [["Clínica Sorriso Claro", "Marina Prado", "São Paulo/SP", "equipe", "ativo", 14, 212, 4], ["Odonto Vila Nova", "Rafael Lins", "Campinas/SP", "solo", "ativo", 3, 96, 1], ["Instituto Dentário Serra", "Paula Reis", "Belo Horizonte/MG", "clinica", "ativo", 21, 540, 9], ["Consultório Dra. Bia", "Beatriz Nunes", "Santos/SP", "solo", "teste", 4, 38, 1], ["Dente de Leite Kids", "Caio Moura", "Curitiba/PR", "solo", "teste", 19, 12, 2], ["Clínica Bem Viver", "Lívia Ramos", "Recife/PE", "equipe", "vitalicio", 0, 130, 3], ["Orto Center", "Diego Sales", "Goiânia/GO", "equipe", "vencido", -4, 74, 3], ["Studio Oral", "Nina Torres", "Porto Alegre/RS", "solo", "ativo", 26, 2, 1]];
+    const contas = C.map(([, nome], i) => ({ id: "c" + i, nome, email: nome.split(" ")[0].toLowerCase() + "@exemplo.com", telefone: "(11) 90000-000" + i, criado_em: t(-[210, 150, 300, 26, 11, 95, 120, 60][i]), confirmado: true, entrou_em: t(-1), equipe_de: null }));
+    contas.push({ id: "c9", nome: "Téo Recepção", email: "teo@exemplo.com", telefone: "", criado_em: t(-40), confirmado: true, entrou_em: t(-2), equipe_de: "c0" });
+    const uso = C.map(([clinica, , cidade, plano, s, n, q, dent], i) => ({ conta_id: "c" + i, clinica, cidade, endereco: "Rua Exemplo, " + (100 + i), unidades: i === 2 ? [{ nome: "Unidade Serra", endereco: "Rua A, 1" }, { nome: "Unidade Centro", endereco: "Rua B, 2" }] : [], dentistas: dent, equipe: dent > 1 ? 2 : 1, pacientes: q * 6, consultas30: q, plano, teste_ate: s === "teste" ? d(n) : null, versao: i % 3 ? "1.5.193" : "1.5.192", aparelho: i % 2 ? "Chrome no Android" : "Opera no computador", primeira_em: t(-60), visto_em: t(i === 7 ? -18 : i === 4 ? -7 : 0) }));
+    const assinaturas = C.map(([, , , plano, s, n], i) => ({ conta_id: "c" + i, plano, ciclo: i === 2 ? "ano" : "mes", situacao: s === "vencido" ? "ativo" : s, desde: d(-200), ate: /ativo|vencido/.test(s) ? d(n) : null, gratis_ate: null, valor: null, desconto_tipo: i === 1 ? "pct" : null, desconto: i === 1 ? 20 : null, desconto_ate: i === 1 ? d(40) : null, nota: i === 0 ? "Quer treinar a recepção em janeiro." : "" })).filter((a) => a.situacao !== "teste");
+    const pagamentos = [], m0 = h.slice(0, 7);
+    for (let k = 11; k >= 0; k--) { const m = X.moverMes(m0, -k); [[0, 199, 0], [1, 99, 5], [6, 199, 4], [7, 99, 2], [2, 3990, 10]].forEach(([i, v, de]) => { if (12 - k > de && (i !== 2 || k === 1) && !(i === 6 && k === 0)) pagamentos.push({ id: "p" + k + i, conta_id: "c" + i, quem: C[i][0], data: m + "-0" + (i + 1), valor: v, forma: i % 2 ? "Cartão" : "Pix", obs: "" }); }); }
+    const ini = X.moverMes(m0, -11) + "-05";
+    return { hoje: h, contas, uso, assinaturas, pagamentos,
+      gastos: [["Servidor Supabase", "Servidor", 135, "mes"], ["Domínio e e-mail", "Servidor", 120, "ano"], ["Anúncios", "Marketing", 60, "mes"], ["Contador", "Contabilidade", 90, "mes"]].map(([nome, categoria, valor, repete], i) => ({ id: "g" + i, nome, categoria, valor, repete, parcelas: null, inicio: ini, fim: null })),
+      retiradas: [{ id: "r1", socio: "s1", data: d(-35), valor: 1500, obs: "" }, { id: "r2", socio: "s2", data: d(-35), valor: 500, obs: "" }],
+      erros: [{ conta_id: "c0", marca: "a", tipo: "auto", msg: "Cannot read properties of null (reading (texto))", pagina: "agenda.html · agenda.js:412", versao: "1.5.192", aparelho: "Opera no computador", n: 7, estado: "novo", primeiro: t(-3), ultimo: t(0) }, { conta_id: "c3", marca: "a", tipo: "auto", msg: "Cannot read properties of null (reading (texto))", pagina: "agenda.html · agenda.js:412", versao: "1.5.192", aparelho: "Chrome no Android", n: 2, estado: "novo", primeiro: t(-2), ultimo: t(-1) }, { conta_id: "c1", marca: "b", tipo: "relato", msg: "O orçamento não imprime no tablet, fica uma folha em branco.", pagina: "pacientes", versao: "1.5.193", aparelho: "Chrome no Android", n: 1, estado: "vendo", primeiro: t(-1), ultimo: t(-1) }],
+      avisos: [{ id: 1, conta_id: "c1", tipo: "desconto", titulo: "Você ganhou um desconto", texto: "20% de desconto até " + d(40).split("-").reverse().join("/") + ".", criado_em: t(-5), visto_em: t(-4) }],
+      historico: [{ id: 1, conta_id: "c1", texto: "Desconto de 20% por 2 meses", criado_em: t(-5) }],
+      cfg: { socios: [{ id: "s1", nome: "Sócio A", pct: 60 }, { id: "s2", nome: "Sócio B", pct: 40 }], imposto: 6, reserva: 10, meta: 20 } };
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+// Prontudoc R9.49 · painel do dono: clientes, dinheiro da empresa, divisão entre os sócios, problemas e avisos.
+// A tela não protege nada sozinha: quem decide o que pode ser lido é o servidor (docs/conta/11-supabase-dono.sql). Só em português: é de uso interno.
+(function () {
+  "use strict";
+  const X = window.SMDonoCalc, K = window.SMConta, PL = window.SMPlanos, app = document.getElementById("app"), q = new URLSearchParams(location.search), EXT = location.protocol === "chrome-extension:";
+  let D = null, hoje = X.iso(new Date()), aba = "geral", mes = hoje.slice(0, 7), exemplo = q.get("exemplo") === "1", filtro = "todos", busca = "", errAba = "abertos", tabela = false;
+
+  // ------------------------------------------------------------ peças
+  const h = (tag, c, ...k) => { const [t, ...cl] = tag.split("."), e = document.createElement(t); if (cl.length) e.className = cl.join(" "); if (c && typeof c === "object" && !(c instanceof Node) && !Array.isArray(c)) { for (const [a, v] of Object.entries(c)) if (v === false || v == null) continue; else if (a.startsWith("on")) e[a] = v; else e.setAttribute(a, v === true ? "" : v); } else k.unshift(c); for (const x of k.flat(3)) if (x != null && x !== false) e.append(x); return e; };
+  const poe = (onde, ...k) => { for (const x of k.flat(3)) if (x != null && x !== false) onde.append(x); };
+  const I = {
+    geral: '<path d="M4 19V11M9.300 19V5M14.700 19v-6M20 19V8"/>', clientes: '<path d="M4 20V8.500L12 4l8 4.500V20"/><path d="M9 20v-5h6v5M12 8.500v3M10.500 10h3"/>', dinheiro: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.500h18"/><circle cx="16.500" cy="15" r="1.200"/>',
+    erros: '<ellipse cx="12" cy="13.500" rx="4.500" ry="6"/><path d="M12 7.500V19.500M9.500 7.500a2.500 2.500 0 0 1 5 0M7.500 11 4 9M7.500 14H3.500M8 17l-3 2.500M16.500 11 20 9M16.500 14h4M16 17l3 2.500"/>', avisos: '<path d="M4 10v4h3l8 4V6L7 10Z"/><path d="M18.500 9.500a4 4 0 0 1 0 5"/>', config: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>', mais: '<path d="M12 5v14M5 12h14"/>', volta: '<path d="M14.500 5 8 12l6.500 7"/>', vai: '<path d="M9.500 5 16 12l-6.500 7"/>', lupa: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', baixar: '<path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14"/>', lixo: '<path d="M5 7h14M9.500 7V4.500h5V7M7 7l1 13h8l1-13"/>', lapis: '<path d="M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z"/>', atual: '<path d="M4 12a8 8 0 0 1 13.700-5.700L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.700 5.700L4 15.500M4 20v-4.500h4.500"/>', sair: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>', copiar: '<rect x="8" y="8" width="12" height="12" rx="2.500"/><path d="M16 8V4.500H4V16h4"/>',
+    pagar: '<circle cx="12" cy="12" r="8.500"/><path d="M14.800 9.200c-.5-1-1.500-1.500-2.800-1.500-1.600 0-2.700.8-2.700 2 0 2.900 5.600 1.400 5.600 4.400 0 1.300-1.200 2.200-2.900 2.200-1.400 0-2.600-.6-3-1.700M12 6v12"/>', desconto: '<path d="M4 12.500V5a1 1 0 0 1 1-1h7.500L20.500 12a1.600 1.600 0 0 1 0 2.300l-6.200 6.200a1.600 1.600 0 0 1-2.300 0Z"/><circle cx="8.500" cy="8.500" r="1.500"/>', gratis: '<rect x="3.500" y="9" width="17" height="11.500" rx="2"/><path d="M3.500 13h17M12 9v11.500M12 9C9 9 7 8 7 6.200S9.500 3.500 12 9c2.500-5.500 5-4.600 5-2.800S15 9 12 9Z"/>', vitalicio: '<path d="M7.500 8.500c-6 0-6 7 0 7 4 0 5-7 9-7 6 0 6 7 0 7-4 0-5-7-9-7Z"/>', plano: '<path d="M3.500 8.200 8 12l4-6.600 4 6.600 4.500-3.800L18.800 18H5.200Z"/>', zap: '<path d="M4 20l1.200-4A8 8 0 1 1 8.200 19Z"/><path d="M9 9.500c.3 3 2.500 5.200 5.500 5.500l1-1.700-2-1-.9.800c-.9-.4-1.500-1-1.900-1.900l.8-.9-1-2Z"/>', email: '<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="m4.500 7.500 7.500 6 7.500-6"/>', parar: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>', alvo: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r=".8"/>', relogio: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>', ok: '<path d="m5 12.500 4.500 4.500L19 7.500"/>', tabela: '<rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M3.500 10h17M3.500 14.500h17M10 5v14"/>',
+  };
+  const ic = (n, cor) => { const s = h("span.ic" + (cor ? ".c-" + cor : ""), { "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 24 24">${I[n]}</svg>`; return s; };
+  const bt = (tx, icone, fn, c) => h("button.bt" + (c ? "." + c : ""), { type: "button", onclick: fn, "aria-label": tx ? null : c }, icone && ic(icone), tx);
+  const icBt = (rot, icone, fn, c) => h("button.icb" + (c ? "." + c : ""), { type: "button", "aria-label": rot, title: rot, onclick: fn }, ic(icone));
+  const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }), dBR = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : ""), diaDe = (t) => (t ? X.iso(new Date(t)) : "");
+  const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"], mesBR = (m) => MESES[+m.slice(5, 7) - 1] + " de " + m.slice(0, 4), plural = (n, um, varios) => n + " " + (n === 1 ? um : varios);
+  const semAc = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const recado = (t, ruim) => { const e = h("div.recado" + (ruim ? ".ruim" : ""), t); document.getElementById("recados").append(e); setTimeout(() => e.remove(), ruim ? 6000 : 3200); };
+  const cartao = (titulo, acao, ...k) => h("section.card", titulo && h("header.ch", h("h2", titulo), acao), ...k);
+  const vazio = (t) => h("p.vazio", t);
+  /** Janela. "monta(corpo, fechar)" pode devolver { rot, fn, ruim }: vira o botão de baixo e trava enquanto grava. */
+  function janela(titulo, monta, lado) {
+    const antes = document.activeElement, cx = h("div.jan" + (lado ? ".lado" : ""), { role: "dialog", "aria-modal": "true", "aria-label": titulo }), corpo = h("div.jc"), pe = h("div.jp"), v = h("div.veu", { onclick: (e) => { if (e.target === v) fechar(); } }, cx);
+    const tecla = (e) => { const l = document.querySelectorAll(".veu"); if (l[l.length - 1] !== v) return; if (e.key === "Escape") fechar(); if (e.key === "Tab") { const f = [...cx.querySelectorAll("button,input,select,textarea,a[href]")].filter((x) => !x.disabled && x.offsetParent); if (!f.length) return; const p = f[0], u = f[f.length - 1]; if (e.shiftKey && document.activeElement === p) { u.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === u) { p.focus(); e.preventDefault(); } } };
+    const fechar = () => { v.remove(); removeEventListener("keydown", tecla); if (antes && antes.isConnected) antes.focus(); };
+    cx.append(h("header.jh", h("h2", titulo), icBt("Fechar", "x", fechar)), corpo, pe); document.body.append(v); addEventListener("keydown", tecla);
+    const r = monta(corpo, fechar); if (r && r.rot) { const b = bt(r.rot, null, async () => { b.disabled = true; try { const f = await r.fn(); if (f !== false) fechar(); else b.disabled = false; } catch (e) { b.disabled = false; recado(e.message || "Não deu para salvar.", true); } }, r.ruim ? "ruim" : "pri"); pe.append(bt("Cancelar", null, fechar), b); } else pe.remove();
+    ((!lado && corpo.querySelector("input:not([type=radio]),select,textarea")) || cx.querySelector("button")).focus(); return fechar;
+  }
+  const campo = (rot, el, dica) => h("label.cp", h("span", rot), el, dica && h("small", dica));
+  const inp = (v, at) => { const e = h("input", Object.assign({ type: "text" }, at)); e.value = v == null ? "" : v; return e; };
+  const sel = (ops, v) => { const e = h("select", ops.map(([id, t]) => h("option", { value: id }, t))); if (v != null) e.value = v; return e; };
+  /** Botões de escolha única; .valor() devolve o escolhido. */
+  const escolha = (ops, v, ao) => { let at = v; const e = h("div.seg", { role: "radiogroup" }); const pinta = () => e.replaceChildren(...ops.map(([id, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(id === at), onclick: () => { at = id; pinta(); e.querySelector("[aria-checked=true]").focus(); if (ao) ao(at); } }, t))); pinta(); e.valor = () => at; return e; };
+  /** "1.234,56" ou "1234.56" → 1234.56; NaN se não for número. */
+  const num = (t) => { t = String(t).replace(/[R$\s]/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); return t === "" ? NaN : Number(t); };
+  const pedeNum = (el, rot, min = 0.01, max = 9999999) => { const n = num(el.value); if (!(n >= min && n <= max)) { el.focus(); throw new Error(rot + ": confira o número."); } return Math.round(n * 100) / 100; };
+  const pedeData = (el) => { if (!/^20\d\d-\d\d-\d\d$/.test(el.value)) { el.focus(); throw new Error("Escolha a data."); } return el.value; };
+  const csv = (nome, linhas) => { const c = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }, a = h("a", { href: URL.createObjectURL(new Blob(["\ufeff" + linhas.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv" })), download: nome + ".csv" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const vir = (v) => (Number(v) || 0).toFixed(2).replace(".", ",");
+
+  // ------------------------------------------------------------ dados
+  const rest = (cam, metodo, corpo, headers) => K.rest(cam, { metodo: metodo || "GET", corpo, headers });
+  // o servidor manda no máximo 1000 linhas por vez: busca em páginas até acabar
+  async function tudo(tab, ordem) { const out = []; for (let i = 0; ; i += 1000) { const l = await rest(`dono_${tab}?select=*&order=${ordem}&limit=1000&offset=${i}`); out.push(...l); if (l.length < 1000) return out; } }
+  async function carregar() {
+    hoje = X.iso(new Date());
+    if (exemplo) D = D || window.SMDonoExemplo();
+    else {
+      const [contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg] = await Promise.all([rest("rpc/dono_contas", "POST", {}), tudo("assinaturas", "conta_id"), tudo("uso", "conta_id"), tudo("avisos", "id.desc"), rest("dono_erros?select=*&order=ultimo.desc&limit=1000"), tudo("pagamentos", "data.desc,id"), tudo("gastos", "criado_em,id"), tudo("retiradas", "data.desc,id"), rest("dono_historico?select=*&order=id.desc&limit=1000"), rest("dono_config?select=c&id=eq.1")]);
+      D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg: (cfg[0] || {}).c || { socios: [] } };
+    }
+    const A = new Map(D.assinaturas.map((a) => [a.conta_id, a])), U = new Map(D.uso.map((u) => [u.conta_id, u]));
+    D.clientes = D.contas.filter((c) => !c.equipe_de).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
+  }
+  const cliente = (id) => D.clientes.find((c) => c.id === id) || (D.contas.find((c) => c.id === id) || null), nomeDe = (id) => { const c = cliente(id); return c ? c.rotulo || c.nome || c.email : "Conta apagada"; };
+  async function recarregar() { try { await carregar(); } catch (e) { recado(e.message, true); } desenhar(); }
+  /** Ação num cliente: no servidor é uma coisa só (assinatura + pagamento + aviso + histórico). */
+  async function acao(c, muda, aviso, pago, texto) {
+    if (exemplo) {
+      if (muda) { let a = D.assinaturas.find((x) => x.conta_id === c.id); if (!a) D.assinaturas.push((a = { conta_id: c.id, ciclo: "mes", situacao: "teste" })); Object.assign(a, muda); }
+      const em = new Date().toISOString(); if (pago) D.pagamentos.unshift(Object.assign({ id: "n" + Date.now(), conta_id: c.id }, pago)); if (aviso) D.avisos.unshift(Object.assign({ id: Date.now(), conta_id: c.id, criado_em: em }, aviso)); if (texto) D.historico.unshift({ id: Date.now(), conta_id: c.id, texto, criado_em: em });
+    } else await rest("rpc/dono_acao", "POST", { p_conta: c.id, p_muda: muda || null, p_aviso: aviso || null, p_pago: pago || null, p_texto: texto || "" });
+    recado(texto || "Pronto."); await recarregar(); if (aberto === c.id) ficha(c.id);
+  }
+  async function gravar(tab, obj, id) {
+    if (exemplo) { const l = D[tab]; if (id) Object.assign(l.find((x) => x.id === id), obj); else l.unshift(Object.assign({ id: "n" + Date.now() }, obj)); }
+    else await rest("dono_" + tab + (id ? "?id=eq." + encodeURIComponent(id) : ""), id ? "PATCH" : "POST", obj, { Prefer: "return=minimal" });
+    await recarregar();
+  }
+  const apagar = (tab, o, nome) => janela("Apagar", (c) => { c.append(h("p", `Apagar “${nome}”? Não dá para desfazer.`)); return { rot: "Apagar", ruim: true, fn: async () => { if (exemplo) D[tab] = D[tab].filter((x) => x.id !== o.id); else await rest(`dono_${tab}?id=eq.${encodeURIComponent(o.id)}`, "DELETE", undefined, { Prefer: "return=minimal" }); recado("Apagado."); await recarregar(); } }; });
+  async function salvarCfg(c) { if (exemplo) D.cfg = c; else await rest("dono_config?id=eq.1", "PATCH", { c }, { Prefer: "return=minimal" }); recado("Salvo."); await recarregar(); }
+
+  // ------------------------------------------------------------ visão geral
+  const SIT = { vitalicio: ["Vitalícia", "roxo"], ativo: ["Em dia", "verde"], vencido: ["Vencida", "verm"], teste: ["Em teste", "azul"], fim: ["Teste acabou", "amar"], cancelado: ["Cancelada", "cinza"] }, SAU = { bem: ["Usando bem", "verde"], atencao: ["Atenção", "amar"], parada: ["Parada", "verm"], nova: ["Sem dados", "cinza"] };
+  const chip = ([t, c]) => h("span.chip.c-" + c, h("i"), t), planoNome = (id) => ((PL.PLANOS.find((p) => p.id === id) || {}).nome || "Sem plano");
+  const prazo = (s) => (s.s === "vitalicio" ? "Para sempre" : s.dias == null ? "" : s.dias < 0 ? "Acabou há " + plural(-s.dias, "dia", "dias") : s.dias === 0 ? "Acaba hoje" : "Faltam " + plural(s.dias, "dia", "dias")).replace("Faltam 1 ", "Falta 1 ");
+  function resolver() {
+    const l = [], por = (f) => D.clientes.filter(f);
+    for (const c of por((c) => c.sit.s === "vencido")) l.push(["verm", "pagar", c.rotulo + " está com o pagamento vencido", "Venceu em " + dBR(c.sit.ate) + " · " + brl(X.cobranca(c.a, PL.PLANOS, hoje)), () => ficha(c.id)]);
+    for (const c of por((c) => c.sit.s === "ativo" && c.sit.dias <= 5)) l.push(["amar", "relogio", c.rotulo + " vence " + (c.sit.dias ? "em " + plural(c.sit.dias, "dia", "dias") : "hoje"), "Cobrar " + brl(X.cobranca(c.a, PL.PLANOS, hoje)), () => ficha(c.id)]);
+    for (const c of por((c) => c.sit.s === "teste" && c.sit.dias <= 7)) l.push(["azul", "relogio", "O teste de " + c.rotulo + " está acabando", prazo(c.sit) + ". Boa hora para chamar no WhatsApp", () => ficha(c.id)]);
+    const e = X.juntarErros(D.erros).filter((x) => x.estado === "novo"); if (e.length) l.push(["verm", "erros", plural(e.length, "problema novo", "problemas novos"), e[0].msg.slice(0, 90), () => ir("erros")]);
+    for (const c of por((c) => c.saude.n === "parada" && /ativo|teste|vitalicio/.test(c.sit.s))) l.push(["amar", "clientes", c.rotulo + " parou de usar", c.saude.t + ". Pergunte se precisa de ajuda", () => ficha(c.id)]);
+    return l;
+  }
+  function grafico() {
+    const ms = []; for (let k = 11; k >= 0; k--) ms.push(X.mes(D, X.moverMes(hoje.slice(0, 7), -k)));
+    const curto = (m) => MESES[+m.slice(5) - 1].slice(0, 3); let lado;
+    if (tabela) lado = h("div.rola", h("table", h("thead", h("tr", ["Mês", "Recebido", "Gastos", "Lucro"].map((t) => h("th", t)))), h("tbody", ms.map((m) => h("tr", h("td", mesBR(m.mes)), h("td", brl(m.recebido)), h("td", brl(m.gastos + m.imposto)), h("td", brl(m.lucro)))))));
+    else {
+      const bruto = Math.max(100, ...ms.map((m) => Math.max(m.recebido, m.gastos + m.imposto))), pot = 10 ** Math.floor(Math.log10(bruto)), topo = [1, 2, 2.5, 5, 10].map((x) => x * pot).find((x) => x >= bruto), W = 720, H = 220, L = 46, B = 26, T = 10, y = (v) => T + (H - T - B) * (1 - v / topo), cw = (W - L) / 12, bw = Math.min(16, cw * .32);
+      const barra = (x, v, c) => (v > 0 ? `<path class="${c}" d="M${x} ${y(0)}V${Math.min(y(0), y(v) + 4)}q0 -4 4 -4H${x + bw - 4}q4 0 4 4V${y(0)}Z"/>` : "");
+      const curtoN = (v) => (v >= 1000 ? (v / 1000).toLocaleString("pt-BR") + " mil" : v.toLocaleString("pt-BR"));
+      lado = h("div.graf"); lado.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebido e gastos dos últimos 12 meses">${[0, .5, 1].map((f) => `<path class="gr" d="M${L} ${y(topo * f)}H${W}"/><text x="${L - 8}" y="${y(topo * f) + 4}" text-anchor="end">${curtoN(topo * f)}</text>`).join("")}${ms.map((m, i) => { const x = L + cw * i + cw / 2; return `<g>${barra(x - bw - 1, m.recebido, "b1")}${barra(x + 1, m.gastos + m.imposto, "b2")}<text x="${x}" y="${H - 7}" text-anchor="middle">${curto(m.mes)}</text><rect class="alvo" data-i="${i}" tabindex="0" role="img" aria-label="${mesBR(m.mes)}: recebido ${brl(m.recebido)}, gastos ${brl(m.gastos + m.imposto)}" x="${L + cw * i}" y="0" width="${cw}" height="${H}"/></g>`; }).join("")}</svg>`;
+      const dica = h("div.dica", { hidden: true }); lado.append(dica);
+      const mostra = (r) => { const m = ms[+r.dataset.i]; dica.replaceChildren(h("b", mesBR(m.mes)), h("span", h("i.k1"), "Recebido ", h("b", brl(m.recebido))), h("span", h("i.k2"), "Gastos ", h("b", brl(m.gastos + m.imposto))), h("span", "Lucro ", h("b", brl(m.lucro)))); dica.hidden = false; const a = r.getBoundingClientRect(), p = lado.getBoundingClientRect(); dica.style.left = Math.max(0, Math.min(p.width - dica.offsetWidth, a.left - p.left + a.width / 2 - dica.offsetWidth / 2)) + "px"; };
+      for (const r of lado.querySelectorAll(".alvo")) { r.onpointerenter = r.onfocus = () => mostra(r); r.onpointerleave = r.onblur = () => (dica.hidden = true); }
+    }
+    return cartao("Dinheiro dos últimos 12 meses", h("div.ca", h("span.leg", h("i.k1"), "Recebido"), h("span.leg", h("i.k2"), "Gastos"), icBt(tabela ? "Ver o gráfico" : "Ver em tabela", tabela ? "geral" : "tabela", () => { tabela = !tabela; desenhar(); })), lado);
+  }
+  function telaGeral() {
+    const m = X.mes(D, hoje.slice(0, 7)), n = (s) => D.clientes.filter((c) => c.sit.s === s).length, pag = n("ativo"), rs = resolver(), hr = new Date().getHours();
+    const kpi = (icone, cor, rot, v, sub, fn) => h("button.kpi", { type: "button", onclick: fn }, ic(icone, cor), h("span", rot), h("b", v), h("small", sub));
+    const sau = ["bem", "atencao", "parada", "nova"].map((k) => [k, D.clientes.filter((c) => c.saude.n === k).length]), foramTeste = D.clientes.filter((c) => /ativo|vencido|cancelado|fim/.test(c.sit.s)).length, conv = foramTeste ? Math.round((pag + n("vencido") + n("cancelado")) / foramTeste * 100) : null, meta = Number(D.cfg.meta) || 0;
+    return [h("div.ola", h("div", h("h1", hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite"), h("p", mesBR(hoje.slice(0, 7)) + " · " + plural(D.clientes.length, "conta cadastrada", "contas cadastradas")))),
+      h("div.kpis", kpi("pagar", "verde", "Receita mensal", brl(X.receitaMensal(D.clientes, PL.PLANOS, hoje)), plural(pag, "clínica pagando", "clínicas pagando"), () => { filtro = "ativo"; ir("clientes"); }), kpi("dinheiro", "azul", "Recebido no mês", brl(m.recebido), "Gastos " + brl(m.gastos + m.imposto), () => { mes = m.mes; ir("dinheiro"); }), kpi("geral", m.lucro < 0 ? "verm" : "teal", "Lucro do mês", brl(m.lucro), m.partes.map((p) => p.nome + " " + brl(p.valor)).join(" · "), () => { mes = m.mes; ir("dinheiro"); }), kpi("relogio", "amar", "Em teste grátis", String(n("teste")), n("vitalicio") ? plural(n("vitalicio"), "conta vitalícia", "contas vitalícias") : "Nenhuma conta vitalícia", () => { filtro = "teste"; ir("clientes"); })),
+      h("div.duas", h("div", grafico(), cartao("Como as clínicas estão", null, h("div.saude", sau.map(([k, v]) => h("button.sau.c-" + SAU[k][1], { type: "button", onclick: () => { filtro = "s:" + k; ir("clientes"); } }, h("b", String(v)), h("span", h("i"), SAU[k][0])))), h("div.linhas", h("p", "Do teste para o plano pago", h("b", conv == null ? "Ainda sem dados" : conv + "%")), h("p", "Meta de clínicas pagando", h("b", meta ? pag + " de " + meta : "Defina em Configurações"))), meta > 0 && h("div.meta", { role: "progressbar", "aria-valuenow": pag, "aria-valuemax": meta }, h("i", { style: "width:" + Math.min(100, pag / meta * 100) + "%" })))),
+        cartao("Para resolver", rs.length ? h("span.conta", String(rs.length)) : null, rs.length ? h("div.lista", rs.slice(0, 12).map(([cor, i, t, s, fn]) => h("button.lin", { type: "button", onclick: fn }, ic(i, cor), h("span.tx", h("b", t), h("small", s))))) : vazio("Tudo em dia. Nada para resolver agora.")))];
+  }
+
+  // ------------------------------------------------------------ clientes
+  let aberto = null, fecharFicha = null;
+  const FIL = [["todos", "Todos"], ["ativo", "Em dia"], ["vencido", "Vencidas"], ["teste", "Em teste"], ["fim", "Teste acabou"], ["vitalicio", "Vitalícias"], ["cancelado", "Canceladas"], ["s:parada", "Paradas"], ["equipe", "Equipe das clínicas"]];
+  function telaClientes() {
+    const cx = h("div.lista.cli"), n = (f) => (f === "todos" ? D.clientes.length : f === "equipe" ? D.contas.length - D.clientes.length : D.clientes.filter((c) => passa(c, f)).length), passa = (c, f) => f === "todos" || (f.startsWith("s:") ? c.saude.n === f.slice(2) : c.sit.s === f);
+    const lista = () => (filtro === "equipe" ? D.contas.filter((c) => c.equipe_de) : D.clientes.filter((c) => passa(c, filtro))).filter((c) => !busca || semAc([c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.cidade].join(" ")).includes(semAc(busca)));
+    const pinta = () => { const l = lista(); cx.replaceChildren(...(l.length ? l.map((c) => (c.equipe_de ? h("div.lin.cl", h("span.av", (c.nome || c.email)[0].toUpperCase()), h("span.tx", h("b", c.nome || c.email), h("small", c.email)), h("span.dir", h("small", "Equipe de " + nomeDe(c.equipe_de)))) : h("button.lin.cl", { type: "button", onclick: () => ficha(c.id) }, h("span.av", c.rotulo[0].toUpperCase()), h("span.tx", h("b", c.rotulo), h("small", h("span.nm", c.email + " · "), [c.nome !== c.rotulo && c.nome, c.uso && c.uso.cidade].filter(Boolean).join(" · "))), h("span.us", h("i.pt.c-" + SAU[c.saude.n][1]), c.saude.t), h("span.dir", chip(SIT[c.sit.s]), h("small", /ativo|vencido/.test(c.sit.s) ? planoNome(c.a.plano) + " · " + brl(X.cobranca(c.a, PL.PLANOS, hoje)) + (c.a.ciclo === "ano" ? "/ano" : "") : prazo(c.sit)))))) : [vazio(D.contas.length ? "Ninguém aqui com esse filtro." : "Nenhuma clínica cadastrada ainda.")])); };
+    const b = inp(busca, { type: "search", placeholder: "Buscar por clínica, nome, e-mail ou cidade", "aria-label": "Buscar cliente", oninput: (e) => { busca = e.target.value; pinta(); } }); pinta();
+    return [h("div.ola", h("h1", "Clientes"), bt("Planilha", "baixar", () => csv("clientes-prontudoc", [["Clínica", "Responsável", "E-mail", "Telefone", "Endereço", "Cidade", "Plano", "Situação", "Até", "Valor", "Pacientes", "Consultas em 30 dias", "Desde"], ...D.clientes.map((c) => [c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.endereco, c.uso && c.uso.cidade, planoNome(c.a && c.a.plano), SIT[c.sit.s][0], dBR(c.sit.ate), vir(X.cobranca(c.a, PL.PLANOS, hoje)), c.uso && c.uso.pacientes, c.uso && c.uso.consultas30, dBR(diaDe(c.criado_em))])]))),
+      h("label.busca", ic("lupa"), b), h("div.fil", { role: "group", "aria-label": "Filtrar" }, FIL.concat(FIL.some((f) => f[0] === filtro) ? [] : [[filtro, SAU[filtro.slice(2)][0]]]).map(([f, t]) => h("button", { type: "button", "aria-pressed": String(f === filtro), onclick: () => { filtro = f; desenhar(); } }, t, h("small", String(n(f)))))), h("section.card.sem", cx)];
+  }
+  const avisoDesc = (a) => (a.desconto_tipo === "pct" ? Number(a.desconto).toLocaleString("pt-BR") + "%" : brl(a.desconto)) + " de desconto" + (a.desconto_ate ? " até " + dBR(a.desconto_ate) : "");
+  function ficha(id) {
+    if (fecharFicha) fecharFicha(); const c = cliente(id); if (!c || !c.sit) return; aberto = id; const a = c.a || {}, u = c.uso || {}, tel = String(c.telefone || "").replace(/\D/g, "");
+    const fecha = janela(c.rotulo, (cp) => {
+      const dado = (r, v) => v && h("p", h("span", r), h("b", v)), nota = h("textarea", { rows: 3, maxlength: 2000, placeholder: "Só vocês dois veem" }); nota.value = a.nota || "";
+      poe(cp, h("div.topo", chip(SIT[c.sit.s]), chip([c.saude.t, SAU[c.saude.n][1]]), h("span", prazo(c.sit))),
+        h("div.acoes", [["Registrar pagamento", "pagar", "verde", () => fPagar(c)], ["Dar desconto", "desconto", "laranja", () => fDesconto(c)], ["Dar tempo grátis", "gratis", "rosa", () => fGratis(c)], [a.situacao === "vitalicio" ? "Tirar a vitalícia" : "Conta vitalícia", "vitalicio", "roxo", () => fVitalicia(c)], ["Mudar o plano", "plano", "azul", () => fPlano(c)], ["Mandar aviso", "avisos", "teal", () => fAviso("c:" + c.id)], tel && ["WhatsApp", "zap", "verde", () => open("https://wa.me/" + (tel.length <= 11 ? "55" : "") + tel, "_blank", "noopener")], ["E-mail", "email", "azul", () => open("mailto:" + encodeURIComponent(c.email))]].filter(Boolean).map(([t, i, cor, fn]) => h("button.ac", { type: "button", onclick: fn }, ic(i, cor), t))),
+        h("h3", "Assinatura"), h("div.dados", dado("Plano", planoNome(a.plano) + (a.plano && a.situacao !== "vitalicio" ? " · " + (a.ciclo === "ano" ? "anual" : "mensal") : "")), dado("Próxima cobrança", /ativo|vencido/.test(c.sit.s) && brl(X.cobranca(a, PL.PLANOS, hoje)) + " em " + dBR(c.sit.ate)), dado("Válido até", !/ativo|vencido/.test(c.sit.s) && c.sit.ate && dBR(c.sit.ate)), dado("Desconto", X.temDesconto(a, hoje) && avisoDesc(a)), dado("Escolheu no cadastro", !a.plano && u.plano && planoNome(u.plano))),
+        h("h3", "Contato"), h("div.dados", dado("Responsável", c.nome), dado("E-mail", c.email + (c.confirmado ? "" : " (não confirmado)")), dado("Telefone", c.telefone), dado("Endereço", [u.endereco, u.cidade].filter(Boolean).join(" · ")), dado("Conta criada em", dBR(diaDe(c.criado_em))), dado("Aceita novidades", c.novidades ? "Sim" : "Não")),
+        (u.unidades || []).length > 0 && [h("h3", "Clínicas cadastradas"), h("div.dados", u.unidades.map((x) => dado(x.nome, x.endereco || "Sem endereço")))],
+        h("h3", "Uso"), u.visto_em ? h("div.dados", dado("Pacientes", String(u.pacientes || 0)), dado("Consultas em 30 dias", String(u.consultas30 || 0)), dado("Dentistas e equipe", (u.dentistas || 0) + " e " + (u.equipe || 0)), dado("Última vez aberto", dBR(diaDe(u.visto_em))), dado("Versão", u.versao), dado("Aparelho", u.aparelho)) : vazio("Aparece quando a clínica abrir a versão 1.5.193 ou mais nova."),
+        h("h3", "Anotação"), nota, bt("Salvar anotação", null, () => acao(c, { nota: nota.value.trim() }, null, null, "Anotação salva").catch((e) => recado(e.message, true))),
+        h("h3", "Pagamentos"), (() => { const l = D.pagamentos.filter((p) => p.conta_id === c.id); return l.length ? h("div.dados", l.slice(0, 12).map((p) => dado(dBR(p.data) + " · " + p.forma, brl(p.valor)))) : vazio("Nenhum pagamento registrado."); })(),
+        h("h3", "Histórico"), (() => { const l = D.historico.filter((x) => x.conta_id === c.id && x.texto !== "Anotação salva"); return l.length ? h("div.dados", l.slice(0, 20).map((x) => dado(dBR(diaDe(x.criado_em)), x.texto))) : vazio("Nada por aqui ainda."); })(),
+        !/cancelado|fim/.test(c.sit.s) && a.situacao !== "vitalicio" && h("button.bt.ruim.larg", { type: "button", onclick: () => janela("Cancelar a assinatura", (x) => { x.append(h("p", "O plano pago para agora e a clínica volta a ver a escolha de planos. Os dados dela continuam guardados.")); return { rot: "Cancelar a assinatura", ruim: true, fn: () => acao(c, { situacao: "cancelado", gratis_ate: null }, null, null, "Assinatura cancelada") }; }) }, "Cancelar a assinatura"));
+    }, true);
+    fecharFicha = () => { fecha(); fecharFicha = null; aberto = null; }; const v = [...document.querySelectorAll(".veu")].pop(), o = new MutationObserver(() => { if (!v.isConnected) { o.disconnect(); if (aberto === id) { aberto = null; fecharFicha = null; } } }); o.observe(document.body, { childList: true });
+  }
+  const FORMAS = ["Pix", "Cartão", "Boleto", "Transferência", "Dinheiro"].map((x) => [x, x]), PLOPS = PL.PLANOS.map((p) => [p.id, p.nome]);
+  function fPagar(c) {
+    janela("Registrar pagamento", (cp) => {
+      const a = c.a || {}, pl = sel(PLOPS, a.plano || (c.uso && c.uso.plano) || "solo"), valor = inp("", { inputmode: "decimal" }), data = inp(hoje, { type: "date", max: hoje }), forma = sel(FORMAS), ate = h("p.nota"), avisar = h("input", { type: "checkbox", checked: true });
+      const nova = () => { const base = a.situacao === "ativo" && a.ate && a.ate > hoje ? a.ate : a.situacao === "teste" && a.gratis_ate > hoje ? a.gratis_ate : (c.sit.s === "teste" && c.sit.ate) || hoje; return X.maisMeses(base, ci.valor() === "ano" ? 12 : 1); };
+      const pinta = () => { valor.value = vir(X.cobranca(Object.assign({}, a, { situacao: "ativo", plano: pl.value, ciclo: ci.valor(), valor: pl.value === a.plano && ci.valor() === a.ciclo ? a.valor : null }), PL.PLANOS, hoje)); ate.textContent = "O plano fica valendo até " + dBR(nova()) + "."; }, ci = escolha([["mes", "Mensal"], ["ano", "Anual"]], a.ciclo || "mes", pinta); pl.onchange = pinta; pinta();
+      cp.append(campo("Plano", pl), ci, h("div.par", campo("Valor recebido", valor), campo("Data", data)), campo("Forma", forma), ate, h("label.chk", avisar, "Avisar a clínica que o pagamento entrou"));
+      return { rot: "Registrar", fn: () => { const v = pedeNum(valor, "Valor"), dt = pedeData(data), n = nova(); return acao(c, { situacao: "ativo", plano: pl.value, ciclo: ci.valor(), ate: n, desde: a.desde || dt, valor: pl.value === a.plano && ci.valor() === a.ciclo ? (a.valor == null ? null : a.valor) : null }, avisar.checked ? { tipo: "aviso", titulo: "Pagamento recebido", texto: `Obrigado! O plano ${planoNome(pl.value)} está valendo até ${dBR(n)}.` } : null, { quem: c.rotulo, data: dt, valor: v, forma: forma.value }, `Pagamento de ${brl(v)} (${planoNome(pl.value)}), até ${dBR(n)}`); } };
+    });
+  }
+  function fDesconto(c) {
+    janela("Dar desconto", (cp) => {
+      const a = c.a || {}, v = inp("", { inputmode: "decimal", placeholder: "20" }), dur = sel([["1", "No próximo mês"], ["2", "Por 2 meses"], ["3", "Por 3 meses"], ["6", "Por 6 meses"], ["12", "Por 1 ano"], ["0", "Para sempre"]], "1"), msg = h("textarea", { rows: 3, maxlength: 1000 }), previa = h("p.nota"); let mexeu = false; msg.oninput = () => { mexeu = true; };
+      const monta = () => { const base = [hoje, a.ate, c.sit.ate].filter(Boolean).sort().pop(), k = Number(dur.value); return { desconto_tipo: tp.valor(), desconto: num(v.value), desconto_ate: k ? X.mais(X.maisMeses(base, k), -1) : null }; };
+      const pinta = () => { const d = monta(), ok = d.desconto > 0, base = Object.assign({}, a, { situacao: "ativo", plano: a.plano || (c.uso && c.uso.plano) || "solo", ciclo: a.ciclo || "mes" }); previa.textContent = ok ? `A cobrança cai de ${brl(X.cobranca(Object.assign({}, base, { desconto_tipo: null }), PL.PLANOS, hoje))} para ${brl(X.cobranca(Object.assign({}, base, d), PL.PLANOS, hoje))}.` : ""; if (!mexeu) msg.value = ok ? `Você recebeu ${tp.valor() === "pct" ? num(v.value).toLocaleString("pt-BR") + "%" : brl(num(v.value))} de desconto ${dur.value === "0" ? "no seu plano, sem prazo para acabar" : dur.value === "1" ? "na próxima mensalidade" : "por " + (dur.value === "12" ? "1 ano" : dur.value + " meses")}. Obrigado por usar o Prontudoc!` : ""; };
+      const tp = escolha([["pct", "Porcentagem"], ["val", "Valor em reais"]], "pct", pinta); v.oninput = dur.onchange = pinta; pinta();
+      poe(cp, tp, h("div.par", campo("Desconto", v), campo("Duração", dur)), previa, campo("O que aparece na tela da clínica", msg), X.temDesconto(a, hoje) && bt("Tirar o desconto de agora", "lixo", () => acao(c, { desconto_tipo: null, desconto: null, desconto_ate: null }, null, null, "Desconto retirado").catch((e) => recado(e.message, true))));
+      return { rot: "Dar o desconto", fn: () => { const n = pedeNum(v, "Desconto", 0.01, tp.valor() === "pct" ? 100 : 99999), d = Object.assign(monta(), { desconto: n }); return acao(c, d, { tipo: "desconto", titulo: "Você ganhou um desconto", texto: msg.value.trim() }, null, avisoDesc(d)); } };
+    });
+  }
+  function fGratis(c) {
+    janela("Dar tempo grátis", (cp) => {
+      const n = sel([["7", "7 dias"], ["15", "15 dias"], ["30", "1 mês"], ["60", "2 meses"], ["90", "3 meses"], ["180", "6 meses"], ["365", "1 ano"]], "30"), ate = h("p.nota"), fim = () => { const b = c.sit.ate && c.sit.ate > hoje ? c.sit.ate : hoje, k = Number(n.value); return k % 30 && k !== 365 ? X.mais(b, k) : X.maisMeses(b, k === 365 ? 12 : k / 30); }, pinta = () => (ate.textContent = "Fica liberado até " + dBR(fim()) + "."); n.onchange = pinta; pinta();
+      cp.append(campo("Quanto tempo", n), ate, h("p.nota", "A clínica vê um aviso na tela contando o presente.")); const at = c.sit.s === "ativo" || c.sit.s === "vencido";
+      return { rot: "Dar o tempo grátis", fn: () => { const t = n.selectedOptions[0].textContent, f = fim(); return acao(c, at ? { ate: f } : { situacao: "teste", gratis_ate: f }, { tipo: "gratis", titulo: "Você ganhou " + t + " grátis", texto: `O Prontudoc está liberado para você até ${dBR(f)}. Aproveite!` }, null, t + " grátis, até " + dBR(f)); } };
+    });
+  }
+  function fVitalicia(c) {
+    const a = c.a || {}, tem = a.situacao === "vitalicio";
+    janela(tem ? "Tirar a vitalícia" : "Conta vitalícia", (cp) => {
+      if (tem) { cp.append(h("p", "A conta deixa de ser vitalícia e ganha 30 dias para escolher um plano.")); return { rot: "Tirar a vitalícia", ruim: true, fn: () => acao(c, { situacao: "teste", gratis_ate: X.mais(hoje, 30) }, null, null, "Deixou de ser vitalícia") }; }
+      const pl = sel(PLOPS, a.plano || "clinica"); cp.append(h("p", c.rotulo + " passa a usar sem pagar, sem prazo para acabar."), campo("Com qual plano", pl));
+      return { rot: "Tornar vitalícia", fn: () => acao(c, { situacao: "vitalicio", plano: pl.value }, { tipo: "vitalicio", titulo: "Sua conta agora é vitalícia", texto: `O plano ${planoNome(pl.value)} é seu para sempre, sem mensalidade. Obrigado por fazer parte do Prontudoc!` }, null, "Conta vitalícia, plano " + planoNome(pl.value)) };
+    });
+  }
+  function fPlano(c) {
+    janela("Mudar o plano", (cp) => {
+      const a = c.a || {}, pl = sel(PLOPS, a.plano || (c.uso && c.uso.plano) || "solo"), v = inp(a.valor == null ? "" : vir(a.valor), { inputmode: "decimal", placeholder: "Preço normal" }), p = h("p.nota"), pinta = () => (p.textContent = "Preço normal: " + brl(X.precoDe(PL.PLANOS, pl.value, ci.valor())) + (ci.valor() === "ano" ? " por ano." : " por mês.")), ci = escolha([["mes", "Mensal"], ["ano", "Anual"]], a.ciclo || "mes", pinta); pl.onchange = pinta; pinta();
+      cp.append(campo("Plano", pl), ci, p, campo("Valor combinado", v, "Deixe vazio para cobrar o preço normal."), h("p.nota", "Muda só o plano e o valor. Para liberar o uso, registre o pagamento ou dê tempo grátis."));
+      return { rot: "Salvar", fn: () => { const val = v.value.trim() ? pedeNum(v, "Valor combinado", 0) : null; return acao(c, { plano: pl.value, ciclo: ci.valor(), valor: val }, null, null, "Plano " + planoNome(pl.value) + (ci.valor() === "ano" ? " anual" : " mensal") + (val == null ? "" : ", " + brl(val))); } };
+    });
+  }
+
+  // ------------------------------------------------------------ dinheiro
+  const REP = { mes: "Todo mês", ano: "Todo ano", uma: "Uma vez", parcelas: "Parcelado" }, CATG = ["Servidor", "Marketing", "Contabilidade", "Ferramentas", "Equipe", "Impostos e taxas", "Equipamento", "Outros"].map((x) => [x, x]);
+  function telaDinheiro() {
+    const m = X.mes(D, mes), sal = X.saldos(D, mes), pg = D.pagamentos.filter((p) => String(p.data).slice(0, 7) === mes), gs = D.gastos.map((g) => ({ g, v: X.gastoNoMes(g, mes) })), ret = D.retiradas.filter((r) => String(r.data).slice(0, 7) === mes), socio = (id) => ((D.cfg.socios || []).find((s) => s.id === id) || { nome: id }).nome;
+    const passo = (rot, v, c, sub) => h("div.ps" + (c ? "." + c : ""), h("span", rot, sub && h("small", sub)), h("b", brl(v))), linha = (t, s, v, ...bs) => h("div.lin", h("span.tx", h("b", t), h("small", s)), h("b.v", v), ...bs);
+    return [h("div.ola", h("h1", "Financeiro"), h("div.mes", icBt("Mês anterior", "volta", () => { mes = X.moverMes(mes, -1); desenhar(); }), h("b", mesBR(mes)), icBt("Próximo mês", "vai", () => { mes = X.moverMes(mes, 1); desenhar(); })), bt("Planilha", "baixar", () => csv("financeiro-" + mes, [["Tipo", "Data", "Descrição", "Valor"], ...pg.map((p) => ["Entrada", dBR(p.data), p.quem || nomeDe(p.conta_id), vir(p.valor)]), ...(m.imposto ? [["Imposto", "", D.cfg.imposto + "%", vir(-m.imposto)]] : []), ...gs.filter((x) => x.v).map((x) => ["Gasto", "", x.g.nome + " (" + x.g.categoria + ")", vir(-x.v)]), ["Lucro", "", "", vir(m.lucro)], ...(m.reserva ? [["Reserva", "", D.cfg.reserva + "%", vir(-m.reserva)]] : []), ...m.partes.map((p) => ["Parte", "", p.nome + " (" + p.pct + "%)", vir(p.valor)]), ...ret.map((r) => ["Retirada", dBR(r.data), socio(r.socio), vir(-r.valor)])]))),
+      h("div.duas.igual", cartao("O mês em uma conta", null, h("div.conta-mes", passo("Recebido", m.recebido), m.imposto > 0 && passo("Imposto", -m.imposto, "", D.cfg.imposto + "%"), passo("Gastos", -m.gastos), passo("Lucro", m.lucro, m.lucro < 0 ? "tot.ruim" : "tot"), m.reserva > 0 && passo("Reserva da empresa", -m.reserva, "", D.cfg.reserva + "%"), m.reserva > 0 && passo("Para dividir", m.dividir, "tot"))),
+        cartao("Divisão entre os sócios", bt("Registrar retirada", "mais", fRetirada), h("div.socios", m.partes.map((p, i) => h("div.socio.s" + (i % 4), h("header", h("span.av", (p.nome || "?")[0]), h("span", h("b", p.nome), h("small", p.pct.toLocaleString("pt-BR") + "% do lucro"))), h("b.g", brl(p.valor)), h("small", "neste mês"), h("p", "Saldo para retirar", h("b", brl(sal[p.id])))))), h("div.div", { "aria-hidden": "true" }, m.partes.map((p, i) => h("i.s" + (i % 4), { style: "flex:" + p.pct }))), h("p.nota", "O saldo soma todos os meses e desconta o que cada um já retirou."))),
+      cartao("Gastos", bt("Novo gasto", "mais", () => fGasto(), "pri"), D.gastos.length ? h("div.lista", gs.sort((a, b) => b.v - a.v).map(({ g, v }) => linha(g.nome, [g.categoria, REP[g.repete] + (g.repete === "parcelas" ? " em " + g.parcelas + "x" : ""), v ? "" : "não pesa neste mês", g.fim ? "até " + dBR(g.fim) : ""].filter(Boolean).join(" · "), brl(v || g.valor), icBt("Mudar " + g.nome, "lapis", () => fGasto(g)), icBt("Apagar " + g.nome, "lixo", () => apagar("gastos", g, g.nome))))) : vazio("Coloque aqui servidor, anúncios, contador e tudo o que a empresa paga.")),
+      h("div.duas.igual", cartao("Entradas do mês", bt("Outra entrada", "mais", fEntrada), pg.length ? h("div.lista", pg.map((p) => linha(p.quem || nomeDe(p.conta_id), [dBR(p.data), p.forma, p.obs].filter(Boolean).join(" · "), brl(p.valor), icBt("Apagar entrada", "lixo", () => apagar("pagamentos", p, (p.quem || "entrada") + ", " + brl(p.valor)))))) : vazio("Nada entrou neste mês. O pagamento de uma clínica se registra na ficha dela, em Clientes.")),
+        cartao("Retiradas do mês", null, ret.length ? h("div.lista", ret.map((r) => linha(socio(r.socio), [dBR(r.data), r.obs].filter(Boolean).join(" · "), brl(r.valor), icBt("Apagar retirada", "lixo", () => apagar("retiradas", r, socio(r.socio) + ", " + brl(r.valor)))))) : vazio("Ninguém retirou dinheiro neste mês.")))];
+  }
+  const noMes = () => (mes === hoje.slice(0, 7) ? hoje : mes + "-01");
+  function fGasto(g) {
+    janela(g ? "Mudar o gasto" : "Novo gasto", (cp) => {
+      const o = g || {}, nome = inp(o.nome, { maxlength: 120, placeholder: "Servidor, anúncio, contador" }), cat = sel(CATG, o.categoria || "Servidor"), v = inp(o.valor ? vir(o.valor) : "", { inputmode: "decimal" }), ini = inp(o.inicio || noMes(), { type: "date" }), fim = inp(o.fim, { type: "date" }), n = inp(o.parcelas || 2, { type: "number", min: 2, max: 120 }), cn = campo("Quantas parcelas", n), cf = campo("Acaba em (opcional)", fim), pinta = () => { cn.hidden = rp.valor() !== "parcelas"; cf.hidden = !/mes|ano/.test(rp.valor()); }, rp = escolha([["mes", "Todo mês"], ["ano", "Todo ano"], ["uma", "Uma vez"], ["parcelas", "Parcelado"]], o.repete || "mes", pinta); pinta();
+      cp.append(campo("O que é", nome), rp, h("div.par", campo("Valor", v, "No parcelado, o valor de cada parcela."), campo("Categoria", cat)), h("div.par", campo("Começa em", ini), cf, cn));
+      return { rot: "Salvar", fn: async () => { if (!nome.value.trim()) { nome.focus(); throw new Error("Escreva o que é o gasto."); } const r = rp.valor(), x = { nome: nome.value.trim(), categoria: cat.value, valor: pedeNum(v, "Valor"), repete: r, parcelas: r === "parcelas" ? Math.trunc(pedeNum(n, "Parcelas", 2, 120)) : null, inicio: pedeData(ini), fim: /mes|ano/.test(r) && fim.value ? pedeData(fim) : null }; if (x.fim && x.fim < x.inicio) { fim.focus(); throw new Error("O fim precisa ser depois do começo."); } await gravar("gastos", x, o.id); recado("Gasto salvo."); } };
+    });
+  }
+  function fEntrada() { janela("Outra entrada", (cp) => { const q2 = inp("", { maxlength: 120, placeholder: "Treinamento, consultoria" }), v = inp("", { inputmode: "decimal" }), dt = inp(noMes(), { type: "date" }), f = sel(FORMAS); cp.append(campo("De onde veio", q2), h("div.par", campo("Valor", v), campo("Data", dt)), campo("Forma", f)); return { rot: "Salvar", fn: async () => { if (!q2.value.trim()) { q2.focus(); throw new Error("Escreva de onde veio."); } await gravar("pagamentos", { quem: q2.value.trim(), valor: pedeNum(v, "Valor"), data: pedeData(dt), forma: f.value }); recado("Entrada salva."); } }; }); }
+  function fRetirada() { janela("Registrar retirada", (cp) => { const s = sel((D.cfg.socios || []).map((x) => [x.id, x.nome])), v = inp("", { inputmode: "decimal" }), dt = inp(noMes(), { type: "date" }), o = inp("", { maxlength: 200 }), sal = h("p.nota"), pinta = () => (sal.textContent = "Saldo até " + mesBR(mes).toLowerCase() + ": " + brl(X.saldos(D, mes)[s.value])); s.onchange = pinta; pinta(); cp.append(campo("Quem retirou", s), sal, h("div.par", campo("Valor", v), campo("Data", dt)), campo("Observação (opcional)", o)); return { rot: "Salvar", fn: async () => { await gravar("retiradas", { socio: s.value, valor: pedeNum(v, "Valor"), data: pedeData(dt), obs: o.value.trim() }); recado("Retirada salva."); } }; }); }
+
+  // ------------------------------------------------------------ problemas
+  const EST = { novo: ["Novo", "verm"], vendo: ["Vendo", "amar"], resolvido: ["Resolvido", "verde"] };
+  function telaErros() {
+    const l = X.juntarErros(D.erros), vis = l.filter((e) => (errAba === "resolvidos" ? e.estado === "resolvido" : e.estado !== "resolvido"));
+    const texto = (e) => `Problema no Prontudoc\nTipo: ${e.tipo === "relato" ? "contado por uma clínica" : "percebido sozinho"}\nMensagem: ${e.msg}\nOnde: ${e.pagina || "?"}\nVersões: ${e.versoes.join(", ") || "?"}\nVezes: ${e.n} em ${plural(e.contas.length, "clínica", "clínicas")}\nPrimeira vez: ${dBR(diaDe(e.primeiro))} · última: ${dBR(diaDe(e.ultimo))}`;
+    const muda = async (e, estado) => { try { if (exemplo) D.erros.filter((x) => x.marca === e.marca && e.contas.includes(x.conta_id)).forEach((x) => (x.estado = estado)); else await rest(`dono_erros?marca=eq.${encodeURIComponent(e.marca)}&conta_id=in.(${e.contas.join(",")})`, "PATCH", { estado }, { Prefer: "return=minimal" }); await recarregar(); } catch (x) { recado(x.message, true); } };
+    return [h("div.ola", h("h1", "Problemas"), escolha([["abertos", "Abertos"], ["resolvidos", "Resolvidos"]], errAba, (v) => { errAba = v; desenhar(); })),
+      vis.length ? h("div.errs", vis.map((e) => h("article.card.err", h("header.ch", h("span.ch", chip(EST[e.estado]), h("small", e.tipo === "relato" ? "Contado por " + nomeDe(e.contas[0]) : plural(e.n, "vez", "vezes") + " em " + plural(e.contas.length, "clínica", "clínicas"))), h("small", dBR(diaDe(e.ultimo)))), h("p.msg", e.msg), h("small", [e.pagina, e.versoes.length && "versão " + e.versoes.join(", ")].filter(Boolean).join(" · ")), h("div.eb", e.estado === "novo" && bt("Estou vendo", null, () => muda(e, "vendo")), e.estado !== "resolvido" ? bt("Resolvido", "ok", () => muda(e, "resolvido"), "pri") : bt("Abrir de novo", null, () => muda(e, "novo")), bt("Copiar", "copiar", async () => { try { await navigator.clipboard.writeText(texto(e)); recado("Copiado. Cole na conversa com o Claude para corrigir."); } catch (x) { recado("Não deu para copiar.", true); } }), e.tipo === "relato" && bt("Ver a clínica", null, () => ficha(e.contas[0])))))) : cartao("", null, vazio(errAba === "resolvidos" ? "Nenhum problema resolvido ainda." : "Nenhum problema aberto. O Prontudoc avisa aqui sozinho quando uma tela falha.")),
+      h("p.nota", "Os erros chegam sem nome nem dado de paciente. Se um problema resolvido acontecer de novo, ele volta para Abertos.")];
+  }
+
+  // ------------------------------------------------------------ avisos
+  function fAviso(para) {
+    janela("Mandar aviso", (cp) => {
+      const grupos = { todos: () => true, teste: (c) => c.sit.s === "teste", ativo: (c) => c.sit.s === "ativo", parada: (c) => c.saude.n === "parada", fim: (c) => /fim|vencido/.test(c.sit.s) }, s = sel([["todos", "Todas as clínicas"], ["teste", "Quem está em teste"], ["ativo", "Quem está pagando"], ["fim", "Teste acabou ou vencida"], ["parada", "Quem parou de usar"], ...D.clientes.map((c) => ["c:" + c.id, c.rotulo])], para || "todos"), t = inp("", { maxlength: 120, placeholder: "Novidade no Prontudoc" }), x = h("textarea", { rows: 4, maxlength: 1000 }), n = h("p.nota"), quem = () => (s.value.startsWith("c:") ? D.clientes.filter((c) => "c:" + c.id === s.value) : D.clientes.filter(grupos[s.value])), pinta = () => (n.textContent = "Aparece uma vez na tela de " + plural(quem().length, "clínica", "clínicas") + ".");
+      s.onchange = pinta; pinta(); cp.append(campo("Para quem", s), campo("Título", t), campo("Mensagem", x), n);
+      return { rot: "Mandar", fn: async () => { const l = quem(); if (!t.value.trim()) { t.focus(); throw new Error("Escreva o título."); } if (!l.length) throw new Error("Nenhuma clínica nesse grupo."); const base = { tipo: "aviso", titulo: t.value.trim(), texto: x.value.trim() }; if (exemplo) l.forEach((c, i) => D.avisos.unshift(Object.assign({ id: Date.now() + i, conta_id: c.id, criado_em: new Date().toISOString() }, base))); else await rest("dono_avisos", "POST", l.map((c) => Object.assign({ conta_id: c.id }, base)), { Prefer: "return=minimal" }); recado("Aviso mandado."); await recarregar(); } };
+    });
+  }
+  function telaAvisos() {
+    const m = new Map(); for (const a of D.avisos) { const k = a.titulo + "|" + a.texto + "|" + String(a.criado_em).slice(0, 16), x = m.get(k) || Object.assign({ n: 0, v: 0, ids: [] }, a); x.n++; if (a.visto_em) x.v++; x.ids.push(a.conta_id); m.set(k, x); }
+    const IC = { desconto: ["desconto", "laranja"], gratis: ["gratis", "rosa"], vitalicio: ["vitalicio", "roxo"], aviso: ["avisos", "teal"] };
+    return [h("div.ola", h("h1", "Avisos"), bt("Mandar aviso", "mais", () => fAviso(), "pri")), h("section.card.sem", m.size ? h("div.lista", [...m.values()].slice(0, 100).map((a) => h("div.lin.qb", ic(...IC[a.tipo]), h("span.tx", h("b", a.titulo), h("small", a.texto)), h("span.dir", h("b", a.n === 1 ? nomeDe(a.ids[0]) : a.n + " clínicas"), h("small", (a.n === 1 ? (a.v ? "Já viu" : "Ainda não viu") : a.v + " já viram") + " · " + dBR(diaDe(a.criado_em))))))) : vazio("Nenhum aviso mandado. O aviso aparece na tela da clínica quando ela abre o Prontudoc."))];
+  }
+
+  // ------------------------------------------------------------ configurações
+  function telaConfig() {
+    const c = D.cfg, soc = (c.socios || []).map((s) => Object.assign({}, s)), cx = h("div.sls"), soma = h("p.nota"), num1 = (v) => inp(v ? String(v).replace(".", ",") : "", { inputmode: "decimal", placeholder: "0" }), imp = num1(c.imposto), res = num1(c.reserva), meta = num1(c.meta);
+    const conta = () => { const t = Math.round(soc.reduce((x, s) => x + (Number(s.pct) || 0), 0) * 100) / 100; soma.textContent = t === 100 ? "Soma 100%." : "A soma está em " + t.toLocaleString("pt-BR") + "%. Precisa dar 100%."; soma.classList.toggle("ruim", t !== 100); return t === 100; };
+    const pinta = () => { cx.replaceChildren(...soc.map((s, i) => h("div.sl", inp(s.nome, { "aria-label": "Nome do sócio", maxlength: 60, oninput: (e) => (s.nome = e.target.value) }), inp(String(s.pct).replace(".", ","), { "aria-label": "Porcentagem de " + (s.nome || "sócio"), inputmode: "decimal", oninput: (e) => { s.pct = num(e.target.value) || 0; conta(); } }), h("span", "%"), soc.length > 1 && icBt("Tirar " + (s.nome || "sócio"), "lixo", () => { if (D.retiradas.some((r) => r.socio === s.id)) return recado("Este sócio já tem retiradas. Deixe em 0% em vez de tirar.", true); soc.splice(i, 1); pinta(); })))); conta(); }; pinta();
+    const pct = (e, r) => (e.value.trim() ? pedeNum(e, r, 0, 100) : 0);
+    return [h("div.ola", h("h1", "Configurações")), h("div.duas.igual", cartao("Sócios", bt("Novo sócio", "mais", () => { soc.push({ id: "s" + Date.now().toString(36), nome: "", pct: 0 }); pinta(); }), cx, soma, h("p.nota", "Se mudar a divisão, os saldos antigos são refeitos com a porcentagem nova. Antes de mudar, zerem os saldos com retiradas."), bt("Salvar sócios", null, async () => { try { if (soc.some((s) => !s.nome.trim())) throw new Error("Escreva o nome de cada sócio."); if (soc.some((s) => !(s.pct >= 0))) throw new Error("Confira as porcentagens."); if (!conta()) throw new Error("A soma precisa dar 100%."); await salvarCfg(Object.assign({}, D.cfg, { socios: soc })); } catch (e) { recado(e.message, true); } }, "pri")),
+      cartao("Contas da empresa", null, campo("Imposto sobre o que entra (%)", imp, "Confirme com o contador."), campo("Reserva da empresa (%)", res, "Parte do lucro que fica guardada antes de dividir."), campo("Meta de clínicas pagando", meta), bt("Salvar", null, async () => { try { await salvarCfg(Object.assign({}, D.cfg, { imposto: pct(imp, "Imposto"), reserva: pct(res, "Reserva"), meta: meta.value.trim() ? Math.trunc(pedeNum(meta, "Meta", 0, 100000)) : 0 })); } catch (e) { recado(e.message, true); } }, "pri"))),
+      cartao("Planos e preços", null, h("div.planos", PL.PLANOS.map((p) => h("div", h("b", p.nome), h("span", brl(p.mes) + " por mês"), h("span", brl(p.ano) + " por ano"), h("small", p.espTx)))), h("p.nota", "São os preços que aparecem no Prontudoc. Para mudar, peça uma nova versão. Para uma clínica só, use “Mudar o plano” na ficha dela.")),
+      cartao("Esta conta", null, h("div.eb", EXT && bt("Abrir como clínica", "clientes", () => { location.href = "gtos.html?clinica=1"; }), !exemplo && bt("Trocar a senha", null, fSenha), bt(exemplo ? "Sair do exemplo" : "Sair", "sair", sair, "ruim")), h("p.nota", "Vocês dois usam o mesmo login. Se alguém descobrir a senha, troque aqui."))];
+  }
+  const senhaOk = (s) => s.length >= 8 && /[a-z]/i.test(s) && /\d/.test(s), SENHA_RUIM = "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
+  function fSenha() { janela("Trocar a senha", (cp) => { const s = inp("", { type: "password", autocomplete: "new-password", maxlength: 72 }); cp.append(campo("Nova senha", s, "Pelo menos 8 caracteres, com letras e números.")); return { rot: "Trocar", fn: async () => { if (!senhaOk(s.value)) { s.focus(); throw new Error(SENHA_RUIM); } await K.novaSenha(s.value); recado("Senha trocada."); } }; }); }
+  async function sair() { if (exemplo) { exemplo = false; D = null; history.replaceState(null, "", location.pathname); } else await K.sair(); D = null; telaEntrar(); }
+
+  // ------------------------------------------------------------ casca
+  const ABAS = [["geral", "Visão geral", "geral", "azul", telaGeral], ["clientes", "Clientes", "clientes", "teal", telaClientes], ["dinheiro", "Financeiro", "dinheiro", "verde", telaDinheiro], ["erros", "Problemas", "erros", "verm", telaErros], ["avisos", "Avisos", "avisos", "laranja", telaAvisos], ["config", "Configurações", "config", "cinza", telaConfig]];
+  const marca = () => h("span.marca", h("img", { src: EXT || /dono\.html$/.test(location.pathname) ? "icons/icon-128.png" : "img/prontudoc-simbolo.svg", alt: "" }), h("span", h("b", "Prontudoc"), h("small", "Painel do dono")));
+  function ir(a) { aba = a; try { history.replaceState(null, "", location.pathname + location.search + "#" + a); } catch (e) { /* ok */ } desenhar(); scrollTo(0, 0); }
+  function desenhar() {
+    if (!D) return; const nov = X.juntarErros(D.erros).filter((e) => e.estado === "novo").length, at = ABAS.find((a) => a[0] === aba) || ABAS[0], foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.aba;
+    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov))))), icBt("Atualizar", "atual", async () => { await recarregar(); recado("Atualizado."); })), exemplo && h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
+    if (foco) { const b = app.querySelector(`[data-aba="${foco}"]`); if (b) b.focus(); }
+  }
+  function telaEntrar(msg) {
+    const l = inp("", { autocomplete: "username", autocapitalize: "none", spellcheck: "false" }), s = inp("", { type: "password", autocomplete: "current-password" }), er = h("p.erro", { role: "alert" }, msg || ""), b = h("button.bt.pri.larg", { type: "submit" }, "Entrar");
+    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: () => { exemplo = true; abrir(); } }, "Ver um exemplo antes"), h("button.lnk", { type: "button", onclick: async () => { try { await K.esqueci(K.DONO.login); er.textContent = ""; recado("Mandamos um link para o e-mail da empresa. Abra para criar a senha."); } catch (x) { er.textContent = x.message; } } }, "Primeiro acesso ou esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
+  }
+  /** Voltou do link do e-mail (primeiro acesso ou senha esquecida): cria a senha antes de abrir. */
+  function telaSenha() {
+    const s = inp("", { type: "password", autocomplete: "new-password", maxlength: 72 }), er = h("p.erro", { role: "alert" }), b = h("button.bt.pri.larg", { type: "submit" }, "Salvar e entrar");
+    app.className = "app fora"; app.replaceChildren(h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; if (!senhaOk(s.value)) { er.textContent = SENHA_RUIM; return s.focus(); } b.disabled = true; try { await K.novaSenha(s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(), campo("Crie a senha do painel", s, "Pelo menos 8 caracteres, com letras e números. Vocês dois usam a mesma."), er, b)); s.focus();
+  }
+  async function abrir() {
+    if (!exemplo && !(await K.usuario())) return telaEntrar();
+    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { await K.sair(); return telaEntrar("Esta conta não é do painel do dono."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
+    const a = location.hash.slice(1); if (ABAS.some((x) => x[0] === a)) aba = a; desenhar();
+  }
+  addEventListener("hashchange", () => { const a = location.hash.slice(1); if (D && a !== aba && ABAS.some((x) => x[0] === a)) { aba = a; desenhar(); } });
+  // vocês dois usam a mesma conta: ao voltar para a tela, busca o que o outro mudou (se nenhuma janela estiver aberta)
+  let visto = Date.now(); document.addEventListener("visibilitychange", () => { if (document.hidden) { visto = Date.now(); return; } if (D && !exemplo && Date.now() - visto > 60000 && !document.querySelector(".veu") && aba !== "config") recarregar(); });
+  (async () => {
+    const r = await K.lerRetorno(location.href).catch(() => null); if (r) history.replaceState(null, "", location.pathname);
+    if (r && r.erro) return telaEntrar("Este link venceu ou já foi usado. Peça outro.");
+    if (r && r.ok && /recovery|invite/.test(r.tipo)) return telaSenha();
+    abrir();
+  })();
+})();
