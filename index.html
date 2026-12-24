@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Meu tratamento</title>
+<!-- Prontudoc · página do paciente (mini-app sem servidor). Os dados do plano vêm no próprio link, depois do "#":
+     essa parte do endereço NÃO é enviada ao GitHub, fica só no celular do paciente. Nada é guardado aqui. -->
+<style>
+:root{--pc:#1492A8;--bg:#F4F7F8;--card:#fff;--tx:#18343A;--t2:#5B7177;--ln:#DDE5E8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.w{max-width:620px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.mk{width:44px;height:44px;border-radius:14px;background:var(--pc);display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+header b{display:block;font-size:17px}header small{color:var(--t2)}
+h1{font-size:24px;margin:6px 0 2px}.meta{color:var(--t2);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;margin:0 0 12px;animation:sobe .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sobe{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fh{display:flex;align-items:flex-start;gap:10px}.n{width:28px;height:28px;border-radius:50%;background:var(--pc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.fh b{display:block}.fh small{color:var(--t2);font-size:13px}.sub{margin-left:auto;font-weight:700;white-space:nowrap}
+ul{list-style:none;margin:10px 0 0;padding:0}li{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--ln);font-size:14px}
+.d{min-width:64px;color:var(--t2);font-size:13px}.v{margin-left:auto;white-space:nowrap}
+.st{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#EEF3F4;color:var(--t2);white-space:nowrap}.st.ok{background:#E3F5EA;color:#1D7A45}
+.tot{display:flex;justify-content:space-between;font-size:15px;padding:4px 0}.tot.g{font-size:18px;font-weight:700}
+.marca b{font-size:17px}.op{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--t2)}
+select{height:44px;min-width:140px;border-radius:12px;border:1px solid var(--ln);padding:0 10px;font-size:15px;background:#fff;color:var(--tx)}
+.bt{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border:0;border-radius:14px;background:var(--pc);color:#fff;font:700 16px system-ui,Arial,sans-serif;cursor:pointer;text-decoration:none;transition:transform .12s}
+.bt:active{transform:scale(.97)}.bt.gh{background:transparent;color:var(--pc);border:1.5px solid var(--pc);margin-top:8px}
+.nota{color:var(--t2);font-size:12.5px;text-align:center;margin-top:18px}
+.vazio{text-align:center;padding:60px 10px;color:var(--t2)}
+.boca b.bt2{display:block;font-size:16px}.boca p.dica{margin:2px 0 8px;color:var(--t2);font-size:13px}
+.arc{display:flex;gap:1px;align-items:flex-end}.arc.inf{align-items:flex-start;margin-top:4px;padding-top:4px;border-top:1px dashed var(--ln)}
+.mei{width:6px;flex:none}
+.dn{min-width:0;border:0;background:none;padding:2px 0;margin:0;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:default;border-radius:8px;opacity:.45;color:var(--t2);font:10px system-ui,Arial,sans-serif;transition:background .2s,transform .2s,opacity .2s}
+.dn.tem{opacity:1;cursor:pointer;color:var(--pc);font-weight:700}.dn.tem:hover{background:color-mix(in srgb,var(--pc) 8%,transparent)}
+.dn.sel{background:color-mix(in srgb,var(--pc) 16%,transparent);transform:translateY(-2px)}.arc.inf .dn.sel{transform:translateY(2px)}
+.dn:focus-visible{outline:2px solid var(--pc);outline-offset:1px}
+.dn svg{display:block;width:100%;height:auto;max-height:78px;overflow:visible}
+.dn .cr{fill:#FBFCFC;stroke:#9DB0B6;stroke-width:1.4px;vector-effect:non-scaling-stroke;stroke-linejoin:round}.dn .cr.pr{fill:#E3E8EC;stroke:#6F7F8A;stroke-width:2px}.dn .cr.fant{stroke-dasharray:3 3;opacity:.7}
+.dn .rz path{fill:#F2E8D8;stroke:#C9B796;stroke-width:1.2px;vector-effect:non-scaling-stroke;stroke-linejoin:round}.dn .ln path{fill:none;stroke:#C5D2D6;stroke-width:1px;vector-effect:non-scaling-stroke}
+.dn .cn path{fill:none;stroke:#C8302A;stroke-width:2.4px;vector-effect:non-scaling-stroke;stroke-linecap:round}.dn .cn.rt path{stroke-dasharray:4 2}.dn .pu{fill:#C8302A}
+.dn .fc>*{fill:#3B78E0;stroke:#1F4FA8;stroke-width:1px;vector-effect:non-scaling-stroke}.dn .fc .li{fill:#86AEF0}.dn .fc.gi>*{fill:#9AB7BE;stroke:#5E7C84}
+.dn .falta .fc>*{fill:#7FA8F0;stroke:#2F6BD8;stroke-dasharray:3 2}.dn .falta .cn path{stroke:#E8665D}.dn .falta .pu{fill:#E8665D}
+.dn .im-co{fill:#AEB9C1;stroke:#5E6D77;stroke-width:1.2px;vector-effect:non-scaling-stroke}.dn .im-ro{stroke:#5E6D77;stroke-width:1.4px;vector-effect:non-scaling-stroke}
+.dn .exo{opacity:.35}.dn .ex path{stroke:#D9483F;stroke-width:2.6px;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0 0;font-size:12px;color:var(--t2)}.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.det{margin-top:10px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--pc) 7%,transparent);animation:sobe .3s cubic-bezier(.2,.8,.2,1) both}
+.det h3{margin:0;font-size:16px}.det small.q{color:var(--t2);font-size:12.5px}.det .pi{padding:8px 0 0;margin-top:8px;border-top:1px solid var(--ln)}.det .pi b{font-size:14.5px}.det .pi p{margin:2px 0 0;font-size:13.5px;color:var(--t2)}
+.det .pl{display:flex;gap:8px;align-items:center;margin-top:4px;font-size:13px}
+@media (prefers-color-scheme:dark){:root{--bg:#15191B;--card:#1E2427;--tx:#EEF2F3;--t2:#9AABB0;--ln:#2C3438}select{background:#1E2427}.st{background:#2A3236}.st.ok{background:#173326;color:#7BD6A0}}
+@media (prefers-reduced-motion:reduce){.card,.det{animation:none}.dn{transition:none}}
+</style>
+</head>
+<body>
+<div class="w" id="app"><p class="vazio">Abra o link que o consultório mandou para você.</p></div>
+<script>/*ODONTO:INICIO*/
+// Odontograma (R8.56): desenho da boca em SVG (fundo preto, contorno branco) com tudo o que foi lançado para o paciente. Lógica pura, sem chrome.* e sem DOM:
+// usado pela Central (gtos.js) e pelos testes em Node. Entrada = itens como a Central os guarda ({k: tipo, t: dente, a: arcada, f: faces, g: lista de dentes, boneGraft}).
+//   - arcada superior em cima (18…11 | 21…28), inferior embaixo (48…41 | 31…38), como numa radiografia panorâmica (lado direito do paciente à esquerda de quem olha); raiz para fora, coroa para dentro
+//   - restauração: as faces pintadas na coroa (O/I borda, M/D laterais, V riscado, L/P pontilhado); coroa: coroa em destaque; canais: 1 (anterior), 2 (pré-molar) ou 3 (molar) em branco forte
+//   - implante: parafuso com roscas no lugar da raiz; exodontia: X (raiz residual: X só na raiz); decíduo: dente menor na posição do permanente
+//   - protocolo, PT e PPR: faixa sobre a arcada; raspagem, clareamento, consulta etc.: lista abaixo
+(function (root, factory) {
+  const api = factory();
+  root.SMOdonto = api;
+  root.SMOdontoDesenho = api; // R8.86: nome próprio (em pacientes.html o odontograma.js reaproveita "SMOdonto")
+  if (typeof module === "object" && module && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  const UPPER_ROW = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
+  const LOWER_ROW = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
+  const EXO_LABEL = { XS: "EXO", XR: "RAIZ", XO: "EXO ORT", XI: "EXO INC", XM: "EXO SEMI", XD: "EXO DEC" };
+  const ARCH_LABEL = { PR: "PROTOCOLO", PT: "PT (prótese total)", PTI: "PT incolor", PP: "PPR", CPT: "Conserto de PT", CPP: "Conserto de PPR", PB: "Placa de bruxismo" };
+  const OTHER_LABEL = { RS: "Raspagem supra", RB: "Raspagem sub", RP: "Profilaxia", CLC: "Clareamento caseiro", CLO: "Clareamento consultório", CLA: "Clareamento (ambos)", CO: "Consulta ortodôntica", GP: "Gengivoplastia", GV: "Gengivectomia", RTP: "Remoção de trabalho protético" };
+
+  const KNAME = { R: "Restauração", GI: "Ionômero de vidro", C: "Coroa", E: "Endodontia", ED: "Endodontia decíduo", ER: "Endodontia + restauração", EC: "Endodontia + coroa", ERC: "Endodontia + restauração + coroa", TR: "Retratamento + restauração", TC: "Retratamento + coroa", TRC: "Retratamento + restauração + coroa", RET: "Retratamento endodôntico", P: "Pulpotomia", RPUL: "Pulpotomia + restauração", I: "Implante", RTP: "Remoção de trabalho protético", XS: "Exodontia simples", XR: "Exodontia de raiz residual", XO: "Exodontia ortodôntica", XI: "Exodontia de incluso", XM: "Exodontia de semi-incluso", XD: "Exodontia de decíduo" };
+  const fdi = (t) => { const s = String(t == null ? "" : t).trim(); return /^([1-4][1-8]|[5-8][1-5])$/.test(s) ? s : ""; };
+  /** Dente decíduo (51-85) -> posição do permanente na figura (5x->1x, 6x->2x, 7x->3x, 8x->4x). */
+  const slotOf = (t) => { const s = fdi(t); if (!s) return ""; const q = Number(s[0]); return q >= 5 ? String(q - 4) + s[1] : s; };
+  const isPrimary = (t) => { const s = fdi(t); return !!s && Number(s[0]) >= 5; };
+  const quadrant = (slot) => Number(String(slot)[0]);
+  const isUpper = (slot) => quadrant(slot) <= 2;
+  const archesOf = (it) => {
+    const raw = String((it && (it.a || it.arch)) || "").toLowerCase(), out = [];
+    if (/(^|[^a-z])(as|sup|superior)([^a-z]|$)/.test(raw)) out.push("AS");
+    if (/(^|[^a-z])(ai|inf|inferior)([^a-z]|$)/.test(raw)) out.push("AI");
+    return out;
+  };
+  const facesOf = (f) => [...new Set(String(f || "").toUpperCase().replace(/[^MODIVLP]/g, "").split(""))];
+
+  /** Organiza os itens: o que desenhar em cada dente, faixas de arcada e itens só de lista. */
+  // === regras-clinicas:inicio === (mesmo texto em src/bg/tooth-conflict.js e src/shared/odonto.js; um teste confere)
+  const T_EXO = ["XS", "XR", "XO", "XI", "XM", "XD"], T_REST = ["R", "GI", "ER", "ERC", "TR", "TRC", "RPUL"], T_CROWN = ["C", "EC", "ERC", "TC", "TRC"];
+  const T_ENDO = ["E", "ED", "ER", "EC", "ERC", "TR", "TC", "TRC", "RET"], T_RETR = ["TR", "TC", "TRC", "RET"], T_FIRST = ["E", "ED", "ER", "EC", "ERC"], T_PULP = ["P", "RPUL"];
+  /** Problemas clínicos entre os procedimentos de UM dente. its = [{k, t, f}] (tipo, número do dente, faces). Retorna lista de frases (vazia = tudo certo). */
+  function toothProblems(its) {
+    const ks = its.map((x) => String(x.k)), has = (set) => ks.some((k) => set.includes(k)), cnt = (set) => ks.filter((k) => set.includes(k)).length;
+    const tooth = String((its[0] && its[0].t) || ""), primary = /^[5-8]\d$/.test(tooth), out = [], exo = has(T_EXO), impl = ks.includes("I");
+    if (exo && !impl && (has(T_REST) || has(T_CROWN) || has(T_ENDO) || has(T_PULP))) out.push("o dente será extraído: restauração, coroa, canal ou retratamento não fazem sentido");
+    if (impl && (has(T_REST) || has(T_ENDO) || has(T_PULP))) out.push("o dente receberá implante: restauração, canal ou retratamento não fazem sentido (coroa sobre o implante é normal)");
+    if (impl && primary) out.push("implante em dente decíduo");
+    if (!primary && (ks.includes("XD") || ks.includes("ED"))) out.push("procedimento de dente decíduo em dente permanente");
+    if (has(T_RETR) && has(T_FIRST)) out.push("canal e retratamento no mesmo dente");
+    if (has(T_PULP) && has(T_ENDO)) out.push("pulpotomia e canal no mesmo dente");
+    if (cnt(T_EXO) > 1) out.push("duas exodontias no mesmo dente");
+    if (cnt(["I"]) > 1) out.push("dois implantes no mesmo dente");
+    if (cnt(T_CROWN) > 1) out.push("coroa repetida no mesmo dente");
+    if (cnt(T_FIRST) > 1 || cnt(T_RETR) > 1) out.push("canal repetido no mesmo dente");
+    if (cnt(T_PULP) > 1) out.push("pulpotomia repetida no mesmo dente");
+    const seen = {}, dup = []; for (const x of its) if (T_REST.includes(String(x.k))) for (const f of String(x.f || "")) { if (seen[f] && !dup.includes(f)) dup.push(f); seen[f] = 1; }
+    if (dup.length) out.push("a mesma face já tem restauração (" + dup.join("") + ")");
+    return out.filter((v, i) => out.indexOf(v) === i);
+  }
+  // === regras-clinicas:fim ===
+  function plan(items) {
+    const teeth = {}, arches = { AS: [], AI: [] }, others = [], gum = {};
+    const get = (slot, primary) => (teeth[slot] || (teeth[slot] = { slot, primary: !!primary, rest: null, endo: 0, retreat: false, pulp: false, crown: false, implant: false, graft: false, exo: null, rtp: false, labels: [], text: [], its: [] }));
+    for (const it of Array.isArray(items) ? items : []) {
+      if (!it || !it.k) continue;
+      const k = String(it.k), t = fdi(it.t), slot = slotOf(t);
+      const nm = String(it.l || OTHER_LABEL[k] || ARCH_LABEL[k] || k);
+      if (ARCH_LABEL[k] && k !== "PB" || (k === "PB" && archesOf(it).length)) {
+        const ar = archesOf(it); const list = ar.length ? ar : ["AS", "AI"];
+        for (const a of list) if (!arches[a].some((x) => x.k === k)) arches[a].push({ k, label: ARCH_LABEL[k] });
+        continue;
+      }
+      if (k === "GP" || k === "GV") {
+        const g = String(it.g || "").match(/\d{2}/g) || [];
+        for (const n of g) if (fdi(n)) gum[slotOf(n)] = k;
+        others.push(nm + (g.length ? " · " + g.join(", ") : ""));
+        continue;
+      }
+      if (!slot) { others.push(OTHER_LABEL[k] ? OTHER_LABEL[k] + (it.a ? " · " + it.a : "") : nm); continue; }
+      const d = get(slot, isPrimary(t)); d.its.push({ k, t, name: String(it.l || KNAME[k] || EXO_LABEL[k] || k), f: facesOf(it.f).join(""), code: String(it.code || "") });
+      const rest = (kind) => { const fs = facesOf(it.f); if (d.rest) { d.rest.faces = [...new Set([...d.rest.faces, ...fs])]; if (kind === "R") d.rest.kind = "R"; } else d.rest = { kind, faces: fs }; }; // R8.66: duas restaurações no mesmo dente somam as faces (antes a última apagava a primeira)
+      switch (k) {
+        case "R": rest("R"); break;
+        case "GI": rest("GI"); break;
+        case "C": d.crown = true; break;
+        case "E": d.endo = 1; break;
+        case "ED": d.endo = 1; break;
+        case "ER": d.endo = 1; rest("R"); break;
+        case "EC": d.endo = 1; d.crown = true; break;
+        case "ERC": d.endo = 1; rest("R"); d.crown = true; break;
+        case "TR": d.endo = 1; d.retreat = true; rest("R"); break;
+        case "TC": d.endo = 1; d.retreat = true; d.crown = true; break;
+        case "TRC": d.endo = 1; d.retreat = true; rest("R"); d.crown = true; break;
+        case "RET": d.endo = 1; d.retreat = true; break;
+        case "P": d.pulp = true; break;
+        case "RPUL": d.pulp = true; rest("R"); break;
+        case "I": d.implant = true; d.graft = it.boneGraft === true; break;
+        case "RTP": d.rtp = true; break;
+        default:
+          if (EXO_LABEL[k]) d.exo = k; else others.push(nm + " · " + t);
+      }
+    }
+    for (const d of Object.values(teeth)) {
+      // R8.66: combinações sem sentido clínico no mesmo dente (o desenho não empilha tudo; o dente ganha um aviso "!")
+      d.conflict = toothProblems(d.its.map((x) => ({ k: x.k, t: x.t, f: x.f }))).join("; ");
+      // `text` = texto completo (lista ao lado e dica); `labels` = rótulos CURTOS sob o número (o implante já aparece no desenho: sem texto)
+      const T = d.text, L = d.labels, faces = d.rest ? d.rest.faces.join("") : "";
+      const restShort = d.rest ? (d.rest.kind === "GI" ? "ION" : "RES") + (faces ? " " + faces : "") : "";
+      if (d.exo) { T.push(EXO_LABEL[d.exo]); L.push(d.exo === "XR" ? "EXO RAIZ" : EXO_LABEL[d.exo]); }
+      if (d.implant) { T.push(d.graft ? "IMPL+ENX" : "IMPLANTE"); if (d.graft) L.push("ENX"); }
+      const base = d.endo ? (d.retreat ? "RETRAT" : d.primary ? "ENDO DEC" : "ENDO") : d.pulp ? "PULPOT" : "";
+      if (d.endo) T.push(base);
+      else if (d.pulp) T.push(base);
+      if (d.rest) T.push((d.rest.kind === "GI" ? "IONÔM " : "REST ") + faces);
+      if (d.crown) T.push("COROA");
+      if (d.rtp) T.push("REM PRÓT");
+      // curto: com endo/pulpotomia a restauração vira só as faces ("ENDO + MOD"); sozinha, "RES MOD"; coroa: "+ COROA"
+      if (base) {
+        L.push(base);
+        if (d.rest) L.push("+ " + (faces || (d.rest.kind === "GI" ? "ION" : "RES")));
+        if (d.crown) L.push("+ COROA");
+      } else {
+        if (d.rest) L.push(restShort);
+        if (d.crown) L.push("COROA");
+      }
+      if (d.rtp) L.push("REM PRÓT");
+      if (d.conflict) L.push("VERIFICAR");
+    }
+    return { teeth, arches, others, gum };
+  }
+
+  // ───────────── desenho de um dente (dente superior, raiz para cima; o inferior é espelhado) ─────────────
+  // Coordenadas locais: x = 0 no centro do dente; y = 0 na borda oclusal/incisal; y negativo = em direção à raiz. Linha do colo em y = -ch.
+  // R8.56b: desenho refeito no estilo do ícone de implante do app (linha grossa branca, cantos e pontas ARREDONDADOS, cúspides suaves). Medidas em ~8 unidades por mm
+  // (largura da coroa, altura da coroa, raízes: x, largura no colo, comprimento, inclinação da ponta). Fonte: anatomia dental de Wheeler/Nelson (médias).
+  const GEOM = {
+    1: { w: [84, 52], ch: 88, cusps: 0, roots: [{ x: 0, w: 54, len: 108, lean: 3 }], low: [{ x: 0, w: 36, len: 114, lean: 2 }] },
+    2: { w: [60, 56], ch: 80, cusps: 0, roots: [{ x: 0, w: 38, len: 110, lean: 6 }], low: [{ x: 0, w: 38, len: 118, lean: 3 }] },
+    3: { w: [68, 62], ch: 88, cusps: 1, roots: [{ x: 0, w: 46, len: 132, lean: 3 }], low: [{ x: 0, w: 44, len: 138, lean: 3 }] },
+    4: { w: [62, 60], ch: 70, cusps: 2, roots: [{ x: -10, w: 22, len: 92, lean: -6 }, { x: 10, w: 22, len: 92, lean: 6 }], low: [{ x: 0, w: 40, len: 104, lean: 3 }] },
+    5: { w: [62, 60], ch: 68, cusps: 2, roots: [{ x: 0, w: 40, len: 104, lean: 4 }], low: [{ x: 0, w: 40, len: 106, lean: 4 }] },
+    6: { w: [90, 94], ch: 64, cusps: 3, roots: [{ x: -23, w: 32, len: 78, lean: -10 }, { x: 0, w: 28, len: 86, lean: 0 }, { x: 23, w: 32, len: 78, lean: 10 }], low: [{ x: -22, w: 38, len: 88, lean: -6 }, { x: 22, w: 38, len: 88, lean: 6 }] },
+    7: { w: [84, 88], ch: 60, cusps: 2, roots: [{ x: -20, w: 30, len: 72, lean: -8 }, { x: 0, w: 26, len: 80, lean: 0 }, { x: 20, w: 30, len: 72, lean: 8 }], low: [{ x: -20, w: 36, len: 80, lean: -5 }, { x: 20, w: 36, len: 80, lean: 5 }] },
+    8: { w: [74, 78], ch: 56, cusps: 2, roots: [{ x: -14, w: 26, len: 62, lean: -6 }, { x: 0, w: 24, len: 68, lean: 0 }, { x: 14, w: 26, len: 62, lean: 6 }], low: [{ x: -16, w: 32, len: 68, lean: -4 }, { x: 16, w: 32, len: 68, lean: 4 }] },
+  };
+  const f1 = (n) => Math.round(n * 10) / 10;
+  // coroa: contorno único e suave. Colo (convexo para a raiz) → laterais abauladas → borda oclusal/incisal arredondada (com cúspides quando houver)
+  function crownPath(n, w, ch, cusps) {
+    const h = w / 2, c = f1, cw = h * (n <= 2 ? 0.64 : n === 3 ? 0.62 : n <= 5 ? 0.72 : 0.7), bulgeY = -ch * 0.42;
+    const k = n === 3 ? 1 : n <= 2 ? 0 : (cusps || 2);
+    let d = `M ${c(-cw)} ${-ch} C ${c(-h * 0.98)} ${c(-ch * 0.8)} ${c(-h)} ${c(bulgeY - 8)} ${c(-h + 1)} ${c(-ch * 0.2)}`;
+    if (k === 0) { // incisivos: borda incisal levemente convexa, cantos bem arredondados
+      d += ` C ${c(-h + 1)} ${c(-ch * 0.07)} ${c(-h + 9)} 0 ${c(-h + 26)} 0 L ${c(h - 10)} 0 C ${c(h - 4)} 0 ${c(h - 1)} -3 ${c(h - 1)} ${c(-ch * 0.2)}`;
+    } else if (k === 1) { // canino: ponta única arredondada
+      d += ` C ${c(-h + 1)} ${c(-ch * 0.05)} ${c(-h * 0.5)} 3 -8 6 Q 3 11 14 6 C ${c(h * 0.5)} 3 ${c(h - 1)} ${c(-ch * 0.05)} ${c(h - 1)} ${c(-ch * 0.2)}`;
+    } else { // pré-molares e molares: k cúspides arredondadas separadas por um sulco suave
+      const x0 = -h + 5, x1 = h - 5, step = (x1 - x0) / k, v = Math.min(12, ch * 0.2);
+      d += ` C ${c(-h + 1)} ${c(-v * 0.5)} ${c(-h + 3)} 0 ${c(x0 + 4)} 0`;
+      for (let i = 0; i < k; i++) {
+        const a = x0 + step * i, b = a + step;
+        if (i > 0) d += ` Q ${c(a)} ${c(-v)} ${c(a + 5)} ${c(-v * 0.35)}`;
+        d += ` C ${c(a + step * 0.2)} ${c(i ? 4 : 2)} ${c(b - step * 0.2)} ${c(i < k - 1 ? 4 : 2)} ${c(b - (i < k - 1 ? 5 : 4))} ${c(i < k - 1 ? -v * 0.35 : 0)}`;
+      }
+      d += ` C ${c(h - 3)} 0 ${c(h - 1)} ${c(-v * 0.5)} ${c(h - 1)} ${c(-ch * 0.2)}`;
+    }
+    d += ` C ${c(h)} ${c(bulgeY - 8)} ${c(h * 0.98)} ${c(-ch * 0.8)} ${c(cw)} ${-ch} Q 0 ${c(-ch - 9)} ${c(-cw)} ${-ch} Z`;
+    return d;
+  }
+  // raiz: cápsula cônica (larga no colo, ponta ARREDONDADA), com inclinação da ponta
+  function rootPath(r, ch) {
+    const c = f1, top = -ch + 14, x = r.x, hw = r.w / 2, l = r.lean, tipY = top - r.len, tr = Math.max(6, hw * 0.55);
+    return `M ${c(x - hw)} ${top} C ${c(x - hw * 0.98)} ${c(top - r.len * 0.38)} ${c(x + l * 0.8 - tr * 1.9)} ${c(tipY + r.len * 0.26)} ${c(x + l - tr)} ${c(tipY + tr * 0.5)} A ${c(tr)} ${c(tr)} 0 0 1 ${c(x + l + tr)} ${c(tipY + tr * 0.5)} C ${c(x + l * 0.8 + tr * 1.9)} ${c(tipY + r.len * 0.26)} ${c(x + hw * 0.98)} ${c(top - r.len * 0.38)} ${c(x + hw)} ${top} Z`;
+  }
+  // dente com 2+ raízes: UM contorno só (tronco comum + raízes que se separam na furca), como num desenho de verdade — sem linhas de raiz sobrepostas
+  function rootsOutline(roots, ch) {
+    const c = f1, top = -ch + 14, rs = roots.slice().sort((p, q) => p.x - q.x);
+    let d = `M ${c(rs[0].x - rs[0].w / 2)} ${top}`;
+    rs.forEach((r, i) => {
+      const x = r.x, hw = r.w / 2, l = r.lean, tipY = top - r.len, tr = Math.max(6, hw * 0.55), nx = rs[i + 1];
+      const first = i === 0;
+      if (first) d += ` C ${c(x - hw * 0.98)} ${c(top - r.len * 0.38)}`;
+      else { const pf = rs[i - 1], xf = (pf.x + x) / 2, yf = top - 0.3 * Math.min(pf.len, r.len); d += ` C ${c(xf + (x - hw * 0.9 - xf) * 0.4)} ${c(yf - r.len * 0.2)}`; }
+      d += ` ${c(x + l * 0.8 - tr * 1.9)} ${c(tipY + r.len * 0.26)} ${c(x + l - tr)} ${c(tipY + tr * 0.5)} A ${c(tr)} ${c(tr)} 0 0 1 ${c(x + l + tr)} ${c(tipY + tr * 0.5)}`;
+      if (!nx) d += ` C ${c(x + l * 0.8 + tr * 1.9)} ${c(tipY + r.len * 0.26)} ${c(x + hw * 0.98)} ${c(top - r.len * 0.38)} ${c(x + hw)} ${top}`;
+      else { const xf = (x + nx.x) / 2, yf = top - 0.3 * Math.min(nx.len, r.len); d += ` C ${c(x + l * 0.8 + tr * 1.9)} ${c(tipY + r.len * 0.26)} ${c(xf - (xf - x - hw * 0.9) * 0.4)} ${c(yf - r.len * 0.2)} ${c(xf)} ${c(yf)}`; }
+    });
+    return d + " Z";
+  }
+  // canal radicular: linha central da raiz, do colo até perto do ápice
+  const canalPath = (x, lean, ch, len, off) => `M ${f1(x + (off || 0))} ${-ch + 4} C ${f1(x + (off || 0) + lean * 0.15)} ${f1(-ch - len * 0.4)} ${f1(x + lean * 0.65)} ${f1(-ch - len * 0.75)} ${f1(x + lean)} ${f1(-ch - len + 12)}`;
+  // espelha um contorno (x -> -x; em arcos inverte o sentido) — os desenhos são feitos com a face MESIAL no lado +x
+  function mirrorPath(d) {
+    return String(d).replace(/([MLCQAZ])([^MLCQAZ]*)/g, (m, cmd, rest) => {
+      const nums = rest.trim().length ? rest.trim().split(/[\s,]+/).map(Number) : [];
+      if (cmd === "Z") return "Z";
+      if (cmd === "A") { const o = []; for (let i = 0; i < nums.length; i += 7) o.push(nums[i], nums[i + 1], nums[i + 2], nums[i + 3], nums[i + 4] ? 0 : 1, f1(-nums[i + 5]), nums[i + 6]); return cmd + " " + o.join(" ") + " "; }
+      return cmd + " " + nums.map((v, i) => (i % 2 === 0 ? f1(-v) : v)).join(" ") + " ";
+    });
+  }
+  // linhas finas de anatomia na face vestibular (sulcos de desenvolvimento / crista): dão volume sem poluir
+  function crownLines(n, w, ch) {
+    const h = w / 2, c = f1, L = [];
+    if (n <= 2) { for (const sx of [-0.3, 0.3]) L.push(`M ${c(h * sx)} ${c(-ch * 0.18)} C ${c(h * sx * 1.1)} ${c(-ch * 0.4)} ${c(h * sx * 1.05)} ${c(-ch * 0.6)} ${c(h * sx)} ${c(-ch * 0.78)}`); }
+    else if (n === 3) L.push(`M 2 ${c(-ch * 0.16)} L 2 ${c(-ch * 0.8)}`);
+    else if (n <= 5) L.push(`M 0 ${c(-ch * 0.16)} L 0 ${c(-ch * 0.78)}`);
+    else L.push(`M 0 -12 C 1 ${c(-ch * 0.3)} -1 ${c(-ch * 0.5)} 0 ${c(-ch * 0.72)}`);
+    return L;
+  }
+  function geomOf(slot, primary) {
+    const n = Number(String(slot)[1]), upper = isUpper(slot), g = GEOM[n];
+    const prim = !!primary, nn = prim ? (n <= 3 ? n : 6) : n; // decíduo: molares desenhados como molar
+    const G = GEOM[nn] || g;
+    const w = G.w[upper ? 0 : 1], ch = G.ch, roots = (!upper && G.low) ? G.low : G.roots;
+    const canals = [], cls = n <= 3 ? 1 : n <= 5 ? 2 : 3;
+    if (cls === 1) { const r = roots[0]; canals.push(canalPath(r.x, r.lean, ch, r.len, 0)); }
+    else if (cls === 2) {
+      if (roots.length === 2) roots.forEach((r) => canals.push(canalPath(r.x, r.lean, ch, r.len, 0)));
+      else { const r = roots[0]; canals.push(canalPath(r.x, r.lean, ch, r.len, -5), canalPath(r.x, r.lean, ch, r.len, 5)); }
+    } else if (roots.length === 3) roots.forEach((r) => canals.push(canalPath(r.x, r.lean, ch, r.len, 0)));
+    else { const [m, d] = roots; canals.push(canalPath(m.x, m.lean, ch, m.len, -5), canalPath(m.x, m.lean, ch, m.len, 5), canalPath(d.x, d.lean, ch, d.len, 0)); }
+    const mes = (quadrant(slot) === 1 || quadrant(slot) === 4) ? 1 : -1;
+    // raiz única: ponta curvada para DISTAL (como na anatomia real); multirradiculares: raízes abrem para fora
+    const rs = roots.map((r) => (roots.length === 1 ? { ...r, lean: -mes * Math.abs(r.lean) } : r));
+    const fix = (d) => (mes < 0 ? mirrorPath(d) : d);
+    const crown = crownPath(nn, w, ch, G.cusps), lines = crownLines(nn, w, ch);
+    // canais acompanham as raízes já inclinadas; multirradiculares são simétricos (espelhar só inverte a ordem)
+    const rootPaths = rs.length > 1 ? [rootsOutline(rs, ch)] : rs.map((r) => rootPath(r, ch));
+    const cn = rs.length === 1 ? (cls === 1 ? [canalPath(rs[0].x, rs[0].lean, ch, rs[0].len, 0)] : [canalPath(rs[0].x, rs[0].lean, ch, rs[0].len, -5), canalPath(rs[0].x, rs[0].lean, ch, rs[0].len, 5)]) : canals;
+    return { n: nn, w, ch, roots: rs, crown: fix(crown), rootPaths: rootPaths.map((d) => (roots.length === 1 ? d : fix(d))), canals: cn.map((d) => (roots.length === 1 ? d : fix(d))), lines: lines.map(fix), maxLen: Math.max(...roots.map((r) => r.len)), mes };
+  }
+  function implantSVG(ch) {
+    const top = -ch + 2, len = 128, w = 24, parts = [];
+    parts.push(`<path d="M ${-w / 2} ${top} L ${w / 2} ${top} L ${w / 2 - 3} ${top - len + 16} Q 0 ${top - len - 6} ${-w / 2 + 3} ${top - len + 16} Z" fill="#000" stroke="#fff" stroke-width="3"/>`);
+    for (let y = top - 10, i = 0; y > top - len + 14; y -= 12, i++) parts.push(`<path d="M ${-w / 2 - 3} ${y} L ${w / 2 + 3} ${y - 5}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`);
+    parts.push(`<path d="M ${-w / 2 + 3} ${top} L ${-w / 2 + 6} ${top + 18} L ${w / 2 - 6} ${top + 18} L ${w / 2 - 3} ${top} Z" fill="#000" stroke="#fff" stroke-width="3"/>`);
+    parts.push(`<path d="M -4 ${top + 18} L -4 ${top + 30} L 4 ${top + 30} L 4 ${top + 18}" fill="none" stroke="#fff" stroke-width="3"/>`);
+    return parts.join("");
+  }
+  function toothSVG(slot, d, ctx) {
+    const geo = geomOf(slot, d && d.primary), q = quadrant(slot), mes = (q === 1 || q === 4) ? 1 : -1, up = isUpper(slot);
+    const w = geo.w, ch = geo.ch, id = "c" + slot;
+    const dim = d && (d.exo || d.implant) ? (d.implant && !d.exo ? 0.0 : 0.5) : 1;
+    const out = [];
+    const strokeW = d && (d.crown) ? 4.5 : 3;
+    // raízes (o implante substitui a raiz; com exodontia a raiz fica fraca, tracejada, com X)
+    const rootOp = d && d.implant ? (d.exo ? 0.4 : 0) : d && d.exo ? 0.5 : 1;
+    if (rootOp > 0) out.push(`<g opacity="${rootOp}"${d && (d.implant || d.exo) ? ' stroke-dasharray="6 5"' : ""}>${geo.rootPaths.map((p) => `<path d="${p}" fill="url(#rootg)" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`).join("")}</g>`);
+    // R8.68: canal só aparece quando há endodontia/retratamento lançado (sem endo = só a raiz, sem traço de canal)
+    if (d && d.endo && !d.implant && !d.exo) out.push(`<g>${geo.canals.map((p) => `<path d="${p}" fill="none" stroke="#fff" stroke-width="${d.retreat ? 5 : 5.5}" stroke-linecap="round"${d.retreat ? ' stroke-dasharray="12 5"' : ""}/>`).join("")}<ellipse cx="0" cy="${-ch + 18}" rx="${f1(w * 0.14)}" ry="9" fill="#fff"/></g>`);
+    if (d && d.pulp && !d.implant && !d.exo) out.push(`<ellipse cx="0" cy="${-ch + 20}" rx="${f1(w * 0.16)}" ry="12" fill="#fff"/><path d="M 0 ${-ch + 10} L 0 ${-ch - 30}" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`);
+    if (d && d.implant) out.push(implantSVG(ch));
+    // coroa
+    const crownOp = d && d.exo && !d.implant ? 0.5 : 1;
+    const ghost = d && (d.implant || d.exo) && !d.crown;
+    out.push(`<clipPath id="${id}"><path d="${geo.crown}"/></clipPath>`);
+    out.push(`<g opacity="${crownOp}"><path d="${geo.crown}" fill="${d && d.crown ? "url(#metal)" : "url(#enamel)"}" stroke="#fff" stroke-width="${strokeW}" stroke-linejoin="round"${ghost ? ' stroke-dasharray="7 6" opacity="0.55"' : ""}/>`);
+    if (d && d.crown) out.push(`<path d="${geo.crown}" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="2" transform="translate(0 0) scale(0.84 0.84)"/><path d="M ${f1(-w * 0.3)} ${f1(-ch * 0.72)} Q ${f1(-w * 0.38)} ${f1(-ch * 0.5)} ${f1(-w * 0.32)} ${f1(-ch * 0.26)}" fill="none" stroke="#fff" stroke-opacity="0.85" stroke-width="3.5" stroke-linecap="round"/>`);
+    else if (!(d && d.implant)) out.push(`<g opacity="0.28" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">${geo.lines.map((l) => `<path d="${l}"/>`).join("")}</g><path d="M ${f1(-w * 0.28)} ${f1(-ch * 0.74)} Q ${f1(-w * 0.37)} ${f1(-ch * 0.52)} ${f1(-w * 0.31)} ${f1(-ch * 0.28)}" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="3.5" stroke-linecap="round"/>`);
+    // restauração: faces pintadas dentro da coroa
+    if (d && d.rest && !d.exo && !d.implant) {
+      // R8.66: faces como num desenho clínico: oclusal/incisal = faixa arredondada na borda; mesial/distal = caixas arredondadas nas laterais, que se juntam à faixa
+      // (MOD vira uma peça só); vestibular = mancha hachurada; lingual/palatina = mancha pontilhada. Tudo recortado pelo contorno do dente.
+      const fc = d.rest.faces, gi = d.rest.kind === "GI", fill = gi ? "#cfcfcf" : "#fff", h = w / 2, sidew = w * 0.25, post = geo.n >= 4;
+      const solid = [], pat = [];
+      const box = (x, y, bw, bh, r) => solid.push(`<rect x="${f1(x)}" y="${f1(y)}" width="${f1(bw)}" height="${f1(bh)}" rx="${f1(r)}"/>`);
+      if (fc.includes("O") || fc.includes("I")) box(-h * 0.7, post ? -ch * 0.26 : -ch * 0.18, h * 1.4, (post ? ch * 0.26 : ch * 0.18) + 6, 9);
+      if (fc.includes("M")) box(mes > 0 ? h - sidew : -h - 2, -ch * 0.8, sidew + 2, ch * 0.8 + 6, 10);
+      if (fc.includes("D")) box(mes > 0 ? -h - 2 : h - sidew, -ch * 0.8, sidew + 2, ch * 0.8 + 6, 10);
+      if (fc.includes("V")) pat.push(`<ellipse cx="0" cy="${f1(-ch * 0.52)}" rx="${f1(w * 0.2)}" ry="${f1(ch * 0.2)}" fill="url(#hatch)" stroke="#fff" stroke-width="2.5"/>`);
+      if (fc.includes("L") || fc.includes("P")) pat.push(`<ellipse cx="0" cy="${f1(-ch * 0.6)}" rx="${f1(w * 0.2)}" ry="${f1(ch * 0.16)}" fill="url(#dots)" stroke="#fff" stroke-width="2.5"/>`);
+      const grp = solid.length ? `<g fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="round" opacity="0.55">${solid.join("")}</g><g fill="${fill}" stroke="${fill}" stroke-width="5" stroke-linejoin="round">${solid.join("")}</g>` : "";
+      out.push(`<g clip-path="url(#${id})">${grp}${pat.join("")}</g>`);
+    }
+    out.push("</g>");
+    // remoção de trabalho protético: traço sobre a coroa
+    if (d && d.rtp) out.push(`<path d="M ${f1(-w / 2 - 4)} ${f1(-ch * 0.5)} L ${f1(w / 2 + 4)} ${f1(-ch * 0.5)}" stroke="#fff" stroke-width="5" stroke-dasharray="4 7" stroke-linecap="round"/>`);
+    // exodontia: sem X (R8.57) — dente tracejado e apagado + rótulo EXO / EXO RAIZ / EXO ENX
+    return { svg: out.join(""), maxLen: geo.maxLen, ch, rootLen: geo.maxLen, up };
+  }
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /** SVG completo (string). `opts.title` = nome do paciente; `opts.subtitle` = ex.: data. */
+  function renderSVG(items, opts) {
+    // R8.71 (opções novas, todas opcionais — sem elas o desenho é o mesmo de antes): compact = menos margem e menos espaço entre as arcadas (mais dente no
+    // mesmo quadro: "Plano na boca"); hit = área de toque do tamanho da casa inteira de cada dente (class "hit", o destaque do dente escolhido usa ela);
+    // idleOpacity = quanto aparece o dente sem procedimento; theme "light" = versão branca: fundo branco, dente com contorno preto (tons de cinza invertidos).
+    const o = opts || {}, P = plan(items), S = 1.15, SLOT = 106, compact = !!o.compact, X0 = compact ? 24 : 56;
+    const idleOp = o.idleOpacity != null ? Number(o.idleOpacity) : 0.42, maxLab = compact ? 3 : 5;
+    const nU = P.arches.AS.length, nL = P.arches.AI.length, BAND = 34;
+    const W = X0 * 2 + SLOT * 16, withHead = o.header !== false, headH = withHead ? 92 : 14;
+    const yBandU = headH + 6, yNumU = yBandU + nU * BAND + 30, yOccU = yNumU + 24 + 214 * S; // oclusal superior
+    const gap = compact ? 150 : 190, yOccL = yOccU + gap, yNumL = yOccL + 214 * S + 52, yBandL = yNumL + 14;
+    const H = yBandL + nL * BAND + 38;
+    const parts = [];
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui,Segoe UI,Roboto,Arial,sans-serif" role="img" aria-label="Odontograma">`);
+    parts.push(`<defs><radialGradient id="enamel" cx="0.36" cy="0.3" r="0.9"><stop offset="0" stop-color="#555"/><stop offset="0.5" stop-color="#262626"/><stop offset="1" stop-color="#0b0b0b"/></radialGradient><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f2f2"/><stop offset="0.45" stop-color="#9a9a9a"/><stop offset="1" stop-color="#555"/></linearGradient><linearGradient id="rootg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#161616"/><stop offset="0.45" stop-color="#363636"/><stop offset="1" stop-color="#101010"/></linearGradient><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#000"/><path d="M0 0 L0 9" stroke="#fff" stroke-width="4"/></pattern><pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#000"/><circle cx="4.5" cy="4.5" r="2.2" fill="#fff"/></pattern></defs>`);
+    parts.push(`<rect width="${W}" height="${H}" fill="#000"/>`);
+    const nTeeth = Object.keys(P.teeth).length;
+    if (withHead) { // cabeçalho da IMAGEM SALVA: nome + data lado a lado e, à direita, quantos dentes têm procedimento (o nome não se repete embaixo)
+      const nm = esc(o.title || "Paciente");
+      parts.push(`<text x="${X0}" y="58" fill="#fff" font-size="40" font-weight="700">${nm}${o.subtitle ? `<tspan fill="#aaa" font-size="26" font-weight="400" dx="22">${esc(o.subtitle)}</tspan>` : ""}</text>`);
+      parts.push(`<text x="${W - X0}" y="58" fill="#ccc" font-size="26" text-anchor="end">${nTeeth} dente${nTeeth === 1 ? "" : "s"} com procedimento</text>`);
+    }
+    parts.push(`<text x="${X0 - 8}" y="${yOccU - 118}" fill="#777" font-size="18" text-anchor="end">D</text><text x="${W - X0 + 8}" y="${yOccU - 118}" fill="#777" font-size="18">E</text>`);
+    const cxOf = (i) => X0 + SLOT * i + SLOT / 2;
+    const drawRow = (row, upper) => {
+      row.forEach((n, i) => {
+        const slot = String(n), d = P.teeth[slot], cx = cxOf(i), y0 = upper ? yOccU : yOccL;
+        const t = toothSVG(slot, d, {});
+        const tip = d ? `${slot}: ${d.text.join(" · ")}` : String(slot) + " (sem procedimento lançado)";
+        const numY = upper ? yNumU : yNumL, labY0 = upper ? y0 + 30 : y0 - 24;
+        const tooth = `<g transform="translate(${cx} ${y0}) scale(${f1(S * (d && d.primary ? 0.8 : 1))} ${f1((upper ? 1 : -1) * S * (d && d.primary ? 0.8 : 1))})" ${d && (d.exo || d.implant || d.endo || d.rest || d.crown || d.pulp || d.rtp) ? "" : `opacity="${idleOp}"`}>${t.svg}</g>`;
+        const num = `<text${o.hit ? ' class="num"' : ""} x="${cx}" y="${numY}" fill="${d ? "#fff" : compact ? "#b4b4b4" : "#8a8a8a"}" font-size="${compact ? 34 : 26}" font-weight="700" text-anchor="middle">${slot}</text>`;
+        if (o.hit) { // R8.71: a casa inteira (dente + número) é o alvo do toque; o número e um traço embaixo dele marcam o dente escolhido (via CSS, classe "cur")
+          const top = upper ? numY - 34 : y0 - 26, bot = upper ? y0 + 26 : numY + 22;
+          const hit = `<rect class="hit" x="${f1(cx - SLOT / 2 + 3)}" y="${f1(top)}" width="${SLOT - 6}" height="${f1(bot - top)}" rx="22" fill="transparent"/>`;
+          const bar = `<rect class="selbar" x="${f1(cx - 24)}" y="${f1(numY + 9)}" width="48" height="7" rx="3.5" fill="transparent"/>`;
+          parts.push(`<g data-tooth="${slot}"><title>${esc(tip)}</title>${hit}${tooth}${num}${bar}</g>`);
+        } else {
+          parts.push(`<g data-tooth="${slot}"><title>${esc(tip)}</title>${tooth}</g>`);
+          parts.push(num);
+        }
+        if (d) { const LB = d.labels.slice(0, maxLab); LB.forEach((lb, j) => parts.push(`<text x="${cx}" y="${upper ? labY0 + j * 19 : labY0 - (LB.length - 1 - j) * 19}" fill="#e8e8e8" font-size="15" font-weight="700" text-anchor="middle">${esc(lb)}</text>`)); }
+        if (d && d.conflict) parts.push(`<g><title>${esc(d.conflict)}</title><circle cx="${cx + 47}" cy="${upper ? y0 + 20 : y0 - 20}" r="11" fill="#fff"/><text x="${cx + 47}" y="${(upper ? y0 + 20 : y0 - 20) + 6}" fill="#000" font-size="17" font-weight="800" text-anchor="middle">!</text></g>`);
+        if (P.gum[slot]) parts.push(`<path d="M ${cx - 30} ${upper ? y0 - 100 * S : y0 + 100 * S} q 15 -14 30 0 q 15 14 30 0" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 5" stroke-linecap="round"/>`);
+      });
+    };
+    drawRow(UPPER_ROW, true); drawRow(LOWER_ROW, false);
+    // linha da linha média
+    parts.push(`<path d="M ${W / 2} ${yNumU + 6} L ${W / 2} ${yOccU + 30 + 5 * 19}" stroke="#444" stroke-width="2" stroke-dasharray="3 8"/><path d="M ${W / 2} ${yOccL - 30 - 5 * 19} L ${W / 2} ${yNumL - 28}" stroke="#444" stroke-width="2" stroke-dasharray="3 8"/>`);
+    // faixas de arcada
+    const band = (a, i, yb) => {
+      const k = a.k, y = yb + i * BAND, x = X0, w = W - X0 * 2;
+      const dash = k === "PT" || k === "PTI" ? ' stroke-dasharray="14 8"' : k === "PP" ? ' stroke-dasharray="3 7"' : "";
+      const sw = k === "PR" ? 5 : 3;
+      parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${BAND - 8}" rx="${(BAND - 8) / 2}" fill="none" stroke="#fff" stroke-width="${sw}"${dash}/>`);
+      if (k === "PR") parts.push(`<rect x="${x + 6}" y="${y + 6}" width="${w - 12}" height="${BAND - 20}" rx="${(BAND - 20) / 2}" fill="none" stroke="#fff" stroke-width="1.5"/>`);
+      parts.push(`<text x="${W / 2}" y="${y + (BAND - 8) / 2 + 6}" fill="#fff" font-size="18" font-weight="700" text-anchor="middle" style="paint-order:stroke;stroke:#000;stroke-width:6px">${esc(a.label)}</text>`);
+    };
+    P.arches.AS.forEach((a, i) => band(a, i, yBandU));
+    P.arches.AI.forEach((a, i) => band(a, i, yBandL));
+    parts.push(`<text x="${X0 - 8}" y="${yBandU + 14}" fill="#777" font-size="16" text-anchor="end">${nU ? "SUP" : ""}</text><text x="${X0 - 8}" y="${yBandL + 14}" fill="#777" font-size="16" text-anchor="end">${nL ? "INF" : ""}</text>`);
+    parts.push("</svg>");
+    let svg = parts.join("");
+    if (o.theme === "light") svg = lightSVG(svg);
+    return { svg, plan: P, width: W, height: H };
+  }
+  /** R8.71 · versão branca: só os tons de CINZA das cores de pintura são invertidos (preto ↔ branco); cores (destaques) ficam. Não toca em url(#…) nem em ids. */
+  function lightSVG(svg) {
+    const inv = (h) => {
+      const x = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+      const r = parseInt(x.slice(0, 2), 16), g = parseInt(x.slice(2, 4), 16), b = parseInt(x.slice(4, 6), 16);
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 10) return "#" + h; // colorido: mantém
+      const v = (255 - Math.round((r + g + b) / 3)).toString(16).padStart(2, "0");
+      return "#" + v + v + v;
+    };
+    return svg
+      .replace(/(id="|url\(#)(enamel|metal|rootg|hatch|dots)(?=[")])/g, "$1$2-l") // ids próprios: a versão branca não usa o degradê da escura se as duas estiverem na mesma página
+      .replace(/((?:fill|stroke|stop-color|flood-color)=")#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})(")/g, (m, a, h, z) => a + inv(h) + z)
+      .replace(/(stroke:)#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, (m, a, h) => a + inv(h));
+  }
+  const FACE_NAME = { M: "mesial", O: "oclusal", D: "distal", I: "incisal", V: "vestibular", L: "lingual", P: "palatina" };
+  /** Detalhe de UM dente (toque no desenho): nome do dente, o que foi lançado (com faces e código) e o desenho resumido. */
+  function detail(items, slot) {
+    const P = plan(items), d = P.teeth[String(slot)], sl = String(slot);
+    const q = Number(sl[0]), side = q === 1 || q === 4 ? "direito" : "esquerdo", arc = q <= 2 ? "superior" : "inferior";
+    const out = { slot: sl, title: "Dente " + sl, sub: arc + " " + side, rows: [], primary: !!(d && d.primary) };
+    if (!d) return out;
+    for (const x of d.its) out.rows.push({ name: x.name, faces: x.f.split("").map((f) => FACE_NAME[f] || f).join(" · "), code: x.code, tooth: x.t });
+    if (d.primary) out.sub += " · decíduo (" + d.its[0].t + ")";
+    if (d.conflict) out.warn = d.conflict;
+    return out;
+  }
+  /** Liga o toque nos dentes de um desenho (container com o SVG do renderSVG): abre um cartão com o detalhe; tocar de novo, fora ou no ✕ fecha. Só toca no DOM quando chamado. */
+  function attachDetail(host, getItems, opts) {
+    const doc = host.ownerDocument || document, o = opts || {};
+    let card = null, mark = null;
+    const close = () => { if (card) { card.remove(); card = null; } if (mark) { mark.remove(); mark = null; } };
+    const css = (e, s) => { e.style.cssText = s; return e; };
+    const open = (g) => {
+      const slot = g.getAttribute("data-tooth"), det = detail(getItems(), slot);
+      const same = card && card.getAttribute("data-slot") === slot; close(); if (same) return;
+      try { const svg = g.ownerSVGElement, b = g.getBBox(); mark = doc.createElementNS("http://www.w3.org/2000/svg", "rect"); mark.setAttribute("x", b.x - 4); mark.setAttribute("y", b.y - 4); mark.setAttribute("width", b.width + 8); mark.setAttribute("height", b.height + 8); mark.setAttribute("rx", 14); mark.setAttribute("fill", "none"); mark.setAttribute("stroke", "#5aa9ff"); mark.setAttribute("stroke-width", "4"); mark.setAttribute("stroke-dasharray", "10 7"); mark.setAttribute("pointer-events", "none"); svg.appendChild(mark); } catch (e) { /* sem destaque */ }
+      const low = /^[34]/.test(slot); card = css(doc.createElement("div"), "position:absolute;left:50%;" + (low ? "top:10px" : "bottom:10px") + ";transform:translateX(-50%);width:min(520px,calc(100% - 20px));max-height:60%;overflow:auto;background:#141416;color:#fff;border:1px solid #5aa9ff;border-radius:14px;padding:12px 14px 14px;box-shadow:0 8px 30px rgba(0,0,0,.7);font:16px/1.35 system-ui,Segoe UI,Roboto,Arial,sans-serif;z-index:5");
+      card.setAttribute("data-slot", slot); card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "Detalhe do dente " + slot);
+      const top = css(doc.createElement("div"), "display:flex;align-items:baseline;gap:10px");
+      const h = css(doc.createElement("strong"), "font-size:20px"); h.textContent = det.title;
+      const sub = css(doc.createElement("span"), "color:#aaa;font-size:14px;flex:1"); sub.textContent = det.sub;
+      const x = css(doc.createElement("button"), "min-width:44px;height:44px;border-radius:10px;border:1px solid #3a3a40;background:#1f1f23;color:#fff;font-size:18px;cursor:pointer"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Fechar detalhe"); x.onclick = (e) => { e.stopPropagation(); close(); };
+      top.append(h, sub, x); card.appendChild(top);
+      if (!det.rows.length) { const n = css(doc.createElement("div"), "margin-top:8px;color:#bbb"); n.textContent = "Sem procedimento lançado neste dente (apagado no desenho)."; card.appendChild(n); }
+      if (det.warn) { const w = css(doc.createElement("div"), "margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff;color:#000;font-weight:700;font-size:14px"); w.textContent = "Verificar: " + det.warn.charAt(0).toUpperCase() + det.warn.slice(1) + "."; card.appendChild(w); }
+      for (const r of det.rows) {
+        const row = css(doc.createElement("div"), "margin-top:8px;padding-top:8px;border-top:1px solid #2a2a2e");
+        const nm = css(doc.createElement("div"), "font-weight:700"); nm.textContent = r.name; row.appendChild(nm);
+        const bits = []; if (r.faces) bits.push("Faces: " + r.faces); if (r.code) bits.push("Código: " + r.code);
+        if (bits.length) { const m = css(doc.createElement("div"), "color:#ccc;font-size:15px"); m.textContent = bits.join("   ·   "); row.appendChild(m); }
+        card.appendChild(row);
+      }
+      (o.mount || host).appendChild(card);
+    };
+    host.addEventListener("click", (e) => { const g = e.target && e.target.closest ? e.target.closest("[data-tooth]") : null; if (g && host.contains(g)) { e.stopPropagation(); open(g); } else if (card && !card.contains(e.target)) close(); });
+    return { close, isOpen: () => !!card };
+  }
+  /** Linhas de texto para a lista ao lado do desenho. */
+  function describe(items) {
+    const P = plan(items), rows = [];
+    for (const slot of Object.keys(P.teeth).sort((a, b) => Number(a) - Number(b))) rows.push({ kind: "dente", slot, text: P.teeth[slot].text.join(" · ") });
+    for (const a of ["AS", "AI"]) for (const x of P.arches[a]) rows.push({ kind: "arcada", slot: a, text: x.label + " · " + (a === "AS" ? "superior" : "inferior") });
+    for (const t of P.others) rows.push({ kind: "outro", slot: "", text: t });
+    return rows;
+  }
+  return { UPPER_ROW, LOWER_ROW, plan, renderSVG, describe, detail, attachDetail, geomOf, slotOf, fdi };
+});
+
+/*ODONTO:FIM*/</script>
+<script>
+(function () {
+  var L = { pt: { tit: "Seu plano de tratamento", emit: "Emitido em", val: "válido até", tot: "Total do tratamento", pago: "Já pago", falta: "Falta", feito: "feito", plan: "planejado",
+      marca: "Quer marcar?", marcaT: "Escolha o melhor dia e período. Abre o WhatsApp do consultório com a mensagem pronta; a equipe confirma o horário.", dia: "Dia", per: "Período",
+      dias: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"], pers: ["Manhã", "Tarde", "Noite"], pedir: "Pedir horário pelo WhatsApp", duv: "Tirar uma dúvida",
+      msg: function (d, p) { return "Olá! Vi o meu plano de tratamento e quero marcar. Prefiro " + d.toLowerCase() + ", de " + p.toLowerCase() + "."; }, msgD: "Olá! Vi o meu plano de tratamento e tenho uma dúvida.",
+      nota: "Os valores podem mudar se aparecer algo novo durante o tratamento. Esta página não guarda nenhum dado.", erro: "Este link está incompleto. Peça ao consultório para mandar de novo.", boca: "Boca toda", dente: "Dente", desc: "Desconto", tdesc: "Total com desconto",
+      sb: "Sua boca", sbT: "Toque num dente destacado para ver o que vai ser feito nele.", lg: ["Restauração", "Canal", "Extração", "Já feito: cor mais forte"],
+      q: ["superior direito", "superior esquerdo", "inferior esquerdo", "inferior direito"], dn: ["incisivo central", "incisivo lateral", "canino", "1º pré-molar", "2º pré-molar", "1º molar", "2º molar", "3º molar (siso)"], dl: "de leite",
+      ex: { R: "Tira a cárie e fecha o dente com resina da mesma cor do dente.", GI: "Fecha a cavidade com ionômero de vidro, um material que solta flúor e protege o dente.", E: "Tratamento de canal: limpa e fecha os canais por dentro da raiz quando o nervo está inflamado ou infeccionado. Tira a dor e salva o dente. Depois o dente recebe uma restauração ou coroa.", RET: "Refaz um canal antigo que voltou a dar problema: limpa de novo e fecha os canais.", C: "Coroa: uma capa feita sob medida que cobre o dente todo e devolve forma, força e cor.", I: "Implante: um pino de titânio colocado no osso no lugar da raiz que falta. Depois ele recebe a coroa.", X: "Extração: o dente é retirado com anestesia, com cuidado, quando não dá mais para salvar ou por indicação do tratamento.", P: "Pulpotomia: tira só a parte inflamada do nervo do dente de leite, para ele seguir até trocar.", ED: "Canal no dente de leite, para ele ficar na boca até a troca natural.", NUC: "Núcleo ou pino: reforça por dentro o dente que fez canal, para segurar a coroa.", FAC: "Faceta: uma lâmina fina colada na frente do dente que melhora cor e formato.", RAS: "Limpeza profunda: tira o tártaro de cima e de baixo da gengiva.", PROF: "Limpeza e polimento dos dentes, com orientação de escovação.", CLA: "Clareamento: deixa os dentes mais brancos com gel próprio, com segurança.", PROT: "Prótese: repõe os dentes que faltam para mastigar e sorrir melhor.", FL: "Proteção contra cárie com flúor ou selante.", RX: "Exame de imagem para ver o que o olho não alcança.", OUT: "Procedimento do seu plano. Na consulta o dentista explica cada detalhe." } },
+    en: { tit: "Your treatment plan", emit: "Issued on", val: "valid until", tot: "Treatment total", pago: "Already paid", falta: "Remaining", feito: "done", plan: "planned",
+      marca: "Want to book?", marcaT: "Pick the best day and time. It opens the clinic's WhatsApp with the message ready; the team confirms the time.", dia: "Day", per: "Time",
+      dias: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], pers: ["Morning", "Afternoon", "Evening"], pedir: "Ask for a time on WhatsApp", duv: "Ask a question",
+      msg: function (d, p) { return "Hi! I saw my treatment plan and I'd like to book. I prefer " + d + ", in the " + p.toLowerCase() + "."; }, msgD: "Hi! I saw my treatment plan and I have a question.",
+      nota: "Prices may change if something new comes up during treatment. This page stores no data.", erro: "This link is incomplete. Ask the clinic to send it again.", boca: "Whole mouth", dente: "Tooth", desc: "Discount", tdesc: "Total with discount",
+      sb: "Your mouth", sbT: "Tap a highlighted tooth to see what will be done on it.", lg: ["Filling", "Root canal", "Extraction", "Already done: stronger color"],
+      q: ["upper right", "upper left", "lower left", "lower right"], dn: ["central incisor", "lateral incisor", "canine", "1st premolar", "2nd premolar", "1st molar", "2nd molar", "3rd molar (wisdom)"], dl: "baby",
+      ex: { R: "Removes the decay and closes the tooth with tooth-colored resin.", GI: "Closes the cavity with glass ionomer, a material that releases fluoride and protects the tooth.", E: "Root canal: cleans and seals the canals inside the root when the nerve is inflamed or infected. It stops the pain and saves the tooth. Afterwards the tooth gets a filling or crown.", RET: "Redoes an old root canal that is causing trouble again: cleans and seals the canals again.", C: "Crown: a custom cap that covers the whole tooth and restores shape, strength and color.", I: "Implant: a titanium post placed in the bone where the root is missing. It later receives the crown.", X: "Extraction: the tooth is removed gently under anesthesia when it can no longer be saved or the treatment requires it.", P: "Pulpotomy: removes only the inflamed part of the baby tooth's nerve so it lasts until it falls out.", ED: "Root canal on a baby tooth so it stays until it falls out naturally.", NUC: "Post or core: reinforces a tooth that had a root canal so it can hold the crown.", FAC: "Veneer: a thin layer bonded to the front of the tooth to improve color and shape.", RAS: "Deep cleaning: removes tartar above and below the gums.", PROF: "Cleaning and polishing, with brushing guidance.", CLA: "Whitening: makes teeth whiter safely with a professional gel.", PROT: "Denture or bridge: replaces missing teeth so you chew and smile better.", FL: "Cavity protection with fluoride or sealant.", RX: "An image exam to see what the eye cannot.", OUT: "A procedure in your plan. The dentist explains every detail at the visit." } },
+    es: { tit: "Tu plan de tratamiento", emit: "Emitido el", val: "válido hasta", tot: "Total del tratamiento", pago: "Ya pagado", falta: "Falta", feito: "hecho", plan: "planificado",
+      marca: "¿Quieres agendar?", marcaT: "Elige el mejor día y horario. Abre el WhatsApp del consultorio con el mensaje listo; el equipo confirma el horario.", dia: "Día", per: "Horario",
+      dias: ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"], pers: ["Mañana", "Tarde", "Noche"], pedir: "Pedir turno por WhatsApp", duv: "Hacer una pregunta",
+      msg: function (d, p) { return "¡Hola! Vi mi plan de tratamiento y quiero agendar. Prefiero el " + d.toLowerCase() + ", por la " + p.toLowerCase() + "."; }, msgD: "¡Hola! Vi mi plan de tratamiento y tengo una pregunta.",
+      nota: "Los valores pueden cambiar si aparece algo nuevo durante el tratamiento. Esta página no guarda ningún dato.", erro: "Este enlace está incompleto. Pide al consultorio que lo envíe de nuevo.", boca: "Boca completa", dente: "Diente", desc: "Descuento", tdesc: "Total con descuento",
+      sb: "Tu boca", sbT: "Toca un diente resaltado para ver qué se hará en él.", lg: ["Restauración", "Conducto", "Extracción", "Ya hecho: color más fuerte"],
+      q: ["superior derecho", "superior izquierdo", "inferior izquierdo", "inferior derecho"], dn: ["incisivo central", "incisivo lateral", "canino", "1.er premolar", "2.º premolar", "1.er molar", "2.º molar", "3.er molar (muela del juicio)"], dl: "de leche",
+      ex: { R: "Quita la caries y cierra el diente con resina del mismo color del diente.", GI: "Cierra la cavidad con ionómero de vidrio, un material que libera flúor y protege el diente.", E: "Tratamiento de conducto: limpia y sella los conductos dentro de la raíz cuando el nervio está inflamado o infectado. Quita el dolor y salva el diente. Después el diente recibe una restauración o corona.", RET: "Rehace un conducto antiguo que volvió a dar problemas: limpia y sella de nuevo.", C: "Corona: una funda hecha a medida que cubre todo el diente y devuelve forma, fuerza y color.", I: "Implante: un tornillo de titanio en el hueso en lugar de la raíz que falta. Después recibe la corona.", X: "Extracción: se retira el diente con anestesia, con cuidado, cuando ya no se puede salvar o el tratamiento lo indica.", P: "Pulpotomía: quita solo la parte inflamada del nervio del diente de leche para que dure hasta el recambio.", ED: "Conducto en diente de leche para que se quede hasta el recambio natural.", NUC: "Perno o núcleo: refuerza por dentro el diente con conducto para sostener la corona.", FAC: "Carilla: una lámina fina pegada al frente del diente que mejora color y forma.", RAS: "Limpieza profunda: quita el sarro arriba y debajo de la encía.", PROF: "Limpieza y pulido, con orientación de cepillado.", CLA: "Blanqueamiento: deja los dientes más blancos con un gel profesional, con seguridad.", PROT: "Prótesis: reemplaza los dientes que faltan para masticar y sonreír mejor.", FL: "Protección contra caries con flúor o sellante.", RX: "Un examen de imagen para ver lo que el ojo no alcanza.", OUT: "Un procedimiento de tu plan. En la consulta el dentista explica cada detalle." } } };
+  var app = document.getElementById("app");
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function dec(h) { var b = atob(h.replace(/-/g, "+").replace(/_/g, "/")), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return JSON.parse(new TextDecoder().decode(u)); }
+  var m = /[#&]d=([A-Za-z0-9_-]+)/.exec(location.hash); if (!m) return;
+  var D; try { D = dec(m[1]); } catch (e) { app.innerHTML = '<p class="vazio">' + esc(L.pt.erro) + "</p>"; return; }
+  var T = L[D.l] || L.pt, loc = D.l === "en" ? "en-US" : D.l === "es" ? "es-ES" : "pt-BR";
+  if (/^#[0-9A-Fa-f]{6}$/.test(D.cor || "")) document.documentElement.style.setProperty("--pc", D.cor);
+  var din = function (v) { return (Number(v) || 0).toLocaleString(loc, { style: "currency", currency: "BRL" }); };
+  var dt = function (iso) { var p = String(iso || "").split("-"); return p.length === 3 ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString(loc) : ""; };
+  // ------------------------------------------------ R8.92: a boca do paciente (mesmo desenho dos dentes do prontuário)
+  var POR = {}, ITS = [];
+  (D.f || []).forEach(function (f) { (f[2] || []).forEach(function (it) { var d = String(it[0] || ""); if (!/^[1-8][1-8]$/.test(d)) return; (POR[d] = POR[d] || []).push(it); if (it[4]) { var k = String(it[4]).split(":"); ITS.push({ k: k[0], t: d, f: k[1] || "" }); } }); });
+  var EST = {}, G = window.SMOdonto; try { EST = (G && G.plan(ITS).teeth) || {}; } catch (e) { EST = {}; }
+  var DEC = Object.keys(POR).some(function (d) { return +d[0] >= 5; }), f1 = function (n) { return Math.round(n * 10) / 10; }, nClip = 0, ALT = 232;
+  var SUP = DEC ? [55, 54, 53, 52, 51, 61, 62, 63, 64, 65] : [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28], INF = DEC ? [85, 84, 83, 82, 81, 71, 72, 73, 74, 75] : [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38];
+  function parafuso(ch) { var top = -ch + 2, len = 118, w = 22, r = ['<path class="im-co" d="M ' + (-w / 2 + 3) + " " + top + " L " + (-w / 2 + 6) + " " + (top + 16) + " L " + (w / 2 - 6) + " " + (top + 16) + " L " + (w / 2 - 3) + " " + top + ' Z"/>', '<path class="im-co" d="M ' + (-w / 2) + " " + top + " L " + w / 2 + " " + top + " L " + (w / 2 - 3) + " " + (top - len + 16) + " Q 0 " + (top - len - 6) + " " + (-w / 2 + 3) + " " + (top - len + 16) + ' Z"/>']; for (var y = top - 10; y > top - len + 14; y -= 12) r.push('<path class="im-ro" d="M ' + (-w / 2 - 3) + " " + y + " L " + (w / 2 + 3) + " " + (y - 5) + '"/>'); return '<g class="im">' + r.join("") + "</g>"; }
+  function desenho(d, st, falta) { // cópia do desenho de src/shared/odontograma.js (a página não carrega o app)
+    try {
+      var q = Number(String(d)[0]), prim = q >= 5, slot = prim ? String(q - 4) + String(d)[1] : String(d), g = G.geomOf(slot, prim);
+      var sup = q === 1 || q === 2 || q === 5 || q === 6, qs = Number(slot[0]), mes = qs === 1 || qs === 4 ? 1 : -1, x0 = -(g.w / 2 + 8), larg = g.w + 16, w = g.w, ch = g.ch, h = w / 2, cid = "pdc" + (++nClip), P = [];
+      if (!(st && st.implant)) P.push('<g class="rz">' + g.rootPaths.map(function (x) { return '<path d="' + x + '"/>'; }).join("") + "</g>");
+      if (st && st.endo && !st.implant && !st.exo) P.push('<g class="cn' + (st.retreat ? " rt" : "") + '">' + (g.canals || []).map(function (x) { return '<path d="' + x + '"/>'; }).join("") + "</g>");
+      if (st && st.implant) P.push(parafuso(ch));
+      P.push('<clipPath id="' + cid + '"><path d="' + g.crown + '"/></clipPath>', '<path class="cr' + (st && st.crown ? " pr" : "") + (st && st.implant && !st.crown ? " fant" : "") + '" d="' + g.crown + '"/>');
+      if (!(st && st.crown)) P.push('<g class="ln">' + g.lines.map(function (x) { return '<path d="' + x + '"/>'; }).join("") + "</g>");
+      if (st && st.pulp && !st.implant && !st.exo) P.push('<ellipse class="pu" cx="0" cy="' + f1(-ch + 22) + '" rx="' + f1(w * 0.15) + '" ry="10"/>');
+      if (st && st.rest && !st.exo && !st.implant) {
+        var fc = st.rest.faces, post = g.n >= 4, sw = w * 0.26, B = [], box = function (x, y, bw, bh, r) { B.push('<rect x="' + f1(x) + '" y="' + f1(y) + '" width="' + f1(bw) + '" height="' + f1(bh) + '" rx="' + f1(r) + '"/>'); };
+        if (fc.indexOf("O") >= 0 || fc.indexOf("I") >= 0) box(-h * 0.72, post ? -ch * 0.28 : -ch * 0.2, h * 1.44, (post ? ch * 0.28 : ch * 0.2) + 8, 9);
+        if (fc.indexOf("M") >= 0) box(mes > 0 ? h - sw : -h - 4, -ch * 0.82, sw + 4, ch * 0.82 + 8, 10);
+        if (fc.indexOf("D") >= 0) box(mes > 0 ? -h - 4 : h - sw, -ch * 0.82, sw + 4, ch * 0.82 + 8, 10);
+        if (fc.indexOf("V") >= 0) B.push('<ellipse cx="0" cy="' + f1(-ch * 0.5) + '" rx="' + f1(w * 0.22) + '" ry="' + f1(ch * 0.2) + '"/>');
+        if (fc.indexOf("L") >= 0 || fc.indexOf("P") >= 0) B.push('<ellipse class="li" cx="0" cy="' + f1(-ch * 0.62) + '" rx="' + f1(w * 0.2) + '" ry="' + f1(ch * 0.15) + '"/>');
+        if (!B.length) box(-h * 0.72, post ? -ch * 0.28 : -ch * 0.2, h * 1.44, (post ? ch * 0.28 : ch * 0.2) + 8, 9);
+        P.push('<g class="fc' + (st.rest.kind === "GI" ? " gi" : "") + '" clip-path="url(#' + cid + ')">' + B.join("") + "</g>");
+      }
+      var corpo = P.join("");
+      if (st && st.exo) corpo = '<g class="exo">' + corpo + '</g><g class="ex"><path d="M ' + f1(-h - 6) + " " + f1(-ch - 40) + " L " + f1(h + 6) + ' 14"/><path d="M ' + f1(h + 6) + " " + f1(-ch - 40) + " L " + f1(-h - 6) + ' 14"/></g>';
+      var vb = sup ? x0 + " " + (-ALT + 6) + " " + larg + " " + ALT : x0 + " -6 " + larg + " " + ALT;
+      return { l: larg, s: '<svg class="' + (falta ? "falta" : "feito") + '" viewBox="' + vb + '" aria-hidden="true" focusable="false">' + (sup ? corpo : '<g transform="scale(1,-1)">' + corpo + "</g>") + "</svg>" };
+    } catch (e) { return null; }
+  }
+  function boca() {
+    if (!G || !Object.keys(POR).length) return "";
+    var arco = function (arr, cls) {
+      var o = '<div class="arc ' + cls + '">';
+      arr.forEach(function (n, k) {
+        var d = String(n), its = POR[d] || [], q = Number(d[0]), sl = q >= 5 ? String(q - 4) + d[1] : d, st0 = EST[sl], st = st0 && !!st0.primary === q >= 5 ? st0 : null, fg = desenho(d, st, its.some(function (i) { return !i[3]; }));
+        if (k === arr.length / 2) o += '<span class="mei"></span>';
+        var num = '<span>' + d + "</span>", fig = fg ? fg.s : "";
+        o += '<button type="button" class="dn' + (its.length ? " tem" : "") + '" data-d="' + d + '" style="flex:' + (fg ? fg.l : 80) + ' 1 0"' + (its.length ? ' aria-label="' + esc(T.dente + " " + d) + '"' : ' tabindex="-1" aria-hidden="true"') + ">" + (cls === "sup" ? num + fig : fig + num) + "</button>";
+      });
+      return o + "</div>";
+    };
+    return '<section class="card boca"><b class="bt2">' + esc(T.sb) + '</b><p class="dica">' + esc(T.sbT) + "</p>" + arco(SUP, "sup") + arco(INF, "inf") +
+      '<div class="leg"><span><i style="background:#3B78E0"></i>' + esc(T.lg[0]) + '</span><span><i style="background:#C8302A"></i>' + esc(T.lg[1]) + '</span><span><i style="background:#D9483F;opacity:.6"></i>' + esc(T.lg[2]) + "</span><span>" + esc(T.lg[3]) + '</span></div><div id="det" aria-live="polite"></div></section>';
+  }
+  function tipoEx(it) {
+    var k = String(it[4] || "").split(":")[0], n = String(it[1] || "").toLowerCase();
+    if (/^X/.test(k)) return "X"; if (k && T.ex[k]) return k;
+    var R = [[/núcleo|nucleo|pino/, "NUC"], [/faceta|lente/, "FAC"], [/raspagem|periodont/, "RAS"], [/profilaxia|polimento/, "PROF"], [/clareamento/, "CLA"], [/prótese|protese|protocolo|ppr|dentadura|overdenture/, "PROT"], [/flúor|fluor|selante|verniz/, "FL"], [/radiografia|tomografia|panorâmica/, "RX"], [/coroa/, "C"], [/implante/, "I"], [/exodontia|extra/, "X"], [/endod|canal|pulpectomia/, "E"], [/restaura/, "R"]];
+    for (var i = 0; i < R.length; i++) if (R[i][0].test(n)) return R[i][1];
+    return "OUT";
+  }
+  function mostrar(d) {
+    var box = document.getElementById("det"); if (!box) return;
+    [].forEach.call(document.querySelectorAll(".dn"), function (b) { b.classList.toggle("sel", b.getAttribute("data-d") === d); b.setAttribute("aria-pressed", String(b.getAttribute("data-d") === d)); });
+    var q = Number(d[0]), u = Number(d[1]), nome = (T.dn[u - 1] || "") + (q >= 5 ? " " + T.dl : "") + " " + (T.q[(q >= 5 ? q - 4 : q) - 1] || ""), o = "<h3>" + esc(T.dente + " " + d) + '</h3><small class="q">' + esc(nome) + "</small>";
+    (POR[d] || []).forEach(function (it) { var f = String(it[4] || "").split(":")[1]; o += '<div class="pi"><b>' + esc(it[1]) + "</b><p>" + esc(T.ex[tipoEx(it)]) + '</p><div class="pl"><span class="st' + (it[3] ? " ok" : "") + '">' + esc(it[3] ? T.feito : T.plan) + "</span>" + (f ? "<span>" + esc(f) + "</span>" : "") + '<span class="v">' + din(it[2]) + "</span></div></div>"; });
+    box.innerHTML = '<div class="det">' + o + "</div>";
+  }
+  function ligarBoca() {
+    var bs = document.querySelectorAll(".dn.tem"); if (!bs.length) return;
+    [].forEach.call(bs, function (b) { b.onclick = function () { mostrar(b.getAttribute("data-d")); }; });
+    mostrar(bs[0].getAttribute("data-d"));
+  }
+  var c = D.c || {}, h = "";
+  h += '<header><span class="mk">' + esc((c.n || "P").trim().charAt(0).toUpperCase()) + "</span><div><b>" + esc(c.n || "") + "</b><small>" + esc([c.d, c.e].filter(Boolean).join(" · ")) + "</small></div></header>";
+  h += "<h1>" + esc(T.tit) + '</h1><p class="meta">' + esc(T.emit + " " + dt(D.em) + (D.val ? " · " + T.val + " " + dt(D.val) : "")) + "</p>";
+  h += boca();
+  (D.f || []).forEach(function (f, i) {
+    var sub = 0, li = "";
+    (f[2] || []).forEach(function (it) { sub += Number(it[2]) || 0; li += '<li><span class="d">' + esc(it[0] ? T.dente + " " + it[0] : T.boca) + "</span><span>" + esc(it[1]) + '</span><span class="v">' + din(it[2]) + '</span><span class="st' + (it[3] ? " ok" : "") + '">' + esc(it[3] ? T.feito : T.plan) + "</span></li>"; });
+    h += '<section class="card" style="animation-delay:' + i * 60 + 'ms"><div class="fh"><span class="n">' + (i + 1) + "</span><div><b>" + esc(f[0]) + "</b>" + (f[1] ? "<small>" + esc(f[1]) + "</small>" : "") + '</div><span class="sub">' + din(sub) + "</span></div><ul>" + li + "</ul></section>";
+  });
+  var ds = Math.max(0, Math.min(Number(D.tot) || 0, Number(D.ds) || 0)), lt = function (k, v, g) { return '<div class="tot' + (g ? " g" : "") + '"><span>' + esc(k) + "</span><span>" + v + "</span></div>"; };
+  h += '<section class="card">' + (ds ? lt(T.tot, din(D.tot)) + lt(T.desc, "− " + din(ds)) + lt(T.tdesc, din(D.tot - ds), 1) : lt(T.tot, din(D.tot), 1)) + (D.pago > 0 ? lt(T.pago, din(D.pago)) + lt(T.falta, din(Math.max(0, D.tot - ds - D.pago))) : "") + "</section>";
+  var wa = String(c.t || "").replace(/\D/g, "");
+  if (wa) {
+    if (wa.length <= 11) wa = "55" + wa;
+    var op = function (a) { return a.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join(""); };
+    h += '<section class="card marca"><b>' + esc(T.marca) + "</b><p style=\"margin:4px 0 0;color:var(--t2);font-size:14px\">" + esc(T.marcaT) + '</p><div class="op"><label>' + esc(T.dia) + '<select id="sd">' + op(T.dias) + "</select></label><label>" + esc(T.per) + '<select id="sp">' + op(T.pers) + '</select></label></div><button type="button" class="bt" id="ok">' + esc(T.pedir) + '</button><a class="bt gh" id="duv" href="#">' + esc(T.duv) + "</a></section>";
+  }
+  h += '<p class="nota">' + esc(T.nota) + "</p>";
+  app.innerHTML = h;
+  ligarBoca();
+  if (wa) {
+    var go = function (t) { location.href = "https://wa.me/" + wa + "?text=" + encodeURIComponent(t); };
+    document.getElementById("ok").onclick = function () { go(T.msg(document.getElementById("sd").value, document.getElementById("sp").value)); };
+    document.getElementById("duv").onclick = function (e) { e.preventDefault(); go(T.msgD); };
+  }
+  document.title = T.tit;
+})();
+</script>
+</body>
+</html>

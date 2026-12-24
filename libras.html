@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Explicação em Libras</title>
+<!-- Prontudoc · explicação em Libras para pacientes surdos. Usa o VLibras (tradutor oficial e gratuito do Governo Federal).
+     O texto vem no próprio link, depois do "#" (não é enviado ao GitHub). Nunca vai nome nem dado do paciente: só a explicação do tratamento. -->
+<style>
+:root{--pc:#1492A8;--bg:#F3F3F5;--card:#fff;--tx:#1C1E21;--t2:#5F636A;--ln:#E2E2E7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:20px 16px 120px}
+h1{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--pc);margin:0 0 6px}
+.dica{color:var(--t2);font-size:14px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:18px 20px;margin:0 0 12px;cursor:pointer;transition:box-shadow .2s}
+.card:hover{box-shadow:0 6px 20px rgba(0,0,0,.07)}
+.card b{display:block;font-size:22px;margin-bottom:4px}
+textarea{width:100%;min-height:110px;border:1px solid var(--ln);border-radius:14px;padding:12px;font:inherit;background:#fff;color:inherit}
+@media (prefers-color-scheme:dark){:root{--bg:#141517;--card:#1E2023;--tx:#ECEDEF;--t2:#A5A9B0;--ln:#2E3135}textarea{background:#1E2023}}
+</style>
+</head>
+<body>
+<div class="w">
+  <h1>Explicação em Libras</h1>
+  <p class="dica">Toque no bonequinho azul (canto da tela) e depois toque num texto: ele traduz para Libras.</p>
+  <div id="txt"></div>
+  <p class="dica" style="margin-top:18px">Ou escreva aqui o que você quer explicar e toque no texto:</p>
+  <textarea id="livre" aria-label="Texto livre para traduzir em Libras"></textarea>
+</div>
+<div vw class="enabled"><div vw-access-button class="active"></div><div vw-plugin-wrapper><div class="vw-plugin-top-wrapper"></div></div></div>
+<script>
+(function () {
+  var h = new URLSearchParams(location.hash.slice(1)), box = document.getElementById("txt");
+  (h.get("t") || "").split("\n\n").filter(Boolean).slice(0, 12).forEach(function (bl) {
+    var c = document.createElement("div"), l = bl.split("\n"); c.className = "card";
+    var b = document.createElement("b"); b.textContent = l[0].slice(0, 200); c.appendChild(b);
+    if (l.length > 1) { var p = document.createElement("div"); p.textContent = l.slice(1).join(" ").slice(0, 1200); c.appendChild(p); }
+    box.appendChild(c);
+  });
+  var s = document.createElement("script"); s.src = "https://vlibras.gov.br/app/vlibras-plugin.js";
+  s.onload = function () { new window.VLibras.Widget("https://vlibras.gov.br/app"); };
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>
