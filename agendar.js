@@ -11,8 +11,8 @@
   const MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"], SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
   const dt = (d) => new Date(d + "T12:00:00"), porExtenso = (d) => `${SEM[dt(d).getDay()]}, ${dt(d).getDate()} de ${MES[dt(d).getMonth()]}`;
   let slug = (q.get("c") || "").toLowerCase(), T = ""; // T = senha da visita à área do paciente (30 minutos); fica só nesta aba
-  try { T = sessionStorage.getItem("pd-area") || ""; } catch (e) { /* navegação privada */ }
-  const guardaT = (t) => { T = t; try { t ? sessionStorage.setItem("pd-area", t) : sessionStorage.removeItem("pd-area"); } catch (e) { /* navegação privada */ } };
+  try { T = (!DEMO && sessionStorage.getItem("pd-area")) || ""; } catch (e) { /* navegação privada */ }
+  const guardaT = (t) => { T = t; if (DEMO) return; try { t ? sessionStorage.setItem("pd-area", t) : sessionStorage.removeItem("pd-area"); } catch (e) { /* navegação privada */ } };
   let P = null, S = {}, uma = 0; // P = página da clínica; S = o que o paciente escolheu
   const KEY = () => "pd-site:" + slug, meus = () => { try { return JSON.parse(localStorage.getItem(KEY()) || "[]"); } catch (e) { return []; } }, guarda = (l) => { try { localStorage.setItem(KEY(), JSON.stringify(l.slice(-5))); } catch (e) { /* navegação privada */ } };
   let demoMinha = null;
@@ -26,7 +26,7 @@
   // "Ver como fica" da Agenda: mesma página, com os horários de verdade da clínica, sem enviar nada
   async function demo(c) {
     if (!c) { let d = null; try { d = JSON.parse(localStorage.getItem("pd.site.demo") || "null"); } catch (e) { d = null; } if (!d) d = exemplo(); return Object.assign(d, { minha: demoMinha }); }
-    await new Promise((f) => setTimeout(f, 500)); if (c.acao === "entrar") return areaDemo(); if (c.acao === "desmarcar") demoMinha = null; if (["marcar", "remarcar"].includes(c.acao)) demoMinha = { id: "demo", dia: c.dia, inicio: c.inicio, vale: true };
+    await new Promise((f) => setTimeout(f, 500)); if (c.acao === "entrar") return Object.assign(areaDemo(), c.nome ? { nome: c.nome.trim().split(/\s+/)[0] } : {}); if (c.acao === "desmarcar") demoMinha = null; if (["marcar", "remarcar"].includes(c.acao)) demoMinha = { id: "demo", dia: c.dia, inicio: c.inicio, vale: true };
     return { ok: true, id: "demo", dia: c.dia || S.minha.dia, inicio: c.inicio || S.minha.inicio };
   }
   // aberta direto pelo link (?demo=1), sem a Agenda: clínica inventada. ?demo=hof mostra uma clínica com harmonização e sem aparelho
@@ -56,20 +56,22 @@
   const tit = (t, s) => [el("h2", "tit", t), s ? el("p", "sub", s) : null];
   function cartao(d, h, linhas) { const r = el("div", "res"), x = el("div", "dt"), t = el("div"); x.append(el("b", "", String(dt(d).getDate())), el("small", "", MES[dt(d).getMonth()].slice(0, 3))); t.append(el("h3", "", `${SEM[dt(d).getDay()].replace(/^./, (l) => l.toUpperCase())}, às ${h}`)); for (const l of linhas.filter(Boolean)) t.append(el("p", "", l)); r.append(x, t); return r; }
 
+  /** R9.47: a clínica escolhida (endereço, dentistas e horários dela); com uma clínica só, é a própria página. */
+  const uns = () => P.unidades || [], V = () => uns().find((u) => u.id === S.un) || P, nomeUn = (id) => (uns().find((u) => u.id === id) || {}).nome || "";
   const zapDe = () => { const n = String(P.telefone || "").split(/[·\/,;|]| e /)[0].replace(/\D/g, ""); return n && (n.length > 11 ? n : "55" + n); };
   /** Abre a conversa com a clínica no WhatsApp. */
   function falar(c) { const a = lk("Falar com a clínica", "https://wa.me/" + zapDe(), "chat", c); if (P.exemplo) a.onclick = (e) => { e.preventDefault(); if (!document.querySelector(".aviso.z")) { const v = aviso("Aqui abre o WhatsApp da clínica. Nesta demonstração o número é inventado."); v.classList.add("z"); a.parentNode.after(v); } }; return a; }
   function inicio() {
-    S = { minha: S.minha }; const c = el("header", "capa"); c.append(marca("logo"), el("h1", "", P.clinica), el("p", "", "Marque sua consulta em menos de um minuto."));
+    S = { minha: S.minha, eu: S.eu, tel: S.tel }; const c = el("header", "capa"); c.append(marca("logo"), el("h1", "", P.clinica), el("p", "", "Marque sua consulta em menos de um minuto."));
     const at = el("div", "atalhos"), zap = zapDe();
     const mi = S.minha && S.minha.vale && S.minha.dia >= P.hoje ? S.minha : null;
-    if (P.endereco) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at"));
+    if (P.endereco && !uns().length) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at"));
     if (zapDe()) at.append(falar("at"));
     const d = el("div", "dados"), li = (ic, t) => { if (!t) return; const l = el("div"); l.append(svg(ic, 20), el("span", "", t)); d.append(l); };
-    li("rel", P.horario); li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + zap }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } li("ok", P.cnpj); if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
-    let m = null; if (mi) { m = el("div"); m.append(cartao(mi.dia, mi.inicio, ["Sua próxima consulta"]), bt("Mudar, confirmar ou desmarcar", "", minha)); }
+    li("rel", P.horario); if (uns().length) for (const u of uns()) li("pino", [u.nome, u.endereco].filter(Boolean).join(" · ")); else li("pino", P.endereco); if (zap) { const l = el("div"), f = el("a", "", P.telefone, { href: "tel:+" + zap }); f.style.color = "inherit"; l.append(svg("fone", 20), f); d.append(l); } li("ok", P.cnpj); if ((P.convenios || []).length) li("plano", "Atende: " + P.convenios.join(", ") + " e particular.");
+    let m = null; if (mi) { m = el("div"); m.append(cartao(mi.dia, mi.inicio, ["Sua próxima consulta", nomeUn(mi.un)]), bt("Mudar, confirmar ou desmarcar", "", minha)); }
     const sa = P.semAtendimento || []; if (sa.length) { const x = el("div"), t = el("div"); t.append(el("b", "", "Sem atendimento"), ...sa.slice(0, 4).map((y) => el("p", "", y))); x.append(svg("cal", 20), t); d.append(x); }
-    tela(c, m, bt(mi ? "Marcar outra consulta" : "Marcar consulta", "p", motivo, "cal"), P.area ? bt("Ver meu tratamento", "", () => { S.motivo = ""; area(); }, "lista") : null, at, d); if (m) m.style.marginBottom = "10px";
+    tela(c, m, bt(mi ? "Marcar outra consulta" : "Marcar consulta", "p", quero, "cal"), P.area ? bt("Ver meu tratamento", "", area, "lista") : null, at, d); if (m) m.style.marginBottom = "10px";
   }
   // [traço, preenchido claro]: dente com lupa, dente com a seta de volta, dois balões de conversa
   const DENTE = "M20 9c-7 0-12 5-12 12.5 0 6 2.5 9.5 3.5 15C12.7 43 13.5 54 18 54c5.5 0 3-15.5 8.5-15.5S29.5 54 35 54c4.5 0 5.3-11 6.5-17.5 1-5.5 3.5-9 3.5-15C45 14 40 9 33 9c-3 0-4.3 1.7-6.5 1.7S23 9 20 9Z";
@@ -85,18 +87,23 @@
   function motivo() {
     // R9.44: consulta e tratamento em cima, fotos no meio, "outro" no fim. Estes três levam ícone (cartão menor); os outros, foto.
     const cima = el("div", "mot mi"), g = el("div", "mot"), fim = el("div", "mot mi"), lugar = { avaliacao: -2, retorno: -1, outro: 1 };
-    for (const [id, nome] of [...P.motivos].sort((a, b) => (lugar[a[0]] || 0) - (lugar[b[0]] || 0))) { const b = el("button", "mo" + (lugar[id] ? " ic" : ""), null, { type: "button" }); b.append(lugar[id] ? desenho(id) : el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; id === "retorno" && P.area ? area() : dentista(); }; (!lugar[id] ? g : lugar[id] < 0 ? cima : fim).append(b); }
-    tela(topo(20, inicio), ...tit("O que você precisa?", "Escolha a opção mais parecida."), ...[cima, g, fim].filter((x) => x.firstChild));
+    for (const [id, nome] of [...P.motivos].sort((a, b) => (lugar[a[0]] || 0) - (lugar[b[0]] || 0))) { const b = el("button", "mo" + (lugar[id] ? " ic" : ""), null, { type: "button" }); b.append(lugar[id] ? desenho(id) : el("img", "", null, { src: "img/m-" + (id === "estetica" && P.hof ? "hof" : id) + ".webp", alt: "", width: 560, height: 400 }), el("span", "", nome)); b.onclick = () => { S.motivo = id; S.motivoT = nome; clinica(); }; (!lugar[id] ? g : lugar[id] < 0 ? cima : fim).append(b); }
+    tela(topo(40, () => (S.quero ? inicio() : area())), ...tit(S.oi ? S.oi + ", o que você precisa?" : "O que você precisa?", "Escolha a opção mais parecida."), ...[cima, g, fim].filter((x) => x.firstChild));
   }
-  const antesDoDia = () => (S.mudar ? (S.minha.area ? area() : minha()) : (P.dentistas || []).length > 1 ? dentista() : S.area ? area() : motivo());
+  function clinica() {
+    if (uns().length < 2) return dentista(); S.un = ""; S.dent = ""; S.dia = "";
+    tela(topo(50, motivo), S.motivo === "dor" ? aviso(P.alertaDor, true) : null, ...tit("Em qual clínica?"), ...uns().map((u) => { const b = el("button", "de", null, { type: "button" }), s = el("span"), t = el("div"); s.append(svg("pino")); t.append(u.nome); if (u.endereco) t.append(el("small", "", u.endereco)); b.append(s, t); b.onclick = () => { S.un = u.id; dentista(); }; return b; }));
+  }
+  const antesDoDentista = () => (uns().length > 1 ? clinica() : motivo());
+  const antesDoDia = () => (S.mudar ? (S.minha.area ? area() : minha()) : (V().dentistas || []).length > 1 ? dentista() : antesDoDentista());
   function dentista() {
-    if ((P.dentistas || []).length < 2) return dia();
-    const l = [{ id: "", nome: "Primeiro horário livre" }].concat(P.dentistas).map((d) => { const b = el("button", "de", null, { type: "button" }), s = el("span"); if (d.id) s.textContent = iniciais(d.nome); else s.append(svg("rel")); b.append(s, d.nome); b.onclick = () => { S.dent = d.id; S.dentT = d.id ? d.nome : ""; S.dia = ""; dia(); }; return b; });
-    tela(topo(40, S.area ? area : motivo), S.motivo === "dor" ? aviso(P.alertaDor, true) : null, ...tit("Com quem você quer passar?"), ...l);
+    if ((V().dentistas || []).length < 2) return dia();
+    const l = [{ id: "", nome: "Primeiro horário livre" }].concat(V().dentistas).map((d) => { const b = el("button", "de", null, { type: "button" }), s = el("span"); if (d.id) s.textContent = iniciais(d.nome); else s.append(svg("rel")); b.append(s, d.nome); b.onclick = () => { S.dent = d.id; S.dentT = d.id ? d.nome : ""; S.dia = ""; dia(); }; return b; });
+    tela(topo(60, antesDoDentista), S.motivo === "dor" ? aviso(P.alertaDor, true) : null, ...tit("Com quem você quer passar?"), ...l);
   }
   function dia(msg) {
-    const lista = (S.dent && P.porDent[S.dent]) || P.dias || [], livre = new Map(lista.map((d) => [d.dia, d.vagas]));
-    if (!lista.length) return tela(topo(60, antesDoDia), ...tit("Sem horários livres agora", zapDe() ? "Chame a clínica no WhatsApp para ver um encaixe." : "Tente de novo mais tarde."), zapDe() ? falar("bt p") : null);
+    const lista = (S.dent && V().porDent[S.dent]) || V().dias || [], livre = new Map(lista.map((d) => [d.dia, d.vagas]));
+    if (!lista.length) return tela(topo(70, antesDoDia), ...tit("Sem horários livres agora", zapDe() ? "Chame a clínica no WhatsApp para ver um encaixe." : "Tente de novo mais tarde."), zapDe() ? falar("bt p") : null);
     const cx = el("div", "cx"), hs = el("div"), meses = [...new Set(lista.map((d) => d.dia.slice(0, 7)))]; if (!livre.has(S.dia)) S.dia = lista[0].dia; let mi = meses.indexOf(S.dia.slice(0, 7));
     const horas = () => {
       hs.replaceChildren(); const v = livre.get(S.dia) || []; const t = el("h3", "", porExtenso(S.dia).replace(/^./, (l) => l.toUpperCase())); t.style.cssText = "margin-top:22px;font-size:18px"; hs.append(t);
@@ -109,75 +116,77 @@
       for (let n = 1; n <= new Date(y, m, 0).getDate(); n++) { const d = `${y}-${String(m).padStart(2, "0")}-${String(n).padStart(2, "0")}`, t = livre.has(d), b = el("button", (t ? "tem" : "") + (d === S.dia ? " on" : ""), String(n), { type: "button", "aria-label": porExtenso(d) + (t ? "" : ", sem horário"), "aria-pressed": String(d === S.dia) }); b.disabled = !t; b.onclick = () => { S.dia = d; cal(true); horas(); hs.scrollIntoView({ behavior: "smooth", block: "nearest" }); }; g.append(b); }
       cx.replaceChildren(ms, g); if (foco) cx.querySelector(".on").focus({ preventScroll: true });
     };
-    cal(); horas(); tela(topo(60, antesDoDia), msg ? aviso(msg, true) : null, !S.mudar && S.motivo === "dor" && (P.dentistas || []).length < 2 ? aviso(P.alertaDor, true) : null, ...tit(S.mudar ? "Para quando você quer mudar?" : "Escolha o dia e o horário"), cx, hs);
+    cal(); horas(); tela(topo(70, antesDoDia), msg ? aviso(msg, true) : null, !S.mudar && S.motivo === "dor" && uns().length < 2 && (V().dentistas || []).length < 2 ? aviso(P.alertaDor, true) : null, ...tit(S.mudar ? "Para quando você quer mudar?" : "Escolha o dia e o horário"), cx, hs);
   }
   const campo = (r, at, tag) => { const l = el("label", "f"), i = el(tag || "input", "", null, at); l.append(el("span", "", r), i); return [l, i]; };
-  function formulario(rotObs) {
-    const f = el("form"), [ln, nome] = campo("Nome completo", { autocomplete: "name", maxlength: 80, required: "", placeholder: "Nome e sobrenome" }), [lt, tel] = campo("Celular com DDD", { type: "tel", autocomplete: "tel-national", inputmode: "tel", maxlength: 16, required: "", placeholder: "(11) 90000-0000" }), [lo, obs] = campo(rotObs, { maxlength: 120, rows: 3 }, "textarea");
-    tel.oninput = () => { const d = tel.value.replace(/\D/g, "").replace(/^55(?=\d{10})/, "").slice(0, 11); tel.value = d.length < 3 ? d : `(${d.slice(0, 2)}) ` + (d.length < 7 ? d.slice(2) : d.slice(2, d.length - 4) + "-" + d.slice(-4)); };
-    nome.value = S.nome || ""; tel.value = S.tel || ""; obs.value = S.obs || "";
-    const isca = el("input", "isca", null, { tabindex: "-1", autocomplete: "off", "aria-hidden": "true", name: "site" }), ac = el("label", "ac"), ck = el("input", "", null, { type: "checkbox", required: "" }); ac.append(ck, el("span", "", "Autorizo " + P.clinica + " a usar meu nome e telefone para este atendimento e para me lembrar da consulta."));
-    f.append(ln, lt, lo, isca, ac); f.noValidate = true;
-    f.ler = () => { S.nome = nome.value.trim(); S.tel = tel.value; S.obs = obs.value.trim(); if (!/\S{2,}\s+\S/.test(S.nome)) { nome.focus(); throw new Error("Escreva o nome e o sobrenome."); } if (tel.value.replace(/\D/g, "").length < 10) { tel.focus(); throw new Error("Confira o celular com DDD."); } if (!ck.checked) { ck.focus(); throw new Error("Marque a autorização para continuar."); } return { nome: S.nome, telefone: S.tel, obs: S.obs, aceite: true, site: isca.value }; };
-    return f;
+  /** Celular e autorização: só para quem ainda não tem ficha (ou tem ficha sem telefone). */
+  function contato() {
+    const f = el("form"), [lt, tel] = campo("Celular com DDD", { type: "tel", autocomplete: "tel-national", inputmode: "tel", maxlength: 16, placeholder: "(11) 90000-0000" }), b = bt("Continuar", "p"); b.type = "submit"; f.noValidate = true;
+    tel.oninput = () => { const d = so(tel.value).replace(/^55(?=\d{10})/, "").slice(0, 11); tel.value = d.length < 3 ? d : `(${d.slice(0, 2)}) ` + (d.length < 7 ? d.slice(2) : d.slice(2, d.length - 4) + "-" + d.slice(-4)); }; tel.value = S.tel || "";
+    const isca = el("input", "isca", null, { tabindex: "-1", autocomplete: "off", "aria-hidden": "true", name: "site" }), ac = el("label", "ac"), ck = el("input", "", null, { type: "checkbox" }); ac.append(ck, el("span", "", "Autorizo " + P.clinica + " a usar meu nome e telefone para este atendimento e para me lembrar da consulta."));
+    f.append(lt, isca, ac, b); f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => { if (so(tel.value).length < 10) { tel.focus(); throw new Error("Confira o celular com DDD."); } if (!ck.checked) { ck.focus(); throw new Error("Marque a autorização para continuar."); } S.tel = tel.value; S.isca = isca.value; S.aceite = true; motivo(); }); };
+    tela(topo(30, () => (S.novo ? entrar() : S.quero ? inicio() : area())), ...(S.novo ? tit("Primeira vez aqui?", "Não achamos uma ficha com esses dados. Deixe o seu celular e siga com a marcação.") : tit("Falta o seu celular", "É por ele que a clínica avisa você.")), f, S.novo ? bt("Já sou paciente: conferir os dados", "sutil", () => entrar()) : null);
   }
   /** Envia uma vez só: o botão trava enquanto espera, e o erro aparece perto dele. */
   async function enviar(b, onde, fn) { const t = b.textContent; onde.querySelectorAll(".aviso.ruim.e").forEach((x) => x.remove()); b.disabled = true; b.textContent = "Só um instante…"; try { await fn(); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(e.message); } if (e.status === 409) { try { await abrir(); } catch (x) { /* mostra o erro mesmo assim */ } if (S.dia && b.isConnected) return dia(e.message); } const a = aviso(e.message, true); a.classList.add("e"); b.before(a); a.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.disabled = false; b.textContent = t; } }
   function dados() {
-    if (S.area) { const x = el("div"), b = bt("Confirmar consulta", "p", () => enviar(b, x, async () => { const r = await pedir({ acao: "marcar", t: T, motivo: "retorno", dent: S.dent || "", dia: S.dia, inicio: S.hora, aceite: true }); lembrar(r); pronto("Consulta marcada!", "A clínica já recebeu. Até lá!"); })); x.append(b, bt("Escolher outro horário", "sutil", () => dia())); return tela(topo(85, () => dia()), ...tit("Confirma?"), cartao(S.dia, S.hora, ["Continuar tratamento", S.dentT]), x); }
-    const f = formulario("Quer contar algo? (opcional)"), b = bt("Confirmar consulta", "p"); b.type = "submit"; f.append(b);
-    f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => { const r = await pedir(Object.assign({ acao: "marcar", motivo: S.motivo, dent: S.dent || "", dia: S.dia, inicio: S.hora }, f.ler())); lembrar(r); pronto("Consulta marcada!", "A clínica já recebeu. Até lá!"); }); };
-    tela(topo(85, () => dia()), ...tit("Falta pouco"), cartao(S.dia, S.hora, [S.motivoT, S.dentT]), f);
+    const x = el("div"), [lo, obs] = campo("Quer contar algo? (opcional)", { maxlength: 120, rows: 2 }, "textarea"), b = bt("Confirmar consulta", "p", () => enviar(b, x, async () => {
+      S.obs = obs.value.trim(); const r = await pedir(Object.assign({ acao: "marcar", motivo: S.motivo, un: S.un || "", dent: S.dent || "", dia: S.dia, inicio: S.hora, obs: S.obs, telefone: S.tel || "", aceite: S.aceite, site: S.isca || "" }, S.novo || { t: T })); lembrar(r, S.un); pronto("Consulta marcada!", "A clínica já recebeu. Até lá!");
+    })); obs.value = S.obs || ""; x.append(lo, b, bt("Escolher outro horário", "sutil", () => dia())); tela(topo(90, () => dia()), ...tit("Confirma?"), cartao(S.dia, S.hora, [S.motivoT, nomeUn(S.un), S.dentT]), x);
   }
-  function lembrar(r) { S.minha = { id: r.id, dia: r.dia, inicio: r.inicio, vale: true }; if (!DEMO) guarda(meus().filter((x) => x !== S.antigo && x !== r.id).concat(r.id)); }
+  function lembrar(r, un) { S.minha = { id: r.id, dia: r.dia, inicio: r.inicio, un: un || "", vale: true }; if (!DEMO) guarda(meus().filter((x) => x !== S.antigo && x !== r.id).concat(r.id)); }
   const linkMeu = () => location.origin + location.pathname + "?c=" + slug + "&p=" + S.minha.id;
   function pronto(t, s) {
-    const f = el("div", "fim"), o = el("div", "ok"); o.append(svg("ok", 46)); f.append(o, el("h2", "tit", t), el("p", "sub", s)); const m = S.minha, h = (x) => x.replace(":", "") + "00", d = m.dia.replace(/-/g, ""), [a, b] = m.inicio.split(":").map(Number), n = a * 60 + b + (P.duracao || 30), fim = String(Math.floor(n / 60) % 24).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
+    const f = el("div", "fim"), o = el("div", "ok"); o.append(svg("ok", 46)); f.append(o, el("h2", "tit", t), el("p", "sub", s)); const m = S.minha, end = (uns().find((u) => u.id === m.un) || P).endereco || "", h = (x) => x.replace(":", "") + "00", d = m.dia.replace(/-/g, ""), [a, b] = m.inicio.split(":").map(Number), n = a * 60 + b + (P.duracao || 30), fim = String(Math.floor(n / 60) % 24).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
     const cp = bt("Copiar o link da minha consulta", "", async () => { try { await navigator.clipboard.writeText(linkMeu()); cp.lastChild.textContent = "Link copiado"; } catch (e) { prompt("Copie o link:", linkMeu()); } });
-    const lim = (x) => String(x || "").replace(/([\\;,])/g, "\\$1").replace(/\s+/g, " "), ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prontudoc//PT", "BEGIN:VEVENT", "UID:" + (m.id || d + h(m.inicio)) + "@prontudoc", `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART:${d}T${h(m.inicio)}`, `DTEND:${d}T${h(fim)}`, "SUMMARY:" + lim("Dentista · " + P.clinica), "LOCATION:" + lim(P.endereco), "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:Consulta amanhã", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-    const apple = lk("Salvar no iPhone ou outro calendário", "data:text/calendar;charset=utf-8," + encodeURIComponent(ics), "cal"); apple.download = "consulta.ics"; apple.removeAttribute("target");
-    tela(f, cartao(m.dia, m.inicio, [P.clinica, P.endereco]), lk("Salvar no Google Agenda", "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Dentista · " + P.clinica, dates: `${d}T${h(m.inicio)}/${d}T${h(fim)}`, location: P.endereco || "" }), "cal"), apple, cp, bt("Voltar ao início", "sutil", recarregar));
+    const lim = (x) => String(x || "").replace(/([\\;,])/g, "\\$1").replace(/\s+/g, " "), ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prontudoc//PT", "BEGIN:VEVENT", "UID:" + (m.id || d + h(m.inicio)) + "@prontudoc", `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART:${d}T${h(m.inicio)}`, `DTEND:${d}T${h(fim)}`, "SUMMARY:" + lim("Dentista · " + P.clinica), "LOCATION:" + lim(end), "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:Consulta amanhã", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const apple = lk("Salvar em outro calendário", "data:text/calendar;charset=utf-8," + encodeURIComponent(ics), "cal"); apple.download = "consulta.ics"; apple.removeAttribute("target");
+    tela(f, cartao(m.dia, m.inicio, [nomeUn(m.un) || P.clinica, end]), lk("Salvar no Google Agenda", "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Dentista · " + P.clinica, dates: `${d}T${h(m.inicio)}/${d}T${h(fim)}`, location: end }), "cal"), apple, cp, bt("Voltar ao início", "sutil", recarregar));
   }
   // a consulta marcada neste aparelho tem código; a que vem da área é achada pelo dia e hora dentro da ficha do paciente
   const qual = (m) => (m.area ? { t: T, de_dia: m.dia, de_inicio: m.inicio } : { p: m.id });
   function minha() {
     S.mudar = false; const m = S.minha, x = el("div"), c = bt("Confirmar presença", "p", () => enviar(c, x, async () => { await pedir(Object.assign({ acao: "confirmar" }, qual(m))); c.textContent = "Presença confirmada"; }), "ok");
-    x.append(c, bt("Mudar o dia ou o horário", "", () => { S.mudar = true; S.dent = ""; S.dia = ""; dia(); }, "cal"), bt("Desmarcar", "sutil fora", desmarcar)); tela(topo(100, inicio), ...tit("Sua consulta"), cartao(m.dia, m.inicio, [P.clinica]), x);
+    x.append(c, bt("Mudar o dia ou o horário", "", () => { S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }, "cal"), bt("Desmarcar", "sutil fora", desmarcar)); tela(topo(100, inicio), ...tit("Sua consulta"), cartao(m.dia, m.inicio, [nomeUn(m.un) || P.clinica]), x);
   }
   function confirmaMudar() {
-    const m = S.minha, x = el("div"), b = bt("Confirmar a mudança", "p", () => enviar(b, x, async () => { S.antigo = m.id; const r = await pedir(Object.assign({ acao: "remarcar", dia: S.dia, inicio: S.hora }, qual(m))); lembrar(r); S.mudar = false; pronto("Consulta mudou!", "A clínica já recebeu o novo horário."); })); x.append(b, bt("Escolher outro", "sutil", () => dia()));
+    const m = S.minha, x = el("div"), b = bt("Confirmar a mudança", "p", () => enviar(b, x, async () => { S.antigo = m.id; const r = await pedir(Object.assign({ acao: "remarcar", dia: S.dia, inicio: S.hora }, qual(m))); lembrar(r, m.un); S.mudar = false; pronto("Consulta mudou!", "A clínica já recebeu o novo horário."); })); x.append(b, bt("Escolher outro", "sutil", () => dia()));
     tela(topo(85, () => dia()), ...tit("Novo horário", `Antes: ${porExtenso(m.dia)}, às ${m.inicio}.`), cartao(S.dia, S.hora, [P.clinica]), x);
   }
   function desmarcar() {
-    const m = S.minha, x = el("div"), [l, o] = campo("Quer contar o motivo? (opcional)", { maxlength: 120, rows: 3 }, "textarea"), b = bt("Sim, desmarcar", "fora", () => enviar(b, x, async () => { await pedir(Object.assign({ acao: "desmarcar", obs: o.value }, qual(m))); if (!DEMO) guarda(meus().filter((i) => i !== m.id)); S.minha = null; tela(...tit("Consulta desmarcada", "Obrigado por avisar. Quando quiser, é só marcar de novo."), bt("Marcar outro dia", "p", motivo, "cal"), bt("Voltar ao início", "sutil", recarregar)); }));
-    x.append(l, bt("Prefiro só mudar o dia", "p", () => { S.mudar = true; S.dent = ""; S.dia = ""; dia(); }, "cal"), b); tela(topo(100, m.area ? area : minha), ...tit("Desmarcar a consulta?"), cartao(m.dia, m.inicio, [P.clinica]), x);
+    const m = S.minha, x = el("div"), [l, o] = campo("Quer contar o motivo? (opcional)", { maxlength: 120, rows: 3 }, "textarea"), b = bt("Sim, desmarcar", "fora", () => enviar(b, x, async () => { await pedir(Object.assign({ acao: "desmarcar", obs: o.value }, qual(m))); if (!DEMO) guarda(meus().filter((i) => i !== m.id)); S.minha = null; tela(...tit("Consulta desmarcada", "Obrigado por avisar. Quando quiser, é só marcar de novo."), bt("Marcar outro dia", "p", quero, "cal"), bt("Voltar ao início", "sutil", recarregar)); }));
+    x.append(l, bt("Prefiro só mudar o dia", "p", () => { S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }, "cal"), b); tela(topo(100, m.area ? area : minha), ...tit("Desmarcar a consulta?"), cartao(m.dia, m.inicio, [P.clinica]), x);
   }
-  // ------------------------------------------------------------ R9.45 · área do paciente: CPF e nascimento
+  // ------------------------------------------------------------ R9.45 · área do paciente; R9.47: marcar e ver o tratamento começam igual, com nome, CPF e nascimento
   const so = (t) => t.replace(/\D/g, "");
-  function entrar(msg, clinicas) {
-    const f = el("form"), [lc, cpf] = campo("CPF", { inputmode: "numeric", autocomplete: "off", maxlength: 14, placeholder: "000.000.000-00" }), [ln, nasc] = campo("Data de nascimento", { inputmode: "numeric", autocomplete: "bday", maxlength: 10, placeholder: "dd/mm/aaaa" }), b = bt("Entrar", "p");
+  const cpfOk = (c) => /^\d{11}$/.test(c) && !/^(\d)\1+$/.test(c) && [9, 10].every((n) => { let s = 0; for (let i = 0; i < n; i++) s += c[i] * (n + 1 - i); return ((s * 10) % 11) % 10 === +c[n]; });
+  /** Marcar consulta: quem já entrou nesta visita não digita de novo. */
+  function quero() { S = { minha: S.minha, eu: S.eu, tel: S.tel, quero: true }; area(); }
+  function entrar(msg) {
+    const f = el("form"), [lm, nome] = campo("Nome completo", { autocomplete: "name", maxlength: 80, placeholder: "Nome e sobrenome" }), [lc, cpf] = campo("CPF", { inputmode: "numeric", autocomplete: "off", maxlength: 14, placeholder: "000.000.000-00" }), [ln, nasc] = campo("Data de nascimento", { inputmode: "numeric", autocomplete: "bday", maxlength: 10, placeholder: "dd/mm/aaaa" }), b = bt(S.quero ? "Continuar" : "Entrar", "p");
     cpf.oninput = () => { cpf.value = so(cpf.value).slice(0, 11).replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2").replace(/(\.\d{3})(\d{1,2})$/, "$1-$2"); if (so(cpf.value).length === 11 && !nasc.value) nasc.focus(); };
     nasc.oninput = () => { nasc.value = so(nasc.value).slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2"); };
-    b.type = "submit"; f.noValidate = true; f.append(lc, ln, b);
+    if (S.eu) { nome.value = S.eu.nome; cpf.value = S.eu.cpf; cpf.oninput(); nasc.value = S.eu.nasc.split("-").reverse().join("/"); }
+    b.type = "submit"; f.noValidate = true; f.append(lm, lc, ln, b);
     f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => {
-      if (so(cpf.value).length !== 11) { cpf.focus(); throw new Error("Confira o CPF: são 11 números."); } const [d, m, a] = nasc.value.split("/"), iso = `${a}-${m}-${d}`, x = new Date(iso + "T12:00:00");
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(x) || x.getDate() !== +d || x > new Date()) { nasc.focus(); throw new Error("Confira a data de nascimento: dia, mês e ano."); }
-      const vai = async (c) => { const r = await pedir(Object.assign({ acao: "entrar", cpf: so(cpf.value), nasc: iso }, { c })); if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
+      if (!/\S{2,}\s+\S/.test(nome.value.trim())) { nome.focus(); throw new Error("Escreva o nome e o sobrenome."); }
+      if (!cpfOk(so(cpf.value))) { cpf.focus(); throw new Error("Confira o CPF."); } const [d, m, a] = nasc.value.split("/"), iso = `${a}-${m}-${d}`, x = new Date(iso + "T12:00:00");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(x) || x.getDate() !== +d || +a < 1900 || x > new Date()) { nasc.focus(); throw new Error("Confira a data de nascimento: dia, mês e ano."); }
+      S.eu = { nome: nome.value.trim(), cpf: so(cpf.value), nasc: iso }; S.novo = null;
+      const vai = async (c) => { let r; try { r = await pedir(Object.assign({ acao: "entrar" }, S.eu, { c })); } catch (er) { if (er.status !== 404 || !S.quero || !P) throw er; S.novo = S.eu; return contato(); } if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
     }); };
-    tela(P ? topo(50, S.motivo ? motivo : inicio) : null, ...tit("Seu tratamento", "Entre com os dados que você informou na clínica."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Usamos estes dados só para encontrar a sua ficha."), P && zapDe() ? falar("bt sutil") : null);
+    tela(P ? topo(15, inicio) : null, ...tit(S.quero ? "Quem vai ser atendido?" : "Seu tratamento", S.quero ? "Com estes dados a clínica encontra a sua ficha." : "Entre com os dados que você informou na clínica."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Seus dados viajam protegidos e o CPF não fica guardado aqui."), P && zapDe() ? falar("bt sutil") : null);
   }
   // o mesmo paciente em mais de uma clínica do Prontudoc
   function escolher(l, vai) { tela(...tit("Qual clínica?", "Você é paciente em mais de uma."), ...l.map((x) => { const b = el("button", "de", null, { type: "button" }), s = el("span", "", iniciais(x.nome)); b.append(s, x.nome); b.onclick = () => vai(x.c).catch((e) => entrar(e.message)); return b; })); }
-  async function chegou(r) { guardaT(r.t); if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } mostrarArea(r); }
+  async function chegou(r) { guardaT(r.t); if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } if (!S.quero) return mostrarArea(r); S.oi = r.nome; if (S.hora) return dados(); /* a visita venceu no meio: volta para onde estava */ r.fone ? motivo() : contato(); }
   async function area() { if (!T) return entrar(); try { await chegou(await pedir({ acao: "entrar", t: T })); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(); } entrar(e.message); } }
   const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug);
   function mostrarArea(r) {
-    S = { minha: S.minha, area: true, motivo: "retorno", motivoT: "Continuar tratamento" }; history.replaceState(null, "", endereco() + "#area");
+    S = { minha: S.minha }; history.replaceState(null, "", endereco() + "#area");
     const o = el("div", "saud"), sair = el("button", "", "Sair", { type: "button" }); sair.onclick = () => { guardaT(""); history.replaceState(null, "", endereco()); inicio(); }; o.append(el("h2", "tit", "Olá, " + r.nome + "!"), sair);
-    const marcar = bt(r.consultas.length ? "Marcar outra consulta" : "Marcar consulta", "p", () => { S.mudar = false; S.dent = ""; S.dia = ""; r.fone ? dentista() : falaFone(); }, "cal"), x = [];
-    for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, area: true }; k.append(cartao(c.dia, c.inicio, [c.dent])); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } x.push(k); }
-    // sem telefone na ficha a clínica não teria como avisar: marca pelo caminho comum, que pede nome e celular
-    const falaFone = () => { S.area = false; dentista(); };
+    const marcar = bt(r.consultas.length ? "Marcar outra consulta" : "Marcar consulta", "p", () => { r.fone ? motivo() : contato(); }, "cal"), x = [];
+    for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, un: c.un, area: true }; k.append(cartao(c.dia, c.inicio, [nomeUn(c.un), c.dent])); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } x.push(k); }
     tela(topo(100, inicio), o, x.length ? el("h3", "sec", x.length > 1 ? "Próximas consultas" : "Próxima consulta") : null, ...x, marcar, el("h3", "sec", "Plano de tratamento"), planoDe(r.plano));
   }
   const din = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
