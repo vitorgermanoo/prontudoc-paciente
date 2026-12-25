@@ -43,7 +43,7 @@
       f: [["Primeiro: aliviar a dor e tratar infecções", "", [["36", "Tratamento de canal", 850, 1, "E"]]], ["Saúde da gengiva", "", [["", "Limpeza", 180, 1, ""]]], ["Restaurações", "", [["26", "Restauração em resina (MO)", 250, 0, "R:MO"], ["15", "Restauração em resina (O)", 250, 0, "R:O"]]], ["Reabilitação", "", [["36", "Coroa de porcelana", 1600, 0, "C"]]]] } };
   }
   function cores(hex) {
-    if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#1492A8"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#0F7285"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     while (1.05 / (lum(c) + 0.05) < 5) c = c.map((x) => Math.floor(x * 0.94)); // texto branco no botão e texto colorido no claro sempre legíveis
     document.documentElement.style.setProperty("--c", `rgb(${c.join(",")})`);
@@ -57,7 +57,7 @@
   /** O que o paciente já escolheu, sempre à vista. */
   function trilha() { const t = [S.motivoT, nomeUn(S.un), S.dentT].filter(Boolean); if (!t.length) return null; const d = el("div", "tri"); d.append(...t.map((x) => el("span", "", x))); return d; }
   const fila = (l) => { l.forEach((b, i) => b.style.setProperty("--i", i)); return l; };
-  const tit = (t, s) => [el("h2", "tit", t), s ? el("p", "sub", s) : null];
+  const tit = (t, s) => [el("h1", "tit", t), s ? el("p", "sub", s) : null];
   function cartao(d, h, linhas) { const r = el("div", "res"), x = el("div", "dt"), t = el("div"); x.append(el("b", "", String(dt(d).getDate())), el("small", "", MES[dt(d).getMonth()].slice(0, 3))); t.append(el("h3", "", `${SEM[dt(d).getDay()].replace(/^./, (l) => l.toUpperCase())}, às ${h}`)); for (const l of linhas.filter(Boolean)) t.append(el("p", "", l)); r.append(x, t); return r; }
 
   /** R9.47: a clínica escolhida (endereço, dentistas e horários dela); com uma clínica só, é a própria página. */
@@ -125,11 +125,13 @@
     cal(); horas(); tela(topo(70, antesDoDia), msg ? aviso(msg, true) : null, !S.mudar && S.motivo === "dor" && uns().length < 2 && (V().dentistas || []).length < 2 ? aviso(P.alertaDor, true) : null, ...tit(S.mudar ? "Para quando você quer mudar?" : "Escolha o dia e o horário"), S.mudar ? null : trilha(), rap, cx, hs);
   }
   const campo = (r, at, tag) => { const l = el("label", "f"), i = el(tag || "input", "", null, at); l.append(el("span", "", r), i); return [l, i]; };
+  /** Caixa de aceite com o link da política. */
+  const aceite = (antes, fim) => { const l = el("label", "ac"), c = el("input", "", null, { type: "checkbox" }), s = el("span", "", antes), a = el("a", "", "Política de Privacidade", { href: "legal.html#paciente", target: "_blank", rel: "noopener" }); s.append(a, fim); l.append(c, s); return [l, c]; };
   /** Celular e autorização: só para quem ainda não tem ficha (ou tem ficha sem telefone). */
   function contato() {
     const f = el("form"), [lt, tel] = campo("Celular com DDD", { type: "tel", autocomplete: "tel-national", inputmode: "tel", maxlength: 16, placeholder: "(11) 90000-0000" }), b = bt("Continuar", "p"); b.type = "submit"; f.noValidate = true;
     tel.oninput = () => { const d = so(tel.value).replace(/^55(?=\d{10})/, "").slice(0, 11); tel.value = d.length < 3 ? d : `(${d.slice(0, 2)}) ` + (d.length < 7 ? d.slice(2) : d.slice(2, d.length - 4) + "-" + d.slice(-4)); }; tel.value = S.tel || "";
-    const isca = el("input", "isca", null, { tabindex: "-1", autocomplete: "off", "aria-hidden": "true", name: "site" }), ac = el("label", "ac"), ck = el("input", "", null, { type: "checkbox" }); ac.append(ck, el("span", "", "Autorizo " + P.clinica + " a usar meu nome e telefone para este atendimento e para me lembrar da consulta."));
+    const isca = el("input", "isca", null, { tabindex: "-1", autocomplete: "off", "aria-hidden": "true", name: "site" }), [ac, ck] = aceite("Autorizo " + P.clinica + " a usar meus dados para este atendimento e para me lembrar da consulta, como explica a ", ".");
     f.append(lt, isca, ac, b); f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => { if (so(tel.value).length < 10) { tel.focus(); throw new Error("Confira o celular com DDD."); } if (!ck.checked) { ck.focus(); throw new Error("Marque a autorização para continuar."); } S.tel = tel.value; S.isca = isca.value; S.aceite = true; motivo(); }); };
     tela(topo(30, () => (S.novo ? entrar() : S.quero ? inicio() : area())), ...(S.novo ? tit("Primeira vez aqui?", "Não achamos uma ficha com esses dados. Deixe o seu celular e siga com a marcação.") : tit("Falta o seu celular", "É por ele que a clínica avisa você.")), f, S.novo ? bt("Já sou paciente: conferir os dados", "sutil", () => entrar()) : null);
   }
@@ -176,11 +178,13 @@
     cpf.oninput = () => { cpf.value = so(cpf.value).slice(0, 11).replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3}\.\d{3})(\d)/, "$1.$2").replace(/(\.\d{3})(\d{1,2})$/, "$1-$2"); if (so(cpf.value).length === 11 && !nasc.value) nasc.focus(); };
     nasc.oninput = () => { nasc.value = so(nasc.value).slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2"); };
     if (S.eu) { nome.value = S.eu.nome; cpf.value = S.eu.cpf; cpf.oninput(); nasc.value = S.eu.nasc.split("-").reverse().join("/"); }
-    b.type = "submit"; f.noValidate = true; f.append(lm, lc, ln, b);
+    const [ac, ck] = aceite("Li a ", " e aceito usar estes dados para achar a minha ficha."); ck.checked = !!S.eu;
+    b.type = "submit"; f.noValidate = true; f.append(lm, lc, ln, ac, b);
     f.onsubmit = (e) => { e.preventDefault(); enviar(b, f, async () => {
       if (!/\S{2,}\s+\S/.test(nome.value.trim())) { nome.focus(); throw new Error("Escreva o nome e o sobrenome."); }
       if (!cpfOk(so(cpf.value))) { cpf.focus(); throw new Error("Confira o CPF."); } const [d, m, a] = nasc.value.split("/"), iso = `${a}-${m}-${d}`, x = new Date(iso + "T12:00:00");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(x) || x.getDate() !== +d || +a < 1900 || x > new Date()) { nasc.focus(); throw new Error("Confira a data de nascimento: dia, mês e ano."); }
+      if (!ck.checked) { ck.focus(); throw new Error("Marque o aceite para continuar."); }
       S.eu = { nome: nome.value.trim(), cpf: so(cpf.value), nasc: iso }; S.novo = null;
       const vai = async (c) => { let r; try { r = await pedir(Object.assign({ acao: "entrar" }, S.eu, { c })); } catch (er) { if (er.status !== 404 || !S.quero || !P) throw er; S.novo = S.eu; return contato(); } if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
     }); };

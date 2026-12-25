@@ -1,7 +1,7 @@
 /* Prontudoc R9.55 · página do laboratório: por cima de painel.css (cópia do painel) e lab-pecas.css */
 .c-lab{--c:#8B4A8F}.lp-arc,.lp-cores,.lp-esc,.lp-conv{--ac:#8B4A8F}
 html.travada{overflow:hidden}input:not([type=checkbox]),select,textarea{font-size:16px}
-.marca b{font-size:17px}.marca img{width:42px;height:42px;border-radius:12px}
+.marca h1{font-size:17px;margin:0;line-height:1.2}.marca img{width:42px;height:42px;border-radius:12px}
 .kpi{align-items:flex-start;text-align:left}.kpi[aria-pressed="true"]{box-shadow:0 0 0 2px #8B4A8F}.kpis{margin-bottom:18px}
 .busca .ic{top:14px}
 .gr{display:flex;align-items:center;gap:8px;margin:20px 2px 10px}.gr small{display:grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--f2);font-weight:650}

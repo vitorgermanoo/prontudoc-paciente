@@ -6,7 +6,7 @@ window.PDMarca = (D, m) => {
   if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(m.logo || "")) { const i = el("img"); i.src = m.logo; i.alt = nome; lg.append(i); } else lg.append(el("b", "", ini || "♡"));
   capa.append(lg); if (nome) capa.append(el("strong", "", nome)); if (m.dentista && m.dentista !== nome) capa.append(el("span", "", txt(m.dentista, 100)));
   const pe = document.querySelector(".pe");
-  if (pe) { const tel = txt(m.telefone, 30), l = [nome, txt(m.endereco, 160), txt(m.cnpj, 30)].filter(Boolean), d = el("div", "pe-c"); for (const x of l) d.append(el("span", "", x)); if (tel) { const a = el("a", "", tel); a.href = "tel:" + tel.replace(/[^\d+]/g, ""); d.append(a); } pe.replaceChildren(d, el("small", "", "Prontudoc")); }
+  if (pe) { const tel = txt(m.telefone, 30), l = [nome, txt(m.endereco, 160), txt(m.cnpj, 30)].filter(Boolean), d = el("div", "pe-c"); for (const x of l) d.append(el("span", "", x)); if (tel) { const a = el("a", "", tel); a.href = "tel:" + tel.replace(/[^\d+]/g, ""); d.append(a); } const pv = el("a", "pe-b", "Privacidade"); pv.href = "legal.html#paciente"; pv.target = "_blank"; pv.rel = "noopener"; pe.replaceChildren(d, pv, el("small", "", "Prontudoc")); }
   if (D.demo && !document.querySelector(".demo")) document.body.prepend(el("div", "demo", "Demonstração: nada é enviado."));
   return capa;
 };

@@ -10,7 +10,14 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const KEY = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-dono") ? DONO.sessao : typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-lab") ? "pd.lab.sessao" : "pd.conta.sessao", LAB = KEY === "pd.lab.sessao"; // data-lab = página do laboratório (R9.55)
+  // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
+  const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
+  const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
+  let KEY = marca("data-dono") ? DONO.sessao : marca("data-lab") ? CHAVES.lab : marca("data-pac") ? CHAVES.pac : CHAVES.colab; const LAB = KEY === CHAVES.lab;
+  /** A página de entrar serve aos dois lados: troca qual sessão ela lê e grava. */
+  const lado = (l) => { KEY = CHAVES[l]; };
+  /** De que lado é a conta. Quem usa os dois lados fica marcado (pac/colab) e não vê mais o aviso. */
+  function tipoDe(u) { const md = (u && u.user_metadata) || {}, o = md.origem; return { pac: o === "paciente" || !!md.pac, colab: o !== "paciente" || !!md.colab, lab: o === "laboratorio" }; }
   const temChrome = () => typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
   async function ler() {
     try { if (temChrome()) return (await chrome.storage.local.get(KEY))[KEY] || null; } catch (e) { /* localStorage */ }
@@ -46,18 +53,23 @@
   const comSessao = (j) => ({ access_token: j.access_token, refresh_token: j.refresh_token, expira: Date.now() + (Number(j.expires_in) || 3600) * 1000, user: j.user || null });
 
   /** Endereço para onde o link do e-mail e o Google voltam (a própria página de conta da extensão). */
-  function voltaPara(extra) { if (LAB) return location.origin + location.pathname + (extra || ""); try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
+  function voltaPara(extra) { if (KEY === CHAVES.pac) return (root.PDWEB ? chrome.runtime.getURL("") : SITE + "app/") + "entrar.html?p=paciente" + String(extra || "").replace("?", "&"); if (LAB) return location.origin + location.pathname + (extra || ""); try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
 
-  async function criarConta({ nome, email, senha, telefone, novidades, termos, codigo }) {
-    const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: LAB ? "laboratorio" : "extensao" };
+  async function criarConta({ nome, email, senha, telefone, novidades, termos, codigo, origem }) {
+    const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: origem || (LAB ? "laboratorio" : "extensao") };
     if (codigo) dados.codigo = codigo; // cupom ou indicação: usado uma vez, ao entrar
     if (termos) { dados.termos_versao = String(termos); dados.termos_em = new Date().toISOString(); } // aceite dos Termos de Uso (versão e data)
     const j = await api("/auth/v1/signup?redirect_to=" + encodeURIComponent(voltaPara("?confirmado=1")), { corpo: { email: String(email || "").trim(), password: senha, data: dados } });
     // projeto sem confirmação de e-mail: já volta com a sessão
     if (j && j.access_token) { await gravar(comSessao(j)); return { entrou: true }; }
+    if (j && Array.isArray((j.user || j).identities) && !(j.user || j).identities.length) throw new Error(msgErro({ code: "user_already_exists" })); // o servidor não diz que o e-mail já tem conta: devolve sem identidade e não manda nada
     return { entrou: false, confirmar: true };
   }
-  async function entrar(email, senha) { const j = await api("/auth/v1/token?grant_type=password", { corpo: { email: emailDe(email), password: senha } }); await gravar(comSessao(j), ehDono(email) ? DONO.sessao : KEY); return j.user; }
+  /** Confere e-mail e senha sem guardar nada: a página de entrar vê de que lado é a conta antes. */
+  const provar = async (email, senha) => comSessao(await api("/auth/v1/token?grant_type=password", { corpo: { email: emailDe(email), password: senha } }));
+  async function entrar(email, senha) { const s = await provar(email, senha); await gravar(s, ehDono(email) ? DONO.sessao : KEY); return s.user; }
+  /** Escreve nos dados da conta de uma sessão já aberta (ex.: que ela é de paciente). */
+  async function marcar(s, data) { s.user = await api("/auth/v1/user", { metodo: "PUT", corpo: { data }, token: s.access_token }); return s; }
   async function reenviar(email) { await api("/auth/v1/resend", { corpo: { type: "signup", email: String(email || "").trim(), options: { emailRedirectTo: voltaPara("?confirmado=1") } } }); }
   async function esqueci(email) { await api("/auth/v1/recover?redirect_to=" + encodeURIComponent(ehDono(email) ? DONO.volta : voltaPara("?nova-senha=1")), { corpo: { email: emailDe(email) } }); }
   async function novaSenha(senha) { const s = await sessao(); if (!s) throw new Error("Entre de novo pelo link do e-mail."); const u = await api("/auth/v1/user", { metodo: "PUT", corpo: { password: senha }, token: s.access_token }); s.user = u; await gravar(s); }
@@ -72,6 +84,12 @@
   async function usuario() { const s = await sessao(); return s && s.user ? s.user : null; }
   async function sair() { const s = await ler(); await gravar(null); if (s && s.access_token) { try { await api("/auth/v1/logout", { token: s.access_token }); } catch (e) { /* já saiu daqui */ } } }
 
+  /** Aceite dos Termos de Uso (legal.html). Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js). */
+  const TERMOS = "1.3";
+  async function aceitarTermos() {
+    const s = await sessao(); if (!s) throw new Error("Entre na sua conta de novo.");
+    const u = await api("/auth/v1/user", { metodo: "PUT", corpo: { data: { termos_versao: TERMOS, termos_em: new Date().toISOString() } }, token: s.access_token }); s.user = u; await gravar(s); return u;
+  }
   /** Atualiza nome, telefone e o aceite de novidades (metadados da conta; a tabela "contas" acompanha pelo gatilho do banco). */
   async function salvarDados({ nome, telefone, novidades }) {
     const s = await sessao(); if (!s) throw new Error("Entre na sua conta de novo.");
@@ -81,13 +99,13 @@
   }
 
   /** Volta do Google ou do link do e-mail: #access_token=...&refresh_token=... no endereço. */
-  async function lerRetorno(href) {
+  async function lerRetorno(href, semGuardar) {
     const h = String(href || "").split("#")[1] || ""; if (!/access_token=/.test(h)) { const er = /error_description=([^&]+)/.exec(h); return er ? { erro: decodeURIComponent(er[1].replace(/\+/g, " ")) } : null; }
     const p = new URLSearchParams(h), tk = p.get("access_token"), rf = p.get("refresh_token");
     if (!tk || !rf) return null;
     let user = null; try { user = await api("/auth/v1/user", { metodo: "GET", token: tk }); } catch (e) { user = null; }
-    await gravar({ access_token: tk, refresh_token: rf, expira: Date.now() + (Number(p.get("expires_in")) || 3600) * 1000, user });
-    return { ok: true, tipo: p.get("type") || "" };
+    const s = { access_token: tk, refresh_token: rf, expira: Date.now() + (Number(p.get("expires_in")) || 3600) * 1000, user }; if (!semGuardar) await gravar(s);
+    return { ok: true, tipo: p.get("type") || "", sessao: s };
   }
   /** Entrar com Google ou Apple: janela própria do navegador (chrome.identity) quando existe; senão abre o provedor nesta aba e volta para conta.html. */
   // R8.87: quais formas de entrar estão ligadas no servidor (lista pública do Supabase); null = não deu para saber
@@ -97,22 +115,22 @@
     try { const j = await api("/auth/v1/settings", { metodo: "GET" }); provCache = (j && j.external) || null; } catch (e) { provCache = null; }
     return provCache;
   }
-  async function oauth(prov, nome) {
+  async function oauth(prov, nome, volta) { // volta: a página de entrar recebe a sessão sem guardar e confere o lado
     const ex = await provedores();
     if (ex && ex[prov] === false) throw new Error("Entrar com " + nome + " ainda não está disponível. Por enquanto, use o e-mail" + (prov === "apple" ? " ou o Google." : "."));
-    const url = (volta) => CFG.url + "/auth/v1/authorize?provider=" + prov + "&redirect_to=" + encodeURIComponent(volta);
+    const url = (v) => CFG.url + "/auth/v1/authorize?provider=" + prov + "&redirect_to=" + encodeURIComponent(v);
     const viaJanela = typeof chrome !== "undefined" && chrome.identity && chrome.identity.launchWebAuthFlow && chrome.identity.getRedirectURL;
     if (viaJanela) {
       let fim = null;
       try { fim = await new Promise((ok, no) => chrome.identity.launchWebAuthFlow({ url: url(chrome.identity.getRedirectURL("supabase")), interactive: true }, (u) => { const e = chrome.runtime.lastError; if (e || !u) { const er = new Error(e && /cancel|closed|did not approve/i.test(e.message) ? "Entrada com " + nome + " cancelada." : "sem-janela"); no(er); } else ok(u); })); }
       catch (e) { if (e.message !== "sem-janela") throw e; fim = null; } // navegador sem a janela própria (alguns no Android): segue pela própria aba
-      if (fim) { const r = await lerRetorno(fim); if (!r || r.erro) throw new Error(r && r.erro ? r.erro : nome + " não devolveu a entrada."); return true; }
+      if (fim) { const r = await lerRetorno(fim, !!volta); if (!r || r.erro) throw new Error(r && r.erro ? r.erro : nome + " não devolveu a entrada."); return volta ? r.sessao : true; }
     }
-    window.top.location.href = url(voltaPara()); // o Google não abre dentro de um quadro (a página inicial mostra "Entrar" num)
+    window.top.location.href = url(volta || voltaPara()); // o Google não abre dentro de um quadro (a página inicial mostra "Entrar" num)
     return false;
   }
-  const google = () => oauth("google", "o Google");
-  const apple = () => oauth("apple", "a Apple"); // R8.85: precisa do provedor Apple ligado no Supabase (conta Apple Developer)
+  const google = (volta) => oauth("google", "o Google", volta);
+  const apple = (volta) => oauth("apple", "a Apple", volta); // R8.85: precisa do provedor Apple ligado no Supabase (conta Apple Developer)
   // R9.01: tabelas do servidor (marcação automática pelo WhatsApp etc.) com a sessão da conta; sem conta, não faz nada
   async function rest(caminho, opts) { const s = await sessao(); if (!s) { const er = new Error("Entre na sua conta Prontudoc."); er.semConta = true; throw er; } return api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s.access_token })); }
   /** R9.45: função do servidor com a sessão da conta. */
@@ -138,7 +156,7 @@
     await tirarArquivos(prova.token, u.id);
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
@@ -539,7 +557,7 @@
       D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cupons, usos, cfg: (cfg[0] || {}).c || { socios: [] } };
     }
     const A = new Map(D.assinaturas.map((a) => [a.conta_id, a])), U = new Map(D.uso.map((u) => [u.conta_id, u]));
-    D.clientes = D.contas.filter((c) => !c.equipe_de && !(c.lab && !U.has(c.id) && !A.has(c.id))).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
+    D.clientes = D.contas.filter((c) => !c.equipe_de && !((c.lab || c.pac) && !U.has(c.id) && !A.has(c.id))).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
   }
   const cliente = (id) => D.clientes.find((c) => c.id === id) || (D.contas.find((c) => c.id === id) || null), nomeDe = (id) => { const c = cliente(id); return c ? c.rotulo || c.nome || c.email : "Conta apagada"; };
   async function recarregar() { try { await carregar(); } catch (e) { recado(e.message, true); } desenhar(); }

@@ -10,13 +10,14 @@
   const T = {
     dono: { sai: ["O seu login, o plano e as cópias guardadas na nuvem.", "As fichas, a agenda online, o site do paciente, as conversas e os pedidos ao laboratório que estão no servidor.", "O acesso da equipe e dos laboratórios ligados a esta conta."], fica: ["O que está gravado neste aparelho, a não ser que você marque a última opção."] },
     equipe: { sai: ["O seu login, nome, e-mail e telefone.", "O seu acesso à clínica e os dados dela neste aparelho."], fica: ["Os atendimentos que você fez continuam na ficha dos pacientes: o prontuário é guardado pela clínica, como a lei pede."] },
+    paciente: { sai: ["O seu login, nome e e-mail.", "O seu acesso ao tratamento, em todas as clínicas."], fica: ["A sua ficha continua em cada clínica: o prontuário é guardado por ela, como a lei pede."] },
     lab: { sai: ["O login, o cadastro e a tabela de preços do laboratório.", "O acesso aos pedidos, mensagens e fotos das clínicas."], fica: ["As clínicas continuam com os pedidos delas."] },
   };
   const e = (t, c, x, a) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; for (const k in a || {}) n.setAttribute(k, a[k]); return n; };
   /** Esconde o meio do e-mail: an•••@gmail.com */
   const mascara = (m) => String(m || "").replace(/^(.{1,2})[^@]*(@.*)$/, "$1•••$2");
 
-  /** papel: "dono" | "equipe" | "lab"; copia(): abre o backup (só do dono); fim({ aparelho }): depois de excluída. */
+  /** papel: "dono" | "equipe" | "lab" | "paciente"; copia(): abre o backup (só do dono); fim({ aparelho }): depois de excluída. */
   function abrir({ papel, copia, fim }) {
     const K = root.SMConta, d = e("dialog", "xc", null, { "aria-labelledby": "xcT" }), t = T[papel] || T.dono; let espera = 0;
     if (!document.getElementById("xcCss")) document.head.appendChild(e("style", "", CSS, { id: "xcCss" }));

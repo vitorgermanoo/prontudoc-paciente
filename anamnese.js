@@ -46,7 +46,7 @@
     }
     const nome = el("input", "cp", null, { id: "nome", autocomplete: "name", maxlength: "120" }), qn = el("div", "pq"), ac = el("label", "ac"), ck = el("input", "", null, { type: "checkbox" }), er = el("p", "aviso ruim", null, { role: "alert" }), bt = el("button", "bt p", "Enviar", { type: "button" });
     er.hidden = true; qn.append(el("label", "", inf ? "Nome do responsável" : "Seu nome completo", { for: "nome" }), nome);
-    ac.append(ck, el("span", "", "Declaro que as respostas são verdadeiras e autorizo " + quem + " a usar estes dados de saúde no " + (inf ? "atendimento da criança." : "meu atendimento.")));
+    const pv = el("a", "", "Política de Privacidade", { href: "legal.html#paciente", target: "_blank", rel: "noopener" }), at = el("span", "", "Declaro que as respostas são verdadeiras e autorizo " + quem + " a usar estes dados de saúde no " + (inf ? "atendimento da criança" : "meu atendimento") + ", como explica a "); at.append(pv, "."); ac.append(ck, at);
     const erro = (t, q) => { er.textContent = t; er.hidden = false; if (q) { q.classList.add("falta"); q.scrollIntoView({ block: "center", behavior: "smooth" }); } };
     const recebido = () => fim("Recebido, obrigado!", "Suas respostas já estão com " + quem + ". Pode fechar esta página. Se algo mudar, avise no dia da consulta.");
     bt.onclick = async () => {
