@@ -5,8 +5,10 @@
   const FICHA_ADULTO = [
     ["nome", "Nome completo", "t", { req: true, all: true }], ["nasc", "Nascimento", "d"], ["genero", "Gênero", "t", { sug: ["Feminino", "Masculino", "Outro"], ph: "Escolha ou digite" }],
     ["rg", "RG", "t"], ["cpf", "CPF", "t"], ["telefone", "Telefone (WhatsApp)", "t"], ["email", "E-mail", "t"],
-    ["endereco", "Endereço", "t", { w2: true }], ["cidade", "Cidade", "t"], ["estado", "Estado", "t"], ["cep", "CEP", "t"], ["indicado", "Indicado por", "t"], ["convenio", "Convênio", "t"], ["msgDatas", "Recebe mensagens de datas e campanhas?", "op", { op: ["Sim", "Não"], w2: true }],
+    ["endereco", "Endereço", "t", { w2: true }], ["cidade", "Cidade", "t"], ["estado", "Estado", "t"], ["cep", "CEP", "t"], ["indicado", "Indicado por", "t"], ["convenio", "Convênio", "t"], ["msgDatas", "Recebe mensagens de datas e campanhas?", "op", { op: ["Sim", "Não"], pad: "Sim", w2: true }], // R9.62: já vem ativado; quem não quer, "Não"
   ];
+  // R9.62: o que o outro paciente é deste → o que este é do outro
+  const PARENTES = { "Pai ou mãe": "Filho ou filha", "Filho ou filha": "Pai ou mãe", "Marido ou esposa": "Marido ou esposa", "Irmão ou irmã": "Irmão ou irmã", "Avô ou avó": "Neto ou neta", "Neto ou neta": "Avô ou avó", "Outro parente": "Outro parente" };
   const FICHA_INFANTIL = [
     ["responsavel", "Nome do responsável", "t", { w2: true }], ["acompanha", "Quem acompanha nas consultas", "t"], ["telefone2", "Outro telefone", "t"],
   ];
@@ -130,6 +132,6 @@
   const folhaAnam = (A, inf) => (inf ? ANAMNESE_INFANTIL : ANAMNESE_ADULTO).map(([t, qs]) => ({ t, l: qs.map(([k, rot, tp]) => { const v = respAnam(tp, A[k]); return v && rot + (/\?$/.test(rot) ? " " : ": ") + v; }).filter(Boolean) })).filter((s) => s.l.length).concat(DECL_ANAM);
   /** R9.59: o prontuário infantil vale até 16 anos completos. Sem data de nascimento, os dois ficam disponíveis. */
   const soAdulto = (nasc, hoje) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(nasc || ""), h = hoje || new Date(); if (!m) return false; const a = h.getFullYear() - m[1] - ((h.getMonth() + 1) * 100 + h.getDate() < m[2] * 100 + +m[3] ? 1 : 0); return a > 16 && a < 130; };
-  root.SMProntuario = { soAdulto, respAnam, folhaAnam, DECL_ANAM, FICHA_ADULTO, FICHA_INFANTIL, ANAMNESE_ADULTO, ANAMNESE_INFANTIL, DECLARACAO, ENDO, SESSOES, CANAIS, ODONTOMETRIA, PQC, ORTO, ORTO_CONS, ARCOS, HOF, HOF_APL, REGIOES };
+  root.SMProntuario = { soAdulto, respAnam, folhaAnam, DECL_ANAM, FICHA_ADULTO, FICHA_INFANTIL, PARENTES, ANAMNESE_ADULTO, ANAMNESE_INFANTIL, DECLARACAO, ENDO, SESSOES, CANAIS, ODONTOMETRIA, PQC, ORTO, ORTO_CONS, ARCOS, HOF, HOF_APL, REGIOES };
   if (typeof module === "object" && module && module.exports) module.exports = root.SMProntuario;
 })(typeof globalThis !== "undefined" ? globalThis : this);
