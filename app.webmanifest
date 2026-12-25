@@ -1,0 +1,31 @@
+{
+ "id": "app/gtos.html",
+ "name": "Prontudoc",
+ "short_name": "Prontudoc",
+ "lang": "pt-BR",
+ "start_url": "app/gtos.html",
+ "scope": "app/",
+ "display": "standalone",
+ "background_color": "#FBFBFE",
+ "theme_color": "#FBFBFE",
+ "icons": [
+  {
+   "src": "img/app-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/app-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "img/app-mascara.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

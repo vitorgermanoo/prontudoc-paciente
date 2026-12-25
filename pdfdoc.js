@@ -238,7 +238,7 @@
   /** Paleta do documento a partir da marca: fundo, texto, destaque, apoio e tons derivados. */
   function tons(m) {
     const c = (m && m.cores) || {}, fundo = normHex(c.fundo) || "#FFFFFF";
-    const texto = legivel(normHex(c.texto) || "#1F2933", fundo, 7), dest = normHex(c.destaque) || "#0E8095";
+    const texto = legivel(normHex(c.texto) || "#1F2933", fundo, 7), dest = normHex(c.destaque) || "#2E5C84";
     const apoio = normHex(c.apoio) || mix(dest, fundo, 0.45);
     return { fundo, texto, dest, destTxt: legivel(dest, fundo, 3), apoio, suave: mix(texto, fundo, 0.42), linha: mix(texto, fundo, 0.8), tinta: mix(dest, fundo, 0.93), tag: mix(dest, fundo, 0.86) };
   }

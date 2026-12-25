@@ -8,6 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff">
 <title>Marcar consulta</title>
+<link rel="icon" href="img/app-192.png"><link rel="apple-touch-icon" href="img/app-apple.png">
 <!-- Prontudoc · site do paciente (R9.22): marcar, mudar e desmarcar consulta sem WhatsApp. Suba a pasta "portal" inteira no GitHub Pages.
      Os horários vêm da função "prontudoc" do servidor; aqui só fica guardado, no celular do paciente, o código das consultas dele. -->
 <link rel="stylesheet" href="agendar.css">
@@ -15,8 +16,8 @@
 <body>
 <div class="fundo" aria-hidden="true"></div>
 <main id="app" class="app" aria-live="polite"><div class="espera"><span class="roda"></span><p>Abrindo a agenda…</p></div></main>
-<footer class="pe"><small>Prontudoc</small></footer>
+<footer class="pe"><button type="button" class="pe-b" data-instalar>Pôr na tela inicial</button><small>Prontudoc</small></footer>
 <noscript>Ligue o JavaScript do navegador para marcar pelo site.</noscript>
-<script src="agendar.js"></script>
+<script src="agendar.js"></script><script src="instalar.js"></script>
 </body>
 </html>

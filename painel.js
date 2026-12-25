@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const KEY = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-dono") ? DONO.sessao : "pd.conta.sessao";
+  const KEY = typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-dono") ? DONO.sessao : typeof document !== "undefined" && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute("data-lab") ? "pd.lab.sessao" : "pd.conta.sessao", LAB = KEY === "pd.lab.sessao"; // data-lab = página do laboratório (R9.55)
   const temChrome = () => typeof chrome !== "undefined" && chrome.storage && chrome.storage.local;
   async function ler() {
     try { if (temChrome()) return (await chrome.storage.local.get(KEY))[KEY] || null; } catch (e) { /* localStorage */ }
@@ -46,10 +46,10 @@
   const comSessao = (j) => ({ access_token: j.access_token, refresh_token: j.refresh_token, expira: Date.now() + (Number(j.expires_in) || 3600) * 1000, user: j.user || null });
 
   /** Endereço para onde o link do e-mail e o Google voltam (a própria página de conta da extensão). */
-  function voltaPara(extra) { try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
+  function voltaPara(extra) { if (LAB) return location.origin + location.pathname + (extra || ""); try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
 
   async function criarConta({ nome, email, senha, telefone, novidades, termos, codigo }) {
-    const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: "extensao" };
+    const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: LAB ? "laboratorio" : "extensao" };
     if (codigo) dados.codigo = codigo; // cupom ou indicação: usado uma vez, ao entrar
     if (termos) { dados.termos_versao = String(termos); dados.termos_em = new Date().toISOString(); } // aceite dos Termos de Uso (versão e data)
     const j = await api("/auth/v1/signup?redirect_to=" + encodeURIComponent(voltaPara("?confirmado=1")), { corpo: { email: String(email || "").trim(), password: senha, data: dados } });
@@ -117,7 +117,28 @@
   async function rest(caminho, opts) { const s = await sessao(); if (!s) { const er = new Error("Entre na sua conta Prontudoc."); er.semConta = true; throw er; } return api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s.access_token })); }
   /** R9.45: função do servidor com a sessão da conta. */
   async function funcao(rota, corpo) { const s = await sessao(); if (!s) throw new Error("Entre na sua conta Prontudoc."); return api("/functions/v1/" + rota, { corpo, token: s.access_token }); }
-  root.SMConta = { CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, lerRetorno, google, apple, provedores, msgErro };
+  // R9.55 · excluir a conta (LGPD). O código vai para o e-mail da própria conta; o servidor só apaga quem acabou de entrar por ele (SQL 17).
+  let prova = null; // entrada feita pelo código: vale para tentar de novo se a internet cair no meio
+  async function pedirCodigo() { const u = await usuario(); if (!u || !u.email) throw new Error("Entre na sua conta de novo."); await api("/auth/v1/otp", { corpo: { email: u.email, create_user: false } }); return u.email; }
+  async function tirarArquivos(token, pasta) { // as cópias da nuvem ficam em pastas: lista e apaga até acabar
+    for (let volta = 0; volta < 200; volta++) {
+      const l = await api("/storage/v1/object/list/backups", { corpo: { prefix: pasta, limit: 500, offset: 0 }, token }); if (!Array.isArray(l) || !l.length) return;
+      for (const x of l) if (!x.id) await tirarArquivos(token, pasta + "/" + x.name); // sem id = pasta
+      const arq = l.filter((x) => x.id).map((x) => pasta + "/" + x.name); if (!arq.length) return;
+      await api("/storage/v1/object/backups", { metodo: "DELETE", corpo: { prefixes: arq }, token });
+    }
+  }
+  async function excluirConta(codigo, palavra) {
+    const u = await usuario(); if (!u || !u.email) throw new Error("Entre na sua conta de novo."); const cod = String(codigo || "").replace(/\D/g, "");
+    if (!prova || prova.uid !== u.id || Date.now() - prova.em > 9 * 60 * 1000) {
+      let j = null; try { j = await api("/auth/v1/verify", { corpo: { type: "email", email: u.email, token: cod } }); } catch (e) { if (e.rede || e.status === 429 || e.status >= 500) throw e; }
+      if (!j || !j.access_token || !j.user || j.user.id !== u.id) throw new Error("Código errado ou vencido. Confira ou peça outro.");
+      prova = { uid: u.id, token: j.access_token, em: Date.now() };
+    }
+    await tirarArquivos(prova.token, u.id);
+    await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
+  }
+  root.SMConta = { pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
@@ -195,8 +216,12 @@
       return [...new Set(tipo === "dente" ? (ex.length ? ex : A.base) : A.base.concat(ex))];
     },
     chave(tipo) { const u = lsGet("pd.usuario"); return (tipo === "dente" ? "pd.lancFav" : "pd.extrasFav") + (u ? "." + u : ""); },
-    ler(tipo, esp) { const v = lsGet(atalhos.chave(tipo)) || (tipo === "dente" && !lsGet("pd.usuario") ? lsGet("pd.lancFav") : ""); return v ? v.split(",").filter(Boolean) : atalhos.padrao(tipo, esp); },
-    gravar(tipo, lista) { try { if (lista) localStorage.setItem(atalhos.chave(tipo), lista.join(",")); else localStorage.removeItem(atalhos.chave(tipo)); } catch (e) { /* sem storage */ } },
+    tem: (tipo) => !!lsGet(atalhos.chave(tipo)),
+    ler(tipo, esp) { const v = lsGet(atalhos.chave(tipo)); return v ? v.split(",").filter(Boolean) : atalhos.padrao(tipo, esp); },
+    // R9.55: a escolha também fica em "proc.atalhos.<tipo>.<quem>", que vai para os outros aparelhos; o localStorage é só a cópia rápida deste
+    longe: (tipo) => "proc.atalhos." + tipo + "." + (lsGet("pd.usuario") || "dono"),
+    async gravar(tipo, lista) { try { if (lista) localStorage.setItem(atalhos.chave(tipo), lista.join(",")); else localStorage.removeItem(atalhos.chave(tipo)); await chrome.storage.local.set({ [atalhos.longe(tipo)]: lista || [] }); } catch (e) { /* sem storage */ } },
+    async carregar() { try { for (const tipo of ["dente", "extra"]) { const k = atalhos.longe(tipo), v = (await chrome.storage.local.get(k))[k], c = atalhos.chave(tipo), aqui = lsGet(c); if (Array.isArray(v)) { if (v.length) localStorage.setItem(c, v.join(",")); else localStorage.removeItem(c); } else if (aqui) await chrome.storage.local.set({ [k]: aqui.split(",").filter(Boolean) }); } } catch (e) { /* sem storage */ } },
   };
   const brl = (v) => "R$ " + String(v);
   // R9.10: senha de cada pessoa (qualquer texto, não só 4 números). Guardada como SHA-256 com sal ("s1:sal:hash"), nunca o texto;
@@ -432,6 +457,30 @@
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
+// R9.55: olhinho em todo campo de senha. A senha já começa escondida; o botão mostra e esconde. Vale para os campos que a tela cria depois.
+(function () {
+  "use strict";
+  const ABERTO = '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', RISCO = '<path d="M4 4l16 16"/>';
+  const CSS = ".pd-olho-w{position:relative;display:block;min-width:0;max-width:100%}.pd-olho-w>input{width:100%!important;box-sizing:border-box;padding-right:46px!important}.pd-olho{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:40px;height:min(40px,100%);padding:0;border:0;border-radius:12px;background:none;color:inherit;opacity:.62;cursor:pointer}.pd-olho:hover,.pd-olho:focus-visible{opacity:1}.pd-olho svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.pd-olho-w>input::-ms-reveal{display:none}";
+  function por(i) {
+    if (i.dataset.olho || !i.parentNode || i.parentNode.querySelector("#verSenha,.olho")) return; i.dataset.olho = "1";
+    const d = i.ownerDocument, w = d.createElement("span"), b = d.createElement("button"), foco = d.activeElement === i, cs = getComputedStyle(i);
+    w.className = "pd-olho-w"; b.type = "button"; b.className = "pd-olho";
+    // o campo que ficava numa linha com outros continua com a mesma largura
+    const pai = getComputedStyle(i.parentNode); if (/flex/.test(pai.display) && !/column/.test(pai.flexDirection)) { if (cs.flexGrow !== "0") w.style.flex = "1 1 0"; else w.style.width = (parseFloat(cs.width) || 240) + "px"; }
+    const pinta = () => { const v = i.type === "password"; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ABERTO + (v ? "" : RISCO) + "</svg>"; b.setAttribute("aria-label", v ? "Mostrar a senha" : "Esconder a senha"); b.title = v ? "Mostrar a senha" : "Esconder a senha"; };
+    b.onclick = (e) => { e.preventDefault(); const p = i.selectionStart; i.type = i.type === "password" ? "text" : "password"; pinta(); i.focus(); try { i.setSelectionRange(p, p); } catch (er) { /* ok */ } };
+    pinta(); i.replaceWith(w); w.append(i, b); if (foco) i.focus();
+    if (i.form) i.form.addEventListener("submit", () => { i.type = "password"; pinta(); }, true); // some da tela ao enviar
+  }
+  const varre = (r) => { if (r.matches && r.matches('input[type="password"]')) por(r); else if (r.querySelectorAll) r.querySelectorAll('input[type="password"]').forEach(por); };
+  function liga() {
+    const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st); varre(document);
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.isConnected) varre(n); }).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) liga(); else document.addEventListener("DOMContentLoaded", liga);
+})();
+
 // Prontudoc R9.49 · painel do dono: clientes, dinheiro da empresa, divisão entre os sócios, problemas e avisos.
 // A tela não protege nada sozinha: quem decide o que pode ser lido é o servidor (docs/conta/11-supabase-dono.sql). Só em português: é de uso interno.
 (function () {
@@ -490,7 +539,7 @@
       D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cupons, usos, cfg: (cfg[0] || {}).c || { socios: [] } };
     }
     const A = new Map(D.assinaturas.map((a) => [a.conta_id, a])), U = new Map(D.uso.map((u) => [u.conta_id, u]));
-    D.clientes = D.contas.filter((c) => !c.equipe_de).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
+    D.clientes = D.contas.filter((c) => !c.equipe_de && !(c.lab && !U.has(c.id) && !A.has(c.id))).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
   }
   const cliente = (id) => D.clientes.find((c) => c.id === id) || (D.contas.find((c) => c.id === id) || null), nomeDe = (id) => { const c = cliente(id); return c ? c.rotulo || c.nome || c.email : "Conta apagada"; };
   async function recarregar() { try { await carregar(); } catch (e) { recado(e.message, true); } desenhar(); }
@@ -550,11 +599,11 @@
 
   // ------------------------------------------------------------ clientes
   let aberto = null, fecharFicha = null;
-  const FIL = [["todos", "Todos"], ["ativo", "Em dia"], ["vencido", "Vencidas"], ["teste", "Em teste"], ["fim", "Teste acabou"], ["vitalicio", "Vitalícias"], ["cancelado", "Canceladas"], ["s:parada", "Paradas"], ["equipe", "Equipe das clínicas"]];
+  const FIL = [["todos", "Todos"], ["ativo", "Em dia"], ["vencido", "Vencidas"], ["teste", "Em teste"], ["fim", "Teste acabou"], ["vitalicio", "Vitalícias"], ["cancelado", "Canceladas"], ["s:parada", "Paradas"], ["equipe", "Equipe e laboratórios"]];
   function telaClientes() {
     const cx = h("div.lista.cli"), n = (f) => (f === "todos" ? D.clientes.length : f === "equipe" ? D.contas.length - D.clientes.length : D.clientes.filter((c) => passa(c, f)).length), passa = (c, f) => f === "todos" || (f.startsWith("s:") ? c.saude.n === f.slice(2) : c.sit.s === f);
-    const lista = () => (filtro === "equipe" ? D.contas.filter((c) => c.equipe_de) : D.clientes.filter((c) => passa(c, filtro))).filter((c) => !busca || semAc([c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.cidade].join(" ")).includes(semAc(busca)));
-    const pinta = () => { const l = lista(); cx.replaceChildren(...(l.length ? l.map((c) => (c.equipe_de ? h("div.lin.cl", h("span.av", (c.nome || c.email)[0].toUpperCase()), h("span.tx", h("b", c.nome || c.email), h("small", c.email)), h("span.dir", h("small", "Equipe de " + nomeDe(c.equipe_de)))) : h("button.lin.cl", { type: "button", onclick: () => ficha(c.id) }, h("span.av", c.rotulo[0].toUpperCase()), h("span.tx", h("b", c.rotulo), h("small", h("span.nm", c.email + " · "), [c.nome !== c.rotulo && c.nome, c.uso && c.uso.cidade].filter(Boolean).join(" · "))), h("span.us", h("i.pt.c-" + SAU[c.saude.n][1]), c.saude.t), h("span.dir", chip(SIT[c.sit.s]), h("small", /ativo|vencido/.test(c.sit.s) ? planoNome(c.a.plano) + " · " + brl(X.cobranca(c.a, PL.PLANOS, hoje)) + (c.a.ciclo === "ano" ? "/ano" : "") : prazo(c.sit)))))) : [vazio(D.contas.length ? "Ninguém aqui com esse filtro." : "Nenhuma clínica cadastrada ainda.")])); };
+    const lista = () => (filtro === "equipe" ? D.contas.filter((c) => !D.clientes.some((x) => x.id === c.id)) : D.clientes.filter((c) => passa(c, filtro))).filter((c) => !busca || semAc([c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.cidade].join(" ")).includes(semAc(busca)));
+    const pinta = () => { const l = lista(); cx.replaceChildren(...(l.length ? l.map((c) => (!c.sit ? h("div.lin.cl", h("span.av", (c.nome || c.email)[0].toUpperCase()), h("span.tx", h("b", c.nome || c.email), h("small", c.email)), h("span.dir", h("small", c.equipe_de ? "Equipe de " + nomeDe(c.equipe_de) : "Laboratório de prótese"))) : h("button.lin.cl", { type: "button", onclick: () => ficha(c.id) }, h("span.av", c.rotulo[0].toUpperCase()), h("span.tx", h("b", c.rotulo), h("small", h("span.nm", c.email + " · "), [c.nome !== c.rotulo && c.nome, c.uso && c.uso.cidade].filter(Boolean).join(" · "))), h("span.us", h("i.pt.c-" + SAU[c.saude.n][1]), c.saude.t), h("span.dir", chip(SIT[c.sit.s]), h("small", /ativo|vencido/.test(c.sit.s) ? planoNome(c.a.plano) + " · " + brl(X.cobranca(c.a, PL.PLANOS, hoje)) + (c.a.ciclo === "ano" ? "/ano" : "") : prazo(c.sit)))))) : [vazio(D.contas.length ? "Ninguém aqui com esse filtro." : "Nenhuma clínica cadastrada ainda.")])); };
     const b = inp(busca, { type: "search", placeholder: "Buscar por clínica, nome, e-mail ou cidade", "aria-label": "Buscar cliente", oninput: (e) => { busca = e.target.value; pinta(); } }); pinta();
     return [h("div.ola", h("h1", "Clientes"), bt("Planilha", "baixar", () => csv("clientes-prontudoc", [["Clínica", "Responsável", "E-mail", "Telefone", "Endereço", "Cidade", "Plano", "Situação", "Até", "Valor", "Pacientes", "Consultas em 30 dias", "Desde"], ...D.clientes.map((c) => [c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.endereco, c.uso && c.uso.cidade, planoNome(c.a && c.a.plano), SIT[c.sit.s][0], dBR(c.sit.ate), vir(X.cobranca(c.a, PL.PLANOS, hoje)), c.uso && c.uso.pacientes, c.uso && c.uso.consultas30, dBR(diaDe(c.criado_em))])]))),
       h("label.busca", ic("lupa"), b), h("div.fil", { role: "group", "aria-label": "Filtrar" }, FIL.concat(FIL.some((f) => f[0] === filtro) ? [] : [[filtro, SAU[filtro.slice(2)][0]]]).map(([f, t]) => h("button", { type: "button", "aria-pressed": String(f === filtro), onclick: () => { filtro = f; desenhar(); } }, t, h("small", String(n(f)))))), h("section.card.sem", cx)];

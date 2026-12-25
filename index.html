@@ -2,11 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ko10VaRoaeOrpQDmAxsRjb6dUP5U/J4vVdvpRYgdMtw=' 'sha256-Op3rG21pkRQSuJYoHf4b1qHwRYPnZSdz8qyfC3kq1Uk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CabBTtqn9K1naqu2CdkbcFX2Zfne0snlNoUoH0gypKk=' 'sha256-Op3rG21pkRQSuJYoHf4b1qHwRYPnZSdz8qyfC3kq1Uk='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Meu tratamento</title>
+<link rel="icon" href="img/app-192.png"><link rel="apple-touch-icon" href="img/app-apple.png">
 <!-- Prontudoc · página do paciente (mini-app sem servidor). Os dados do plano vêm no próprio link, depois do "#":
      essa parte do endereço NÃO é enviada ao GitHub, fica só no celular do paciente. Nada é guardado aqui. -->
 <style>
@@ -469,7 +470,59 @@ select{height:44px;min-width:140px;border-radius:12px;border:1px solid var(--ln)
     for (const t of P.others) rows.push({ kind: "outro", slot: "", text: t });
     return rows;
   }
-  return { UPPER_ROW, LOWER_ROW, plan, renderSVG, describe, detail, attachDetail, geomOf, slotOf, fdi };
+  // R9.55: um dente em cores, com o tratamento desenhado (saiu do odontograma.js; a página inicial usa o mesmo). As cores estão em .od-fig
+  const COR_CLS = (c) => (c === "85400149" ? "au" : c === "85400106" ? "po" : c === "85400157" || c === "85500038" ? "mc" : "ou");
+  const FIG = new Map(), ESC = 0.37, ALT = 232; let nClip = 0;
+  // R9.06: enxerto = grânulos de osso em pó na ponta do implante
+  const GRAN = [[0, 0, 5], [-8, 3, 4], [8, 3, 4], [-4, -6, 3.6], [5, -7, 3.4], [-11, -6, 3], [11, -5, 3], [0, 9, 3.6], [-6, 11, 2.6], [7, 10, 2.8]];
+  const granulos = (y) => '<g class="enx-gr">' + GRAN.map(([x, dy, r]) => `<circle cx="${x}" cy="${f1(y + dy)}" r="${r}"/>`).join("") + "</g>";
+  function parafuso(ch, enx) {
+    const top = -ch + 2, len = 118, w = 22, r = enx ? [granulos(top - len + 4)] : [];
+    r.push(`<path class="im-co" d="M ${-w / 2 + 3} ${top} L ${-w / 2 + 6} ${top + 16} L ${w / 2 - 6} ${top + 16} L ${w / 2 - 3} ${top} Z"/>`);
+    r.push(`<path class="im-co" d="M ${-w / 2} ${top} L ${w / 2} ${top} L ${w / 2 - 3} ${top - len + 16} Q 0 ${top - len - 6} ${-w / 2 + 3} ${top - len + 16} Z"/>`);
+    for (let y = top - 10; y > top - len + 14; y -= 12) r.push(`<path class="im-ro" d="M ${-w / 2 - 3} ${y} L ${w / 2 + 3} ${y - 5}"/>`);
+    return '<g class="im">' + r.join("") + "</g>";
+  }
+  function desenho(d, st, falta, ex, vazio) { // falta: ainda a fazer (vermelho); feito fica azul. ex: {cor, fac, sel} (R8.97)
+    ex = ex || {};
+    const sig = (vazio ? "V" : "") + (falta ? "F" : "") + (st ? [st.rest ? st.rest.kind + st.rest.faces.join("") : "", st.endo, st.retreat, st.pulp, st.crown, st.implant, st.exo].join("|") : "") + "|" + (ex.cor || "") + (ex.fac || "") + (ex.sel ? "s" : "") + (ex.enx ? "g" : "");
+    const key = d + "#" + sig; if (FIG.has(key)) return FIG.get(key);
+    let svg = "";
+    try {
+      const q = Number(String(d)[0]), prim = q >= 5, slot = prim ? String(q - 4) + String(d)[1] : String(d), g = geomOf(slot, prim);
+      const sup = q === 1 || q === 2 || q === 5 || q === 6, qs = Number(slot[0]), mes = qs === 1 || qs === 4 ? 1 : -1;
+      const x0 = -(g.w / 2 + 3), larg = g.w + 6, tam = prim ? 0.82 : 1, w = g.w, ch = g.ch, h = w / 2, cid = "odc" + (++nClip);
+      const P = [];
+      if (!(st && st.implant)) P.push('<g class="rz">' + g.rootPaths.map((x) => '<path d="' + x + '"/>').join("") + "</g>");
+      if (st && st.endo && !st.implant && !st.exo) P.push('<g class="cn' + (st.retreat ? " rt" : "") + '">' + (g.canals || []).map((x) => '<path d="' + x + '"/>').join("") + "</g>");
+      if (st && st.implant) P.push(parafuso(ch, ex.enx));
+      P.push('<clipPath id="' + cid + '"><path d="' + g.crown + '"/></clipPath>');
+      P.push('<path class="cr' + (st && st.crown ? " pr cor-" + COR_CLS(ex.cor) : "") + (st && st.implant && !st.crown ? " fant" : "") + '" d="' + g.crown + '"/>');
+      if (!(st && st.crown)) P.push('<g class="ln">' + g.lines.map((x) => '<path d="' + x + '"/>').join("") + "</g>");
+      if (st && st.pulp && !st.implant && !st.exo) P.push(`<ellipse class="pu" cx="0" cy="${f1(-ch + 22)}" rx="${f1(w * 0.15)}" ry="10"/>`);
+      if (st && st.rest && !st.exo && !st.implant) {
+        const fc = st.rest.faces, post = g.n >= 4, sw = w * 0.26, B = [];
+        const box = (x, y, bw, bh, r) => B.push(`<rect x="${f1(x)}" y="${f1(y)}" width="${f1(bw)}" height="${f1(bh)}" rx="${f1(r)}"/>`);
+        if (fc.includes("O") || fc.includes("I")) box(-h * 0.72, post ? -ch * 0.28 : -ch * 0.2, h * 1.44, (post ? ch * 0.28 : ch * 0.2) + 8, 9);
+        if (fc.includes("M")) box(mes > 0 ? h - sw : -h - 4, -ch * 0.82, sw + 4, ch * 0.82 + 8, 10);
+        if (fc.includes("D")) box(mes > 0 ? -h - 4 : h - sw, -ch * 0.82, sw + 4, ch * 0.82 + 8, 10);
+        if (fc.includes("V")) B.push(`<ellipse cx="0" cy="${f1(-ch * 0.5)}" rx="${f1(w * 0.22)}" ry="${f1(ch * 0.2)}"/>`);
+        if (fc.includes("L") || fc.includes("P")) B.push(`<ellipse class="li" cx="0" cy="${f1(-ch * 0.62)}" rx="${f1(w * 0.2)}" ry="${f1(ch * 0.15)}"/>`);
+        P.push('<g class="fc' + (st.rest.kind === "GI" ? " gi" : "") + '" clip-path="url(#' + cid + ')">' + B.join("") + "</g>");
+      }
+      if (ex.fac && !(st && (st.crown || st.exo))) P.push('<g clip-path="url(#' + cid + ')"><rect class="fct ' + ex.fac.toLowerCase() + '" x="' + f1(-h * 0.86) + '" y="' + f1(-ch * 0.94) + '" width="' + f1(h * 1.72) + '" height="' + f1(ch * 0.86) + '" rx="' + f1(h * 0.5) + '"/></g>');
+      if (ex.sel && !(st && (st.crown || st.exo))) P.push('<path class="sel" d="M ' + f1(-h * 0.55) + " " + f1(-ch * 0.16) + " l " + f1(h * 0.27) + " -9 l " + f1(h * 0.28) + " 9 l " + f1(h * 0.28) + " -9 l " + f1(h * 0.27) + ' 9"/>');
+      let corpo = P.join("");
+      if (vazio) corpo = `<path class="vz" d="${g.crown}"/>`; else
+      // R9.07: raiz residual = só a raiz (a coroa some), com a borda quebrada no colo e um X pequeno
+      if (st && st.exo === "XR" && !st.implant) corpo = '<g class="rz">' + g.rootPaths.map((x) => '<path d="' + x + '"/>').join("") + "</g>" + `<path class="rr-br" d="M ${f1(-h * 0.8)} ${f1(-ch + 2)} l ${f1(h * 0.4)} -9 l ${f1(h * 0.4)} 7 l ${f1(h * 0.4)} -8 l ${f1(h * 0.4)} 8"/>` + `<g class="ex rr"><path d="M -9 ${f1(-ch - 34)} L 9 ${f1(-ch - 16)}"/><path d="M 9 ${f1(-ch - 34)} L -9 ${f1(-ch - 16)}"/></g>`;
+      else if (st && st.exo) corpo = '<g class="exo' + (st.implant ? " ci" : "") + '">' + corpo + '</g><g class="ex' + (st.implant ? " ci" : "") + '">' + `<path d="M ${f1(-h - 6)} ${f1(-ch - 40)} L ${f1(h + 6)} ${f1(14)}"/><path d="M ${f1(h + 6)} ${f1(-ch - 40)} L ${f1(-h - 6)} ${f1(14)}"/></g>`;
+      const vb = sup ? x0 + " " + (-ALT + 6) + " " + larg + " " + ALT : x0 + " -6 " + larg + " " + ALT;
+      svg = '<svg class="' + (falta ? "falta" : "feito") + '" viewBox="' + vb + '" width="' + Math.round(larg * ESC * tam) + '" data-l="' + Math.round(larg * tam) + '" height="' + Math.round(ALT * ESC * tam) + '" aria-hidden="true" focusable="false">' + (sup ? corpo : '<g transform="scale(1,-1)">' + corpo + "</g>") + "</svg>";
+    } catch (e) { console.warn("Prontudoc · desenho do dente " + d + ":", e && e.message); svg = ""; }
+    FIG.set(key, svg); return svg;
+  }
+  return { desenho, COR_CLS, UPPER_ROW, LOWER_ROW, plan, renderSVG, describe, detail, attachDetail, geomOf, slotOf, fdi };
 });
 
 /*ODONTO:FIM*/</script>

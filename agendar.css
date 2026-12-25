@@ -92,3 +92,4 @@ header.capa{display:flex;flex-direction:column;align-items:center;gap:2px;paddin
 .fim{position:relative}.fes{position:absolute;left:50%;top:64px;width:0;height:0;pointer-events:none}.fes i{position:absolute;width:8px;height:12px;border-radius:2px;opacity:0;animation:festa 1.5s .25s cubic-bezier(.15,.7,.3,1) both}
 @keyframes festa{0%{opacity:0;transform:none}12%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
 @media (prefers-reduced-motion:reduce){.fes{display:none}}
+.pe-b{min-height:44px;padding:0 14px;border:0;background:none;color:inherit;font:600 14px/1 inherit;font-family:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
