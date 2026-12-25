@@ -542,7 +542,7 @@
   const num = (t) => { t = String(t).replace(/[R$\s]/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); return t === "" ? NaN : Number(t); };
   const pedeNum = (el, rot, min = 0.01, max = 9999999) => { const n = num(el.value); if (!(n >= min && n <= max)) { el.focus(); throw new Error(rot + ": confira o número."); } return Math.round(n * 100) / 100; };
   const pedeData = (el) => { if (!/^20\d\d-\d\d-\d\d$/.test(el.value)) { el.focus(); throw new Error("Escolha a data."); } return el.value; };
-  const csv = (nome, linhas) => { const c = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }, a = h("a", { href: URL.createObjectURL(new Blob(["\ufeff" + linhas.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv" })), download: nome + ".csv" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  const csv = (nome, linhas) => { const c = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }, a = h("a", { href: URL.createObjectURL(new Blob(["\ufeff" + linhas.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv" })), download: nome + ".csv" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); };
   const vir = (v) => (Number(v) || 0).toFixed(2).replace(".", ",");
 
   // ------------------------------------------------------------ dados

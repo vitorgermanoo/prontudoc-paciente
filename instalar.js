@@ -16,8 +16,9 @@
 
   /** Os passos de cada aparelho: [texto, desenho do botão que a pessoa procura]. */
   const AP = {
-    android: { nome: "Android", movel: true, dica: "No Xiaomi, Redmi ou Poco, se o ícone não aparecer: Configurações, Aplicativos, Chrome, Outras permissões, e libere os atalhos na tela inicial. Depois repita.", via: [
+    android: { nome: "Android", movel: true, dica: "Xiaomi, Redmi e Poco bloqueiam o ícone sem avisar. Abra Configurações, Aplicativos, Gerenciar aplicativos, toque no navegador que você usa (Opera ou Chrome), em Outras permissões, e libere “Atalhos da tela inicial”. Depois repita os passos.", via: [
       { nome: "Pelo Chrome (Xiaomi, Samsung, Motorola e outros)", p: [["Abra o Prontudoc no Chrome."], ["Toque nos três pontinhos, no alto.", "tres"], ["Toque em “Adicionar à tela inicial”.", "mais"], ["Escolha “Instalar”. Vira um aplicativo. “Criar atalho” também serve.", "ok"]] },
+      { nome: "Pelo Opera", p: [["Abra o Prontudoc no Opera."], ["Toque nos três pontinhos, no alto.", "tres"], ["Toque em “Tela inicial”. Em alguns, fica dentro de “Adicionar a”.", "mais"], ["Toque em “Adicionar” e confirme.", "ok"]] },
       { nome: "Pela Internet da Samsung", p: [["Toque nas três linhas, embaixo.", "menu"], ["Toque em “Adicionar página a” e depois em “Tela inicial”.", "mais"]] }] },
     ios: { nome: "iPhone e iPad", movel: true, dica: "Na primeira vez, o ícone novo pede para entrar na conta de novo. No iPhone é assim mesmo.", via: [
       { nome: "Pelo Safari", p: [["Abra o Prontudoc no Safari."], ["Toque em Compartilhar. Nos iPhones mais novos ele fica dentro dos três pontinhos, embaixo.", "share"], ["Desça e toque em “Adicionar à Tela de Início”.", "mais"], ["Deixe “Abrir como App da Web” ligado e toque em “Adicionar”.", "ok"]] }] },
@@ -30,10 +31,10 @@
     linux: { nome: "Linux", dica: "O Firefox no Linux não instala páginas: use o Chrome ou o Chromium.", via: [
       { nome: "Pelo Chrome ou Chromium", p: [["Abra o Prontudoc no Chrome."], ["Clique no desenho de instalar, no fim da barra do endereço.", "inst"], ["Clique em “Instalar”. O ícone aparece junto dos outros programas.", "ok"]] }] },
   };
-  /** Qual aparelho é este. O iPad se apresenta como Mac: o toque na tela entrega. */
+  /** Qual aparelho é este. O iPad se apresenta como Mac e o tablet Android, com “site para computador”, como Linux: o toque na tela entrega. */
   function aparelho(ua, toques) {
     ua = ua == null ? navigator.userAgent : ua; toques = toques == null ? navigator.maxTouchPoints : toques;
-    return /Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && toques > 1) ? "ios" : /Windows/.test(ua) ? "windows" : /Mac OS X/.test(ua) ? "mac" : "linux";
+    return /Android/i.test(ua) || (/Linux/.test(ua) && toques > 1) ? "android" : /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && toques > 1) ? "ios" : /Windows/.test(ua) ? "windows" : /Mac OS X/.test(ua) ? "mac" : "linux";
   }
   const instalado = () => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch (x) { return false; } };
   let pedido = null; if (root.addEventListener) { root.addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); pedido = ev; }); root.addEventListener("appinstalled", () => { pedido = null; visto(); tirarFaixa(); }); }
@@ -49,7 +50,7 @@
     const fecha = () => { d.close(); d.remove(); }; d.addEventListener("cancel", (ev) => { ev.preventDefault(); fecha(); }); d.addEventListener("click", (ev) => { if (ev.target === d) fecha(); });
     const t = e("div", "ins-t"), tx = e("div"), x = e("button", "x", null, { type: "button", "aria-label": "Fechar" }); x.innerHTML = sv("x"); x.onclick = fecha;
     tx.append(e("h2", "", instalado() ? "Já está na tela inicial" : "Pôr na tela inicial", { id: "insT" }), e("small", "", instalado() ? "Quer pôr em outro aparelho? Escolha qual." : "Abre com um toque, em tela cheia, como um aplicativo.")); t.append(e("img", "", null, { src: op.icone, alt: "" }), tx, x); c.append(t);
-    if (pedido) { const b = e("button", "p", "Instalar agora", { type: "button" }); b.onclick = async () => { if (await agora()) fecha(); else b.remove(); }; c.appendChild(b); }
+    if (pedido) { const b = e("button", "p", "Instalar agora", { type: "button" }); b.onclick = async () => { if (!await agora()) b.remove(); else if (meu === "android") b.replaceWith(e("p", "di", "Pronto. Veja na tela inicial. Se o ícone não apareceu, siga o aviso do Xiaomi no fim desta janela.")); else fecha(); }; c.appendChild(b); }
     for (const k in AP) { const b = e("button", "", AP[k].nome, { type: "button" }); b.onclick = () => { ap = k; mostra(); }; b.k = k; esc.appendChild(b); }
     function mostra() {
       for (const b of esc.children) b.setAttribute("aria-pressed", String(b.k === ap)); const A = AP[ap]; corpo.replaceChildren(); corpo.style.cssText = "display:grid;gap:14px";
@@ -58,7 +59,8 @@
         cp.onclick = async () => { try { await navigator.clipboard.writeText(op.link); cp.textContent = "Copiado"; } catch (er) { cp.textContent = op.link.replace("https://", ""); } };
         if (qr) { const f = e("div"); f.innerHTML = qr; q.appendChild(f); } else q.style.gridTemplateColumns = "1fr"; l.append(e("p", "", qr ? "Aponte a câmera do celular ou do tablet para abrir o Prontudoc nele." : "Abra este endereço no navegador do computador."), cp); q.appendChild(l); corpo.appendChild(q);
       }
-      for (const v of A.via) { const s = e("section"), o = e("ol"); s.appendChild(e("h3", "", v.nome)); v.p.forEach(([txt, ic], i) => { const li = e("li"); li.append(e("b", "", String(i + 1)), e("span", "", txt)); if (ic) { const q = e("i"); q.innerHTML = sv(ic); li.appendChild(q); } o.appendChild(li); }); s.appendChild(o); corpo.appendChild(s); }
+      const opera = /OPR\//.test(navigator.userAgent); // o navegador em uso vem primeiro
+      for (const v of ap === meu && opera ? [...A.via].sort((a, b) => /Opera/.test(b.nome) - /Opera/.test(a.nome)) : A.via) { const s = e("section"), o = e("ol"); s.appendChild(e("h3", "", v.nome)); v.p.forEach(([txt, ic], i) => { const li = e("li"); li.append(e("b", "", String(i + 1)), e("span", "", txt)); if (ic) { const q = e("i"); q.innerHTML = sv(ic); li.appendChild(q); } o.appendChild(li); }); s.appendChild(o); corpo.appendChild(s); }
       if (A.dica) corpo.appendChild(e("p", "di", A.dica));
     }
     c.append(esc, corpo); d.appendChild(c); document.body.appendChild(d); mostra(); d.showModal();

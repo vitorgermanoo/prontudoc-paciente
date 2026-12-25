@@ -1,5 +1,5 @@
 /* Prontudoc R9.49 · painel do dono: sem barra lateral, partes no alto (embaixo no celular), ícones coloridos, sempre claro */
-@font-face{font-family:"PD Montserrat";src:url("img/montserrat-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"PD Montserrat";src:url("img/montserrat-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:block}
 :root{color-scheme:light;--tx:#1b2026;--t2:#59626d;--ln:#e7e8ec;--card:#fff;--f2:#f5f6f8;--pri:#2c3a4b;--curva:cubic-bezier(.2,.8,.2,1);--som:0 14px 34px -28px rgba(30,30,35,.45)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
