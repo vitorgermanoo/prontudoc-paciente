@@ -138,12 +138,12 @@
   // R9.55 · excluir a conta (LGPD). O código vai para o e-mail da própria conta; o servidor só apaga quem acabou de entrar por ele (SQL 17).
   let prova = null; // entrada feita pelo código: vale para tentar de novo se a internet cair no meio
   async function pedirCodigo() { const u = await usuario(); if (!u || !u.email) throw new Error("Entre na sua conta de novo."); await api("/auth/v1/otp", { corpo: { email: u.email, create_user: false } }); return u.email; }
-  async function tirarArquivos(token, pasta) { // as cópias da nuvem ficam em pastas: lista e apaga até acabar
+  async function tirarArquivos(token, pasta, balde = "backups") { // as cópias da nuvem ficam em pastas: lista e apaga até acabar
     for (let volta = 0; volta < 200; volta++) {
-      const l = await api("/storage/v1/object/list/backups", { corpo: { prefix: pasta, limit: 500, offset: 0 }, token }); if (!Array.isArray(l) || !l.length) return;
-      for (const x of l) if (!x.id) await tirarArquivos(token, pasta + "/" + x.name); // sem id = pasta
+      const l = await api("/storage/v1/object/list/" + balde, { corpo: { prefix: pasta, limit: 500, offset: 0 }, token }); if (!Array.isArray(l) || !l.length) return;
+      for (const x of l) if (!x.id) await tirarArquivos(token, pasta + "/" + x.name, balde); // sem id = pasta
       const arq = l.filter((x) => x.id).map((x) => pasta + "/" + x.name); if (!arq.length) return;
-      await api("/storage/v1/object/backups", { metodo: "DELETE", corpo: { prefixes: arq }, token });
+      await api("/storage/v1/object/" + balde, { metodo: "DELETE", corpo: { prefixes: arq }, token });
     }
   }
   async function excluirConta(codigo, palavra) {
@@ -153,7 +153,7 @@
       if (!j || !j.access_token || !j.user || j.user.id !== u.id) throw new Error("Código errado ou vencido. Confira ou peça outro.");
       prova = { uid: u.id, token: j.access_token, em: Date.now() };
     }
-    await tirarArquivos(prova.token, u.id);
+    await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); // R9.60: fotos e arquivos das conversas
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
   root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
