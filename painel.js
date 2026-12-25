@@ -808,7 +808,7 @@
 
   // ------------------------------------------------------------ casca
   const ABAS = [["geral", "Visão geral", "geral", "azul", telaGeral], ["clientes", "Clientes", "clientes", "teal", telaClientes], ["dinheiro", "Financeiro", "dinheiro", "verde", telaDinheiro], ["erros", "Problemas", "erros", "verm", telaErros], ["avisos", "Divulgação", "avisos", "laranja", telaDivulgar], ["config", "Configurações", "config", "cinza", telaConfig]];
-  const marca = () => h("span.marca", h("img", { src: EXT || /dono\.html$/.test(location.pathname) ? "icons/icon-128.png" : "img/prontudoc-simbolo.svg", alt: "" }), h("span", h("b", "Prontudoc"), h("small", "Painel do dono")));
+  const marca = (fora) => h("span.marca", h("img", { src: EXT || /dono\.html$/.test(location.pathname) ? "icons/icon-128.png" : "img/prontudoc-simbolo.svg", alt: "" }), h("span", h("b", "Prontudoc"), !fora && h("small", "Painel do dono")));
   function ir(a) { aba = a; try { history.replaceState(null, "", location.pathname + location.search + "#" + a); } catch (e) { /* ok */ } desenhar(); scrollTo(0, 0); }
   function desenhar() {
     if (!D) return; const nov = X.juntarErros(D.erros).filter((e) => e.estado === "novo").length, at = ABAS.find((a) => a[0] === aba) || ABAS[0], foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.aba;
@@ -817,7 +817,7 @@
   }
   function telaEntrar(msg) {
     const l = inp("", { autocomplete: "username", autocapitalize: "none", spellcheck: "false" }), s = inp("", { type: "password", autocomplete: "current-password" }), er = h("p.erro", { role: "alert" }, msg || ""), b = h("button.bt.pri.larg", { type: "submit" }, "Entrar");
-    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: () => { exemplo = true; abrir(); } }, "Ver um exemplo antes"), h("button.lnk", { type: "button", onclick: async () => { try { await K.esqueci(K.DONO.email); er.textContent = ""; recado("Mandamos um link para o e-mail da empresa. Abra para criar a senha."); } catch (x) { er.textContent = x.message; } } }, "Primeiro acesso ou esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
+    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(true), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: async () => { const v = l.value.trim(); if (!v) { er.textContent = "Digite o login acima e toque de novo."; return l.focus(); } try { if (K.ehDono(v)) await K.esqueci(v); er.textContent = ""; recado("Se houver uma conta com esse login, o link para criar a senha chega no e-mail dela em alguns minutos."); } catch (x) { er.textContent = x.message; } } }, "Esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
   }
   /** Voltou do link do e-mail (primeiro acesso ou senha esquecida): cria a senha antes de abrir. */
   function telaSenha() {
@@ -826,7 +826,7 @@
   }
   async function abrir() {
     if (!exemplo && !(await K.usuario())) return telaEntrar();
-    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { await K.sair(); return telaEntrar("Esta conta não é do painel do dono."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
+    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { await K.sair(); return telaEntrar("E-mail ou senha incorretos."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
     const a = location.hash.slice(1); if (ABAS.some((x) => x[0] === a)) aba = a; desenhar();
   }
   addEventListener("hashchange", () => { const a = location.hash.slice(1); if (D && a !== aba && ABAS.some((x) => x[0] === a)) { aba = a; desenhar(); } });

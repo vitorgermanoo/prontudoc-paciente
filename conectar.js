@@ -19,6 +19,6 @@
     let c; try { c = await (await fetch(API)).json(); } catch (e) { c = null; } if (!c || !c.app_id || !c.config_id) return diz("O servidor ainda não está pronto para conectar o WhatsApp.", true);
     window.fbAsyncInit = () => { FB.init({ appId: c.app_id, autoLogAppEvents: false, xfbml: false, version: "v27.0" }); b.disabled = false; };
     const s = document.createElement("script"); s.src = "https://connect.facebook.net/pt_BR/sdk.js"; s.async = true; s.crossOrigin = "anonymous"; s.onerror = () => diz("Não deu para abrir a Meta. Confira a internet ou o bloqueador de anúncios.", true); document.head.append(s);
-    b.onclick = () => FB.login((r) => { if (r.authResponse && r.authResponse.code) { code = r.authResponse.code; terminar(); } }, { config_id: c.config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" } });
+    b.onclick = () => FB.login((r) => { if (r.authResponse && r.authResponse.code) { code = r.authResponse.code; terminar(); } else diz("A conexão não terminou. Toque de novo e vá até Concluir.", true); }, { config_id: c.config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" } });
   })();
 })();
