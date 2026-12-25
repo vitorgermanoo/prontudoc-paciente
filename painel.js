@@ -180,6 +180,7 @@
   // Especialidades do CFO usadas no consultório + clínico geral. "k": o que lança no odontograma (chaves do odontograma.js).
   const ESPECIALIDADES = [
     { id: "geral", nome: "Clínica geral", k: ["R", "GI", "SE", "C", "E", "T", "X", "F", "CAP", "CDV"] }, // tudo o básico; implante não
+    { id: "avaliador", nome: "Dentista avaliador", k: [] }, // R9.61: avalia e lança para todos; não é especialidade do CFO: não sai em documento nem no site
     { id: "dentistica", nome: "Dentística", k: ["R", "GI", "SE", "F", "CAP", "CDV"] },
     { id: "protese", nome: "Prótese", k: ["C", "F"] }, // + placa de bruxismo, PPR e PT nos extras
     { id: "perio", nome: "Periodontia", k: ["GP", "GE", "ENX"] }, // + raspagem nos extras
@@ -200,8 +201,16 @@
   function areaDe(p) {
     if (!p || p.funcao !== "dent") return null;
     if (Array.isArray(p.pode) && p.pode.length) return new Set(p.pode); // o dono escolheu à mão
-    const esp = (p.esp || []).map(espDe).filter(Boolean); if (!esp.length) return null;
+    const esp = (p.esp || []).map(espDe).filter(Boolean); if (!esp.length || esp.some((e) => e.id === "avaliador")) return null;
     return new Set(esp.flatMap((e) => e.k));
+  }
+  // R9.61: de quem é cada paciente. O que falta fazer na especialidade da pessoa põe o paciente no alto da lista dela.
+  const SO = { implanto: /implante/i, endo: /endodont|canal|pulp/i, perio: /raspagem|periodont|gengiv/i, protese: /coroa|pr[oó]tese|faceta|onlay|inlay|protocolo/i, cirurgia: /exodont|extra[cç]|cirurg|enxerto/i, orto: /ortod|aparelho|alinhador/i, hof: /^hof|orofacial|toxina|preenchimento/i, dentistica: /restaura|faceta|clareamento/i, dtm: /bruxismo|dtm/i, estomato: /bi[oó]psia/i };
+  /** null = não é dele; { t } = é dele, e t diz o que está esperando por ele (ou ""). */
+  function pacienteDe(eu, pac, its, ags) {
+    const falta = (its || []).filter((i) => i.status !== "feito"), esp = eu.esp || [], deE = (i) => (/^aval-/.test(i.c || "") ? i.c.slice(5) : ""), av = falta.find((i) => deE(i) && (i.para ? i.para === eu.id : esp.includes(deE(i)))), x = av || falta.find((i) => !deE(i) && esp.some((e) => SO[e] && SO[e].test(i.nome + " " + (i.cat || ""))));
+    if (x) return { t: x.nome }; if (esp.includes("odontoped") && pac.tipo === "infantil") return { t: "" };
+    return pac.por === eu.id || (its || []).some((i) => i.por === eu.id || i.fez === eu.id) || (ags || []).some((a) => a.dent === eu.id) ? { t: "" } : null;
   }
   const get = async (k) => { try { return (await chrome.storage.local.get(k))[k]; } catch (e) { return undefined; } };
   async function atual() { const p = (await get("pd.plano")) || null; return p && PLANOS.find((x) => x.id === p.id) ? p : null; }
@@ -347,7 +356,7 @@
     bg.appendChild(bx); document.body.appendChild(bg); ok.focus();
     ok.onclick = async () => { bg.remove(); try { const p = (await get("pd.plano")) || {}; delete p.celebrar; await chrome.storage.local.set({ "pd.plano": p }); } catch (e) { /* ok */ } };
   }
-  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, TODOS, ESPECIALIDADES, espDe, areaDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
+  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, TODOS, ESPECIALIDADES, espDe, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 // Prontudoc R9.49 · contas do painel do dono, sem tela: situação de cada cliente, receita mensal, gastos do mês e divisão entre os sócios.
