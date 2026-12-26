@@ -1,6 +1,6 @@
 // Prontudoc R9.50 · abre o Prontudoc por link. As telas vêm num pacote só (app-codigo.bin) e ficam guardadas: depois da primeira vez abre até sem internet.
 // As imagens são buscadas uma a uma, só quando aparecem, de dentro dos pacotes app-imagens-N.png (só o nome é de imagem: o GitHub compacta os .bin e aí o pedaço pedido vinha errado em alguns navegadores, como o Opera do tablet).
-const VERSAO = "1.5.208-59de6adc", RAIZ = new URL("./", self.location).href, APP = RAIZ + "app/", COD = "pd-codigo-" + VERSAO, IMG = "pd-imagens-d6690cbd9b";
+const VERSAO = "1.5.209-7e31c794", RAIZ = new URL("./", self.location).href, APP = RAIZ + "app/", COD = "pd-codigo-" + VERSAO, IMG = "pd-imagens-b8a9bb9c16";
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://ysztktjvkdbskpsosfjp.supabase.co wss://ysztktjvkdbskpsosfjp.supabase.co https://generativelanguage.googleapis.com https://api.openai.com https://openrouter.ai https://commons.wikimedia.org https://upload.wikimedia.org; frame-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
 const cabeca = (tipo, html) => Object.assign({ "Content-Type": tipo, "X-Content-Type-Options": "nosniff" }, html ? { "Content-Security-Policy": CSP, "Referrer-Policy": "no-referrer" } : {});
 async function instalar() {
