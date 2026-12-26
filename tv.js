@@ -1,5 +1,5 @@
 // Prontudoc R9.62 · chamada na TV da recepção. JavaScript simples de propósito: navegador de TV costuma ser antigo.
-// A TV não tem login: lê pelo código (função tv_ver do servidor). Recebe só o nome, a sala, o dentista e a marca da clínica. tv.html#demo mostra um exemplo.
+// A TV não tem login: lê pelo código (função tv_ver do servidor). Recebe só o nome, a sala, o dentista e a marca da clínica. tv.html#demo mostra um exemplo; #vitrine é o mesmo exemplo sem som e sem botões, dentro da página inicial.
 (function () {
   "use strict";
   var SB = "https://ysztktjvkdbskpsosfjp.supabase.co/rest/v1/rpc/tv_ver", CHAVE = "sb_publishable_ugt0DI2qNcGS5-FXU29JZA_gRAC1Qrx"; // chave pública, a mesma da extensão
@@ -7,15 +7,16 @@
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ""; if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sem storage */ } return ""; }
   function limpa(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); }
-  var demo = location.hash === "#demo", cod = demo ? "DEMO" : limpa(location.hash.slice(1)) || ls("pd.tv.cod"), primeira = true, t = 0, falhas = 0, ac = null, vez = 0;
+  var vitrine = location.hash === "#vitrine", demo = vitrine || location.hash === "#demo", cod = demo ? "DEMO" : limpa(location.hash.slice(1)) || ls("pd.tv.cod"), primeira = true, t = 0, falhas = 0, ac = null, vez = 0;
 
   function som() {
+    if (vitrine) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume();
       [[659, 0], [784, 0.2], [988, 0.4]].forEach(function (p) { var o = ac.createOscillator(), g = ac.createGain(), q = ac.currentTime + p[1]; o.type = "sine"; o.frequency.value = p[0]; g.gain.setValueAtTime(0.0001, q); g.gain.exponentialRampToValueAtTime(0.22, q + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, q + 1.3); o.connect(g); g.connect(ac.destination); o.start(q); o.stop(q + 1.4); });
     } catch (e) { /* sem som: o nome continua na tela */ }
   }
-  function relogio() { var d = new Date(); $("r").textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function relogio() { var d = vitrine ? new Date(base * 1000) : new Date(); $("r").textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
 
   // a lista (8 últimos) fica sempre atrás; cada chamado novo cobre a tela por 5 segundos, um de cada vez
   var marca = {}, mv = "", fila = [], vistos = {}, mostrando = false, tf = 0, desenho = "";
@@ -26,7 +27,7 @@
     var l = (d.chamadas || []).slice(0, 8), clinica = d.clinica || "Recepção", novos = [], i;
     if (d.marca) marca = d.marca; if (d.mv) mv = d.mv;
     document.body.style.background = /^#[0-9a-f]{6}$/i.test(marca.fundo || "") ? marca.fundo : "#fff"; document.title = clinica; document.documentElement.style.setProperty("--c", cor());
-    $("f").hidden = true; $("h").hidden = $("m").hidden = $("ac").hidden = false; relogio();
+    $("f").hidden = true; $("h").hidden = $("m").hidden = false; $("ac").hidden = vitrine; relogio();
     for (i = 0; i < l.length; i++) if (!vistos[l[i].id]) { vistos[l[i].id] = 1; novos.unshift(l[i]); }
     if (!primeira && novos.length) { fila = fila.concat(novos); proximo(clinica); }
     var id = clinica + mv + l.map(function (x) { return x.id; }).join(); if (id !== desenho) { desenho = id; $("cl").textContent = ""; $("cl").appendChild(logo(clinica)); lista(l); }
@@ -77,7 +78,7 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { acesa(); volta(); } else clearTimeout(t); }); acesa();
   setInterval(relogio, 5000);
 
-  var N = [["Lucas Almeida Rocha", "Sala 2", "Dra. Marina Exemplo"], ["Ana Beatriz Moraes", "Sala 1", "Dr. Caio Exemplo"], ["Letícia Prado Nunes", "Sala 3", "Dra. Lia Exemplo"], ["Rodrigo Teles Lima", "Sala 2", "Dra. Marina Exemplo"], ["Gabriel Costa Reis", "Sala 1", "Dr. Caio Exemplo"]], k = 8, base = Date.now() / 1000;
-  function exemplo() { var l = []; for (var i = 0; i < 8; i++) { var y = N[(((i - k) % 5) + 5) % 5]; l.push({ id: "d" + (k - i), nome: y[0], sala: y[1], dent: y[2], em: base - i * 540 }); } k++; t = setTimeout(volta, k < 10 ? 3000 : 14000); return { clinica: "Clínica Sorriso", marca: { cor: "#2f6fb5" }, chamadas: l }; }
+  var N = [["Caio Barros", "Sala 1", "Dra. Marina Alves"], ["Clara Moreira", "Sala 2", "Dr. Paulo Lima"], ["Isabela Freitas", "Sala 3", "Dra. Renata Dias"], ["Davi Sampaio", "Sala 2", "Dr. Paulo Lima"], ["Helena Duarte", "Sala 1", "Dra. Marina Alves"]], k = 8, base = (vitrine ? new Date().setHours(8, 55, 0, 0) : Date.now()) / 1000;
+  function exemplo() { var l = []; for (var i = 0; i < 8; i++) { var y = N[(((i - k) % 5) + 5) % 5]; l.push({ id: "d" + (k - i), nome: y[0], sala: y[1], dent: y[2], em: base - i * 540 }); } k++; t = setTimeout(volta, vitrine ? 8000 : k < 10 ? 3000 : 14000); return { clinica: "Clínica Sorriso", marca: { cor: "#2f6fb5" }, chamadas: l }; }
   volta();
 })();
