@@ -313,7 +313,7 @@
 .pp-conf{position:absolute;width:8px;height:14px;border-radius:2px;top:-10px;animation:ppCai 2.6s linear forwards}
 @keyframes ppIn{from{opacity:0}}@keyframes ppPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}@keyframes ppSobe{from{transform:translateY(12px);opacity:0}}
 @keyframes ppCai{to{transform:translateY(110vh) rotate(720deg);opacity:.2}}
-@media (max-width:640px){.pp-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.pp-grid{grid-template-columns:minmax(0,1fr)}}
 `;
   function estilo() { if (typeof document === "undefined" || document.getElementById("ppCss")) return; const s = document.createElement("style"); s.id = "ppCss"; s.textContent = CSS; document.head.appendChild(s); }
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
