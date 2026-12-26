@@ -10,6 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
+  const TERMOS = "1.4"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -31,11 +32,13 @@
   // mensagens do Supabase em português, sem termos técnicos
   function msgErro(j, st) {
     const t = String((j && (j.msg || j.error_description || j.message || j.error)) || "").toLowerCase(), c = String((j && (j.error_code || j.code)) || "");
-    if (/invalid login|invalid_credentials/.test(t + c)) return "E-mail ou senha incorretos.";
+    if (/invalid login|invalid_credentials/.test(t + c)) return "Login ou senha incorretos.";
     if (/not confirmed|email_not_confirmed/.test(t + c)) return "Falta confirmar o e-mail: abra a mensagem que enviamos e toque no link.";
     if (/already registered|user_already_exists|already been registered/.test(t + c)) return "Já existe uma conta com este e-mail. Use “Entrar” ou “Esqueci a senha”.";
     if (/password.*(short|at least|characters)|weak_password/.test(t + c)) return "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
     if (/rate limit|too many|over_email_send_rate_limit|over_request_rate_limit/.test(t + c) || st === 429) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+    if (/not_authorized|not authorized/.test(t + c)) return "O nosso e-mail de confirmação não saiu agora. Entre com o Google ou fale com o Prontudoc."; // o servidor ainda usa o correio de teste do Supabase: só entrega para a equipe do projeto
+    if (/same_password|different from the old/.test(t + c)) return "Escolha uma senha diferente da atual.";
     if (/invalid.*email|email_address_invalid/.test(t + c)) return "Confira o e-mail digitado.";
     if (/signups? not allowed|signup_disabled/.test(t + c)) return "Novos cadastros estão desligados no momento.";
     if (/provider is not enabled|provider_disabled/.test(t + c)) return "Essa forma de entrar (Google ou Apple) ainda não foi ligada no servidor.";
@@ -67,25 +70,42 @@
   }
   /** Confere e-mail e senha sem guardar nada: a página de entrar vê de que lado é a conta antes. */
   const provar = async (email, senha) => comSessao(await api("/auth/v1/token?grant_type=password", { corpo: { email: emailDe(email), password: senha } }));
+  /** CPF só com números, ou "" se não for um CPF de verdade. */
+  const cpfDe = (v) => { const c = /@/.test(v) ? "" : String(v || "").replace(/\D/g, ""); return /^\d{11}$/.test(c) && !/^(\d)\1+$/.test(c) && [9, 10].every((n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i); return ((s * 10) % 11) % 10 === Number(c[n]); }) ? c : ""; };
+  /** R9.68 · quem é da equipe entra com o CPF (ou o e-mail do cadastro) e a senha. Devolve as sessões que a senha abriu, sem guardar: [] = nenhuma; mais de uma = trabalha em mais de uma clínica. */
+  async function provarEquipe(login, senha) {
+    let l = []; try { l = (await api("/rest/v1/rpc/equipe_login", { corpo: { p_login: login } })) || []; } catch (e) { if (e.status !== 404) throw e; } // 404 = falta o 23-supabase-login-equipe.sql
+    const r = []; for (const email of l) try { r.push(await provar(email, senha)); } catch (e) { if (e.status !== 400) throw e; } return r;
+  }
+  /** Encerra no servidor uma sessão que só serviu para conferir a senha. */
+  const fechar = (s) => api("/auth/v1/logout?scope=local", { token: s.access_token }).catch(() => {});
+  const senhaForte = (s) => String(s || "").length >= 8 && /[a-z]/i.test(s) && /\d/.test(s);
+  const daEquipe = (u) => ((u && u.user_metadata) || {}).origem === "equipe";
+  /** O que mostrar no lugar do e-mail: o login da equipe tem um endereço interno, que não diz nada a ninguém. */
+  const rotulo = (u) => (!u ? "" : daEquipe(u) ? "Entra com o CPF" : u.email || "Conta conectada");
   async function entrar(email, senha) { const s = await provar(email, senha); await gravar(s, ehDono(email) ? DONO.sessao : KEY); return s.user; }
   /** Escreve nos dados da conta de uma sessão já aberta (ex.: que ela é de paciente). */
   async function marcar(s, data) { s.user = await api("/auth/v1/user", { metodo: "PUT", corpo: { data }, token: s.access_token }); return s; }
-  async function reenviar(email) { await api("/auth/v1/resend", { corpo: { type: "signup", email: String(email || "").trim(), options: { emailRedirectTo: voltaPara("?confirmado=1") } } }); }
+  async function reenviar(email) { await api("/auth/v1/resend?redirect_to=" + encodeURIComponent(voltaPara("?confirmado=1")), { corpo: { type: "signup", email: String(email || "").trim() } }); }
   async function esqueci(email) { await api("/auth/v1/recover?redirect_to=" + encodeURIComponent(ehDono(email) ? DONO.volta : voltaPara("?nova-senha=1")), { corpo: { email: emailDe(email) } }); }
-  async function novaSenha(senha) { const s = await sessao(); if (!s) throw new Error("Entre de novo pelo link do e-mail."); const u = await api("/auth/v1/user", { metodo: "PUT", corpo: { password: senha }, token: s.access_token }); s.user = u; await gravar(s); }
+  /** Troca a senha de quem já entrou. No login da equipe, a senha inicial deixa de valer. */
+  async function novaSenha(senha) { const s = await sessao(); if (!s) throw new Error("Entre de novo pelo link do e-mail."); const u = await api("/auth/v1/user", { metodo: "PUT", corpo: Object.assign({ password: senha }, daEquipe(s.user) ? { data: { trocar: false, termos_versao: TERMOS, termos_em: new Date().toISOString() } } : {}), token: s.access_token }); s.user = u; await gravar(s); }
 
   /** Sessão válida (renova sozinha alguns minutos antes de vencer). Sem internet, mantém a última: a pessoa continua dentro. */
   async function sessao() {
     const s = await ler(); if (!s || !s.refresh_token) return null;
     if (Date.now() < (s.expira || 0) - 5 * 60 * 1000) return s;
     try { const j = await api("/auth/v1/token?grant_type=refresh_token", { corpo: { refresh_token: s.refresh_token } }); const n = comSessao(j); await gravar(n); return n; }
-    catch (e) { if (e.rede || (e.status && e.status >= 500)) return s; await gravar(null); return null; } // só sai quando o servidor diz que a sessão acabou
+    catch (e) {
+      if (![400, 401, 403, 404].includes(e.status)) return s; // só sai quando o servidor diz que a sessão acabou
+      const a = await ler(); if (a && a.refresh_token !== s.refresh_token) return a; // outra aba renovou primeiro
+      await gravar(null); return null;
+    }
   }
   async function usuario() { const s = await sessao(); return s && s.user ? s.user : null; }
-  async function sair() { const s = await ler(); await gravar(null); if (s && s.access_token) { try { await api("/auth/v1/logout", { token: s.access_token }); } catch (e) { /* já saiu daqui */ } } }
+  async function sair() { const s = await ler(); await gravar(null); if (s && s.access_token) { try { await api("/auth/v1/logout?scope=local", { token: s.access_token }); } catch (e) { /* já saiu daqui */ } } }
 
-  /** Aceite dos Termos de Uso (legal.html). Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js). */
-  const TERMOS = "1.3";
+  /** Aceite dos Termos de Uso. */
   async function aceitarTermos() {
     const s = await sessao(); if (!s) throw new Error("Entre na sua conta de novo.");
     const u = await api("/auth/v1/user", { metodo: "PUT", corpo: { data: { termos_versao: TERMOS, termos_em: new Date().toISOString() } }, token: s.access_token }); s.user = u; await gravar(s); return u;
@@ -132,7 +152,9 @@
   const google = (volta) => oauth("google", "o Google", volta);
   const apple = (volta) => oauth("apple", "a Apple", volta); // R8.85: precisa do provedor Apple ligado no Supabase (conta Apple Developer)
   // R9.01: tabelas do servidor (marcação automática pelo WhatsApp etc.) com a sessão da conta; sem conta, não faz nada
-  async function rest(caminho, opts) { const s = await sessao(); if (!s) { const er = new Error("Entre na sua conta Prontudoc."); er.semConta = true; throw er; } return api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s.access_token })); }
+  async function rest(caminho, opts) { const s = await sessao(); if (!s) { const er = new Error("Entre na sua conta Prontudoc."); er.semConta = true; throw er; } return restCom(s, caminho, opts); }
+  /** O mesmo, com uma sessão que ainda não foi guardada (tela de entrar). */
+  const restCom = (s, caminho, opts) => api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s && s.access_token }));
   /** R9.45: função do servidor com a sessão da conta. */
   async function funcao(rota, corpo) { const s = await sessao(); if (!s) throw new Error("Entre na sua conta Prontudoc."); return api("/functions/v1/" + rota, { corpo, token: s.access_token }); }
   // R9.55 · excluir a conta (LGPD). O código vai para o e-mail da própria conta; o servidor só apaga quem acabou de entrar por ele (SQL 17).
@@ -156,27 +178,36 @@
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); // R9.60: fotos e arquivos das conversas
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
-// Planos: Pro (1 dentista + 1 secretária), Prime (até 5 dentistas) e Elite (sem limite, clínicas e redes). Todos com 30 dias grátis, sem cartão.
+// Planos (R9.68): Essencial (1 dentista + 1 recepção), Clínica (até 4 dentistas) e Completo (sem limite). Todos com 30 dias grátis, com tudo liberado, sem cartão.
 // Especialidades: o que cada dentista lança no odontograma (o resto aparece apagadinho). O dono da clínica pode mudar por dentista ("pode").
 (function (root) {
   const DIAS_GRATIS = 30;
-  // R9.08: nomes premium (Pro, Prime, Elite). Os ids continuam solo/equipe/clinica para não perder o que já foi salvo.
-  // R9.09: o que muda de um plano para o outro é a equipe e as especialidades (Ortodontia, Endodontia, Implantodontia, HOF).
+  // R9.68: os ids continuam solo/equipe/clinica para não perder o que já foi salvo. Atenção: "equipe" é o plano Clínica e "clinica" é o Completo.
   // O clínico geral vem em todos. "esp" = quantas especialidades a clínica pode ligar (Infinity = todas).
   const PLANOS = [
-    { id: "solo", nome: "Pro", mes: 99, ano: 990, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "Clínico geral + 1 especialidade", para: "Para o dentista que atende no próprio consultório ou em sala alugada.",
-      tem: ["1 dentista + 1 secretária", "Clínico geral completo", "1 especialidade à sua escolha: Ortodontia, Endodontia, Implantodontia ou HOF", "Financeiro do consultório"] },
-    { id: "equipe", nome: "Prime", mes: 199, ano: 1990, dentistas: 5, equipe: 5, unidades: 1, esp: 2, espTx: "Clínico geral + 2 especialidades", dest: true, para: "Para a clínica com vários dentistas, recepção e laboratório.",
-      tem: ["Até 5 dentistas, cada um com login e CRO", "Até 5 na equipe (secretária, TSB, ASB)", "2 especialidades à sua escolha", "Especialidades e repasse por dentista", "Laboratório, esterilização e estoque"] },
-    { id: "clinica", nome: "Elite", mes: 399, ano: 3990, dentistas: Infinity, equipe: Infinity, unidades: Infinity, esp: Infinity, espTx: "Todas as especialidades", para: "Para clínicas grandes e redes com mais de uma unidade.",
-      tem: ["Dentistas e equipe sem limite", "Todas as especialidades: Ortodontia, Endodontia, Implantodontia e HOF", "Mais de uma unidade na mesma conta", "Suporte prioritário", "Ajuda para trazer os dados do sistema antigo", "Treinamento da equipe"] },
+    { id: "solo", nome: "Essencial", mes: 89.9, ano: 899, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "1 especialidade à sua escolha", para: "Para o dentista que atende sozinho.", mais: "Tudo para atender no dia a dia:",
+      tem: ["Prontuário, odontograma e orçamento", "1 especialidade: Orto, Endo, Implante ou HOF", "Agenda com lembrete no WhatsApp", "Site e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"] },
+    { id: "equipe", nome: "Clínica", mes: 149.9, ano: 1499, dentistas: 4, equipe: 4, unidades: 1, esp: Infinity, espTx: "Quantas especialidades quiser", dest: true, para: "Para o consultório que tem equipe.", mais: "Tudo do Essencial, e mais:",
+      tem: ["Quantas especialidades quiser", "Pronix, assistente de IA", "WhatsApp que responde sozinho", "Comissão e pagamento da equipe*", "Laboratório, estoque e esterilização", "Chat da equipe", "Salas e TV de chamada"] },
+    { id: "clinica", nome: "Completo", mes: 249.9, ano: 2499, dentistas: Infinity, equipe: Infinity, unidades: Infinity, esp: Infinity, espTx: "Quantas especialidades quiser", para: "Para a clínica grande ou rede.", mais: "Tudo do Clínica, e mais:",
+      tem: ["Dentistas, equipe e unidades sem limite", "Metas do mês e lucro por procedimento", "Metas da equipe e de quem avalia", "Orçamentos parados para recuperar", "Encaixe: quem chamar quando abre vaga", "Risco de falta de cada paciente", "Glosa do convênio e parcelas atrasadas", "Notas que os pacientes dão", "Suporte prioritário"] },
   ];
-  // em todos os planos (aparece uma vez, embaixo dos cartões)
-  const TODOS = ["Prontuário com odontograma desenhado", "Orçamento A, B e C com assinatura do paciente", "Agenda com lembrete pelo WhatsApp", "Explicar ao paciente: galeria, desenho e Libras", "Receitas e encaminhamentos com o seu logo", "Cópia dos dados na nuvem"];
+  const AVISO = "* O Prontudoc calcula os valores. Quem paga a equipe é a própria clínica.";
+  // tabela "O que tem em cada plano": texto, Essencial, Clínica, Completo (true = tem, false = não tem)
+  const COMPARA = [["Dentistas", "1", "até 4", "sem limite"], ["Recepção e auxiliares", "1", "até 4", "sem limite"], ["Unidades", "1", "1", "sem limite"], ["Especialidades: Orto, Endo, Implante e HOF", "1 à escolha", "quantas quiser", "quantas quiser"]].concat(
+    ["Prontuário, odontograma e orçamento", "Agenda com lembrete no WhatsApp", "Site e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"].map((t) => [t, true, true, true]),
+    ["Pronix, assistente de IA", "WhatsApp que responde sozinho", "Laboratório, estoque e esterilização", "Chat, salas e TV de chamada", "Comissão e pagamento da equipe*"].map((t) => [t, false, true, true]),
+    PLANOS[2].tem.slice(1).map((t) => [t, false, false, true]));
+  // R9.68: o que cada plano pago NÃO tem. No teste grátis fica tudo liberado; nada é apagado, só some da tela, e volta ao mudar de plano.
+  const SO_COMPLETO = ["metas", "parados", "encaixe", "risco", "glosa", "notas"], FORA = { solo: ["pronix", "whats", "chat", "lab", "salas", "comissao"].concat(SO_COMPLETO), equipe: SO_COMPLETO, clinica: [] };
+  let fora = [];
+  /** O plano em uso tem esta função? Antes de "pronto" responde que sim. */
+  const tem = (f) => !fora.includes(f);
+  async function conferir() { const st = await status(), novo = (st.fase === "ativo" && FORA[st.plano.id]) || []; if (novo === fora) return; fora = novo; if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new Event("pd:plano")); }
   // Especialidades do CFO usadas no consultório + clínico geral. "k": o que lança no odontograma (chaves do odontograma.js).
   const ESPECIALIDADES = [
     { id: "geral", nome: "Clínica geral", k: ["R", "GI", "SE", "C", "E", "T", "X", "F", "CAP", "CDV"] }, // tudo o básico; implante não
@@ -250,7 +281,7 @@
     async gravar(tipo, lista) { try { if (lista) localStorage.setItem(atalhos.chave(tipo), lista.join(",")); else localStorage.removeItem(atalhos.chave(tipo)); await chrome.storage.local.set({ [atalhos.longe(tipo)]: lista || [] }); } catch (e) { /* sem storage */ } },
     async carregar() { try { for (const tipo of ["dente", "extra"]) { const k = atalhos.longe(tipo), v = (await chrome.storage.local.get(k))[k], c = atalhos.chave(tipo), aqui = lsGet(c); if (Array.isArray(v)) { if (v.length) localStorage.setItem(c, v.join(",")); else localStorage.removeItem(c); } else if (aqui) await chrome.storage.local.set({ [k]: aqui.split(",").filter(Boolean) }); } } catch (e) { /* sem storage */ } },
   };
-  const brl = (v) => "R$ " + String(v);
+  const brl = (v) => "R$ " + (Number.isInteger(v) ? v.toLocaleString("pt-BR") : v.toFixed(2).replace(".", ","));
   // R9.10: senha de cada pessoa (qualquer texto, não só 4 números). Guardada como SHA-256 com sal ("s1:sal:hash"), nunca o texto;
   // senhas antigas de 4 números (texto puro) continuam valendo até a pessoa trocar.
   const hex = (b) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -262,12 +293,11 @@
   };
 
   // ---------------------------------------------------------------- R9.08: situação do plano, selo, painel e agradecimento
-  // R9.19: os três ícones contam o tamanho da equipe: um dente (1 dentista), três dentes (equipe) e a arcada inteira (sem limite)
-  const DT = "M-3.1-4C-4.6-4-5.6-2.9-5.5-1.300-5.400.1-4.700 1-4.400 2.300-4.100 3.700-3.900 5.500-2.900 5.500-1.900 5.500-2 2.600 0 2.600S1.900 5.500 2.900 5.500C3.900 5.500 4.100 3.700 4.400 2.300 4.700 1 5.400.1 5.500-1.300 5.600-2.900 4.600-4 3.100-4 1.900-4 1.200-3.400 0-3.400S-1.900-4-3.100-4Z";
+  // R9.68: os três ícones são os desenhos dos planos: o dentista, o consultório e o prédio
   const DIA = 864e5, SELO = {
-    solo: `<path transform="translate(12 11.2) scale(1.6)" d="${DT}"/>`,
-    equipe: `<path opacity=".5" transform="translate(5.6 13) scale(.92)" d="${DT}"/><path opacity=".5" transform="translate(18.4 13) scale(.92)" d="${DT}"/><path stroke="var(--surface,#fff)" stroke-width="1" transform="translate(12 11) scale(1.25)" d="${DT}"/>`,
-    clinica: '<circle cx="3.7" cy="17.6" r="2.35"/><circle cx="4.8" cy="12.6" r="2.35"/><circle cx="7.9" cy="8.9" r="2.1"/><circle cx="12.0" cy="7.6" r="2.1"/><circle cx="16.2" cy="8.9" r="2.1"/><circle cx="19.2" cy="12.6" r="2.35"/><circle cx="20.3" cy="17.6" r="2.35"/>',
+    solo: '<circle cx="12" cy="7.6" r="4.6"/><path d="M3.6 21.4c0-4.900 3.700-7.700 8.400-7.700s8.400 2.800 8.400 7.700z"/>',
+    equipe: '<path fill-rule="evenodd" d="M12 2.600 1.800 11.200l1.500 1.700L4.600 11.800V20.800h14.800V11.800l1.300 1.100 1.500-1.700zM9.600 20.800V14.400h4.800v6.400z"/>',
+    clinica: '<path fill-rule="evenodd" d="M4 2.200h10.600V21.800H11V17.600H7.600v4.200H4zM6.400 5v2.400h2.200V5zM10 5v2.400h2.200V5zM6.400 9.200v2.400h2.200V9.200zM10 9.200v2.400h2.200V9.200zM6.400 13.400v2.200h2.200v-2.200zM10 13.400v2.200h2.200v-2.200zM16 8.600h5V21.800h-5zM17.600 11v2.200h1.800V11zM17.600 15.200v2.200h1.800v-2.200z"/>',
   };
   const selo = (id, cls) => `<span class="pp-selo pp-${id}${cls ? " " + cls : ""}" aria-hidden="true"><svg viewBox="0 0 24 24">${SELO[id] || SELO.solo}</svg></span>`;
   /** { fase: "teste" | "ativo" | "fim", dias, plano, ate } — teste: 30 dias do 1º uso; ativo: assinatura paga até "ate". */
@@ -301,6 +331,7 @@
 .pp-card.eu{border-color:var(--pd,#1492A8);box-shadow:0 0 0 2px color-mix(in srgb,var(--pd,#1492A8) 22%,transparent)}
 .pp-card .t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}.pp-card .v{font-size:20px;font-weight:800}.pp-card .v small{font-size:12px;font-weight:600;color:var(--text-2,#4c5a66)}
 .pp-card p{margin:0;font-size:12.5px;color:var(--text-2,#4c5a66);line-height:1.4}.pp-card ul{margin:2px 0 6px;padding-left:16px;font-size:12.5px;line-height:1.45;flex:1}
+.pp-mais{margin-top:4px;font-size:12.5px}
 .pp-card.dest{border-color:var(--pd,#1492A8);background:linear-gradient(180deg,color-mix(in srgb,var(--pd,#1492A8) 8%,var(--surface,#fff)),var(--surface,#fff) 55%)}
 .pp-todos{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface-2,#f6f8f9);font-size:12.5px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-todos b{color:var(--text,#16202a)}
 .pp-card .tag{position:absolute;top:10px;right:10px;font:700 10.5px/1 var(--sans,inherit);padding:4px 8px;border-radius:99px;background:var(--pd,#1492A8);color:#fff}
@@ -317,10 +348,10 @@
 `;
   function estilo() { if (typeof document === "undefined" || document.getElementById("ppCss")) return; const s = document.createElement("style"); s.id = "ppCss"; s.textContent = CSS; document.head.appendChild(s); }
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  /** Chip para a barra de cima: "Teste grátis: N dias" ou o selo + "Prime ativo". Toque abre o painel. */
+  /** Chip para a barra de cima: "Teste grátis: N dias" ou o selo + "Plano Clínica". Toque abre o painel. */
   async function chip() {
     estilo(); const st = await status(), b = h("button", "pp-chip"); b.type = "button"; b.id = "ppChip";
-    if (st.fase === "ativo") { b.classList.add("pp-c-" + st.plano.id); b.innerHTML = selo(st.plano.id); b.append(st.plano.nome + " ativo"); }
+    if (st.fase === "ativo") { b.classList.add("pp-c-" + st.plano.id); b.innerHTML = selo(st.plano.id); b.append("Plano " + st.plano.nome); }
     else { b.classList.add("teste"); if (st.dias <= 5) b.classList.add("fim5"); b.textContent = st.fase === "fim" ? "Escolher plano" : st.dias === 1 ? "Teste grátis: último dia" : `Teste grátis: ${st.dias} dias`; }
     b.title = frase(st); b.onclick = painel; return b;
   }
@@ -332,17 +363,16 @@
     const g = h("div", "pp-grid"), meu = st.plano && st.plano.id;
     for (const p of PLANOS) {
       const c = h("div", "pp-card pp-k-" + p.id + (p.id === meu ? " eu" : "") + (p.dest ? " dest" : "")), t = h("div", "t"); t.innerHTML = selo(p.id); t.append(p.nome);
-      const v = h("div", "v", brl(p.mes)); v.append(h("small", "", " /mês · " + brl(Math.round(p.ano / 12)) + "/mês no anual"));
+      const v = h("div", "v", brl(p.mes)); v.append(h("small", "", " /mês · " + brl(p.ano / 12) + "/mês no anual"));
       const ul = h("ul"); for (const i of p.tem) ul.appendChild(h("li", "", i));
       const bt = h("a", "pp-btn" + (p.id === meu && st.fase === "ativo" ? " gh" : ""), p.id === meu && st.fase === "ativo" ? "Seu plano" : p.id === meu ? "Assinar o " + p.nome : "Quero o " + p.nome);
       bt.href = "mailto:contato.prontudoc@gmail.com?subject=" + encodeURIComponent("Quero o plano " + p.nome + " do Prontudoc"); bt.target = "_blank"; bt.rel = "noopener";
       if (p.id === meu) c.appendChild(h("span", "tag", "Seu plano")); else if (p.dest) c.appendChild(h("span", "tag", "Recomendado"));
-      c.append(t, h("p", "", p.para), v, bt, ul); g.appendChild(c);
+      c.append(t, h("p", "", p.para), v, bt, h("b", "pp-mais", p.mais), ul); g.appendChild(c);
     }
-    const td = h("p", "pp-todos"); td.append(h("b", "", "Em todos os planos: "), TODOS.join(" · ") + ".");
-    const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
+        const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
     if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); hd.style.marginBottom = "0"; av.style.marginBottom = "14px"; hd.appendChild(av); hd.style.flexWrap = "wrap"; av.style.flexBasis = "100%"; av.style.marginTop = "0"; }
-    bx.append(hd, g, td, h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. O pagamento pelo aplicativo chega em breve; por enquanto, a assinatura é feita pelo e-mail contato.prontudoc@gmail.com."));
+    bx.append(hd, g, h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. O pagamento pelo aplicativo chega em breve; por enquanto, a assinatura é feita pelo e-mail contato.prontudoc@gmail.com."));
     bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus();
   }
   /** Agradecimento quando a assinatura entra (selo grande, confete curto). */
@@ -356,7 +386,9 @@
     bg.appendChild(bx); document.body.appendChild(bg); ok.focus();
     ok.onclick = async () => { bg.remove(); try { const p = (await get("pd.plano")) || {}; delete p.celebrar; await chrome.storage.local.set({ "pd.plano": p }); } catch (e) { /* ok */ } };
   }
-  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, TODOS, ESPECIALIDADES, espDe, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
+  const pronto = conferir().catch(() => {});
+  try { chrome.storage.onChanged.addListener((c, a) => { if (a === "local" && (c["pd.plano"] || c["pd.teste.inicio"])) conferir().catch(() => {}); }); } catch (e) { /* fora da extensão */ }
+  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, AVISO, COMPARA, tem, pronto, ESPECIALIDADES, espDe, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 // Prontudoc R9.49 · contas do painel do dono, sem tela: situação de cada cliente, receita mensal, gastos do mês e divisão entre os sócios.
@@ -826,7 +858,7 @@
   }
   async function abrir() {
     if (!exemplo && !(await K.usuario())) return telaEntrar();
-    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { await K.sair(); return telaEntrar("E-mail ou senha incorretos."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
+    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { await K.sair(); return telaEntrar("Login ou senha incorretos."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
     const a = location.hash.slice(1); if (ABAS.some((x) => x[0] === a)) aba = a; desenhar();
   }
   addEventListener("hashchange", () => { const a = location.hash.slice(1); if (D && a !== aba && ABAS.some((x) => x[0] === a)) { aba = a; desenhar(); } });
