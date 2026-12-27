@@ -44,6 +44,9 @@
         q.append(el("b", "", rot, { id }), op); if (chips) q.append(chips); if (det) q.append(det); s.append(q); caixas.push([k, q]);
       });
     }
+    let como = ""; const qo = el("div", "pq"), oo = el("div", "op", null, { role: "group", "aria-labelledby": "q-como" }); // R9.82: não pergunta se a clínica já sabe (D.o)
+    for (const v of PR.ORIGENS) { const b = el("button", "", v === "Indicação de paciente" ? "Um paciente indicou" : v, { type: "button", "aria-pressed": "false" }); b.onclick = () => { como = como === v ? "" : v; [...oo.children].forEach((y) => y.setAttribute("aria-pressed", String(y === b && !!como))); }; oo.append(b); }
+    qo.append(el("b", "", "Como conheceu a clínica? (opcional)", { id: "q-como" }), oo);
     const nome = el("input", "cp", null, { id: "nome", autocomplete: "name", maxlength: "120" }), qn = el("div", "pq"), ac = el("label", "ac"), ck = el("input", "", null, { type: "checkbox" }), er = el("p", "aviso ruim", null, { role: "alert" }), bt = el("button", "bt p", "Enviar", { type: "button" });
     er.hidden = true; qn.append(el("label", "", inf ? "Nome do responsável" : "Seu nome completo", { for: "nome" }), nome);
     const pv = el("a", "", "Política de Privacidade", { href: "legal.html#paciente", target: "_blank", rel: "noopener" }), at = el("span", "", "Declaro que as respostas são verdadeiras e autorizo " + quem + " a usar estes dados de saúde no " + (inf ? "atendimento da criança" : "meu atendimento") + ", como explica a "); at.append(pv, "."); ac.append(ck, at);
@@ -56,14 +59,14 @@
       if (D.demo) { removeEventListener("beforeunload", segura); return recebido(); }
       bt.disabled = true; bt.textContent = "Enviando…";
       try {
-        const iv = crypto.getRandomValues(new Uint8Array(12)), ch = await crypto.subtle.importKey("raw", de64(D.k), "AES-GCM", false, ["encrypt"]), corpo = { v: 1, r: R, nome: inf ? "" : nome.value.trim(), resp: inf ? nome.value.trim() : "" };
+        const iv = crypto.getRandomValues(new Uint8Array(12)), ch = await crypto.subtle.importKey("raw", de64(D.k), "AES-GCM", false, ["encrypt"]), corpo = { v: 1, r: R, ...(como ? { como } : {}), nome: inf ? "" : nome.value.trim(), resp: inf ? nome.value.trim() : "" };
         const c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, ch, new TextEncoder().encode(JSON.stringify(corpo)))), u = new Uint8Array(12 + c.length); u.set(iv); u.set(c, 12);
         if (await rpc("anam_enviar", { p_token: D.t, p_cifra: b64(u) })) { removeEventListener("beforeunload", segura); return recebido(); }
         removeEventListener("beforeunload", segura); fim("Este link já foi usado ou venceu", "Peça um link novo para " + quem + ".");
       } catch (e) { erro(e.message); bt.disabled = false; bt.textContent = "Enviar"; }
     };
     const segura = (e) => { if (Object.keys(R).length) e.preventDefault(); }; addEventListener("beforeunload", segura);
-    s.append(el("h2", "sec", "Para terminar"), qn, ac, er, bt, el("p", "tm", "Suas respostas são embaralhadas neste celular antes de sair. Dúvidas sobre os seus dados: fale com " + quem + ".")); app.replaceChildren(s);
+    s.append(el("h2", "sec", "Para terminar"), ...(D.o ? [] : [qo]), qn, ac, er, bt, el("p", "tm", "Suas respostas são embaralhadas neste celular antes de sair. Dúvidas sobre os seus dados: fale com " + quem + ".")); app.replaceChildren(s);
   }
   (async () => {
     if (!D) return fim("Link incompleto", "Abra o link inteiro que o consultório mandou pelo WhatsApp."); cores(D.cor); document.title = "Ficha de saúde" + (D.c ? " · " + D.c : "");

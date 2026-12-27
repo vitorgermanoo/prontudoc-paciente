@@ -2,10 +2,12 @@
 // Tipos: t = texto, sn = sim/não (+ detalhe opcional), d = data, op = opções, ta = texto longo, n = número.
 (function (root) {
   "use strict";
+  // R9.82: de onde o paciente veio; o paciente responde na anamnese do celular e o Resumo do mês soma (mes.js)
+  const ORIGENS = ["Instagram", "Google", "Indicação de paciente", "Familiar ou amigo", "Convênio", "Passou em frente"];
   const FICHA_ADULTO = [
     ["nome", "Nome completo", "t", { req: true, all: true }], ["nasc", "Nascimento", "d"], ["genero", "Gênero", "t", { sug: ["Feminino", "Masculino", "Outro"], ph: "Escolha ou digite" }],
     ["rg", "RG", "t"], ["cpf", "CPF", "t"], ["telefone", "Telefone (WhatsApp)", "t"], ["email", "E-mail", "t"],
-    ["endereco", "Endereço", "t", { w2: true }], ["cidade", "Cidade", "t"], ["estado", "Estado", "t"], ["cep", "CEP", "t"], ["indicado", "Indicado por", "t"], ["convenio", "Convênio", "t"], ["msgDatas", "Recebe mensagens de datas e campanhas?", "op", { op: ["Sim", "Não"], pad: "Sim", w2: true }], // R9.62: já vem ativado; quem não quer, "Não"
+    ["endereco", "Endereço", "t", { w2: true }], ["cidade", "Cidade", "t"], ["estado", "Estado", "t"], ["cep", "CEP", "t"], ["indicado", "Como conheceu a clínica", "t", { ph: "Escolha ou escreva quem indicou" }], ["convenio", "Convênio", "t"], ["msgDatas", "Recebe mensagens de datas e campanhas?", "op", { op: ["Sim", "Não"], pad: "Sim", w2: true }], // R9.62: já vem ativado; quem não quer, "Não"
   ];
   // R9.62: o que o outro paciente é deste → o que este é do outro
   const PARENTES = { "Pai ou mãe": "Filho ou filha", "Filho ou filha": "Pai ou mãe", "Marido ou esposa": "Marido ou esposa", "Irmão ou irmã": "Irmão ou irmã", "Avô ou avó": "Neto ou neta", "Neto ou neta": "Avô ou avó", "Outro parente": "Outro parente" };
@@ -90,7 +92,7 @@
   // R8.85: listas prontas (setinha) em todos os prontuários; o texto livre continua valendo. Número do dente fica sem lista.
   const sug = (defs, m) => { for (const [, d] of defs) for (const f of d) if (m[f[0]]) f[3] = Object.assign(f[3] || {}, { sug: m[f[0]] }); };
   const UF = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
-  const sugFicha = (defs) => { for (const f of defs) { const m = { estado: UF, convenio: ["Particular", "Odontoprev", "Amil Dental", "SulAmérica Odonto", "Bradesco Dental", "Porto Seguro Odonto", "Uniodonto", "MetLife", "Hapvida"], indicado: ["Indicação de paciente", "Instagram", "Google", "Convênio", "Familiar ou amigo", "Passou em frente"], acompanha: ["Mãe", "Pai", "Avó", "Avô", "Responsável legal"] }[f[0]]; if (m) f[3] = Object.assign(f[3] || {}, { sug: m }); } };
+  const sugFicha = (defs) => { for (const f of defs) { const m = { estado: UF, convenio: ["Particular", "Odontoprev", "Amil Dental", "SulAmérica Odonto", "Bradesco Dental", "Porto Seguro Odonto", "Uniodonto", "MetLife", "Hapvida"], indicado: ORIGENS, acompanha: ["Mãe", "Pai", "Avó", "Avô", "Responsável legal"] }[f[0]]; if (m) f[3] = Object.assign(f[3] || {}, { sug: m }); } };
   sugFicha(FICHA_ADULTO); sugFicha(FICHA_INFANTIL);
   sug(ENDO, {
     queixa: ["Dor espontânea", "Dor ao frio", "Dor ao quente", "Dor ao mastigar", "Inchaço", "Fístula", "Dente escurecido", "Encaminhado para canal"],
@@ -132,6 +134,6 @@
   const folhaAnam = (A, inf) => (inf ? ANAMNESE_INFANTIL : ANAMNESE_ADULTO).map(([t, qs]) => ({ t, l: qs.map(([k, rot, tp]) => { const v = respAnam(tp, A[k]); return v && rot + (/\?$/.test(rot) ? " " : ": ") + v; }).filter(Boolean) })).filter((s) => s.l.length).concat(DECL_ANAM);
   /** R9.59: o prontuário infantil vale até 16 anos completos. Sem data de nascimento, os dois ficam disponíveis. */
   const soAdulto = (nasc, hoje) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(nasc || ""), h = hoje || new Date(); if (!m) return false; const a = h.getFullYear() - m[1] - ((h.getMonth() + 1) * 100 + h.getDate() < m[2] * 100 + +m[3] ? 1 : 0); return a > 16 && a < 130; };
-  root.SMProntuario = { soAdulto, respAnam, folhaAnam, DECL_ANAM, FICHA_ADULTO, FICHA_INFANTIL, PARENTES, ANAMNESE_ADULTO, ANAMNESE_INFANTIL, DECLARACAO, ENDO, SESSOES, CANAIS, ODONTOMETRIA, PQC, ORTO, ORTO_CONS, ARCOS, HOF, HOF_APL, REGIOES };
+  root.SMProntuario = { ORIGENS, soAdulto, respAnam, folhaAnam, DECL_ANAM, FICHA_ADULTO, FICHA_INFANTIL, PARENTES, ANAMNESE_ADULTO, ANAMNESE_INFANTIL, DECLARACAO, ENDO, SESSOES, CANAIS, ODONTOMETRIA, PQC, ORTO, ORTO_CONS, ARCOS, HOF, HOF_APL, REGIOES };
   if (typeof module === "object" && module && module.exports) module.exports = root.SMProntuario;
 })(typeof globalThis !== "undefined" ? globalThis : this);

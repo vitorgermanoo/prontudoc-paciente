@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const TERMOS = "1.9"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
+  const TERMOS = "2.0"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -32,6 +32,7 @@
   // mensagens do Supabase em português, sem termos técnicos
   function msgErro(j, st) {
     const t = String((j && (j.msg || j.error_description || j.message || j.error)) || "").toLowerCase(), c = String((j && (j.error_code || j.code)) || "");
+    if (/assinatura ativa/.test(t)) return "A assinatura do cartão ainda está ativa. Cancele em Meu plano e tente de novo.";
     if (/invalid login|invalid_credentials/.test(t + c)) return "Login ou senha incorretos.";
     if (/not confirmed|email_not_confirmed/.test(t + c)) return "Falta confirmar o e-mail com o código que enviamos.";
     if (/already registered|user_already_exists|already been registered/.test(t + c)) return "Já existe uma conta com este e-mail. Use “Entrar” ou “Esqueci a senha”.";
@@ -183,6 +184,7 @@
       if (!j || !j.access_token || !j.user || j.user.id !== u.id) throw new Error("Código errado ou vencido. Confira ou peça outro.");
       prova = { uid: u.id, token: j.access_token, em: Date.now() };
     }
+    await api("/functions/v1/prontudoc/cartao", { corpo: { acao: "cancelar" }, token: prova.token }).catch(() => {}); // R9.82: a cobrança do cartão para antes; se não der, o banco não deixa excluir
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
