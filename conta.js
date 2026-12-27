@@ -33,11 +33,11 @@
   function msgErro(j, st) {
     const t = String((j && (j.msg || j.error_description || j.message || j.error)) || "").toLowerCase(), c = String((j && (j.error_code || j.code)) || "");
     if (/invalid login|invalid_credentials/.test(t + c)) return "Login ou senha incorretos.";
-    if (/not confirmed|email_not_confirmed/.test(t + c)) return "Falta confirmar o e-mail: abra a mensagem que enviamos e toque no link.";
+    if (/not confirmed|email_not_confirmed/.test(t + c)) return "Falta confirmar o e-mail com o código que enviamos.";
     if (/already registered|user_already_exists|already been registered/.test(t + c)) return "Já existe uma conta com este e-mail. Use “Entrar” ou “Esqueci a senha”.";
     if (/password.*(short|at least|characters)|weak_password/.test(t + c)) return "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
     if (/rate limit|too many|over_email_send_rate_limit|over_request_rate_limit/.test(t + c) || st === 429) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
-    if (/not_authorized|not authorized/.test(t + c)) return "O nosso e-mail de confirmação não saiu agora. Entre com o Google ou fale com o Prontudoc."; // o servidor ainda usa o correio de teste do Supabase: só entrega para a equipe do projeto
+    if (/not_authorized|not authorized/.test(t + c)) return "O nosso e-mail de confirmação não saiu agora. Entre com o Google ou fale com o Prontudoc.";
     if (/same_password|different from the old/.test(t + c)) return "Escolha uma senha diferente da atual.";
     if (/invalid.*email|email_address_invalid/.test(t + c)) return "Confira o e-mail digitado.";
     if (/signups? not allowed|signup_disabled/.test(t + c)) return "Novos cadastros estão desligados no momento.";
@@ -88,8 +88,13 @@
   async function marcar(s, data) { s.user = await api("/auth/v1/user", { metodo: "PUT", corpo: { data }, token: s.access_token }); return s; }
   async function reenviar(email) { await api("/auth/v1/resend?redirect_to=" + encodeURIComponent(voltaPara("?confirmado=1")), { corpo: { type: "signup", email: String(email || "").trim() } }); }
   async function esqueci(email) { await api("/auth/v1/recover?redirect_to=" + encodeURIComponent(ehDono(email) ? DONO.volta : voltaPara("?nova-senha=1")), { corpo: { email: emailDe(email) } }); }
-  /** Troca a senha de quem já entrou. No login da equipe, a senha inicial deixa de valer. */
-  async function novaSenha(senha) { const s = await sessao(); if (!s) throw new Error("Entre de novo pelo link do e-mail."); const u = await api("/auth/v1/user", { metodo: "PUT", corpo: Object.assign({ password: senha }, daEquipe(s.user) ? { data: { trocar: false, termos_versao: TERMOS, termos_em: new Date().toISOString() } } : {}), token: s.access_token }); s.user = u; await gravar(s); }
+  /** R9.74: o e-mail leva um código de 8 números, sem link (link para endereço estranho ia para o spam). Devolve a sessão que o código abriu, sem guardar. tipo: "signup" (conta nova) ou "recovery" (senha nova). */
+  async function porCodigo(tipo, login, codigo) {
+    let j = null; try { j = await api("/auth/v1/verify", { corpo: { type: tipo, email: emailDe(login), token: String(codigo || "").replace(/\D/g, "") } }); } catch (e) { if (e.rede || e.status === 429 || e.status >= 500) throw e; }
+    if (!j || !j.access_token) throw new Error("Código errado ou vencido. Confira ou peça outro."); return comSessao(j);
+  }
+  /** Troca a senha de quem já entrou, ou da sessão que o código abriu (dada). No login da equipe, a senha inicial deixa de valer. */
+  async function novaSenha(senha, dada) { const s = dada || (await sessao()); if (!s) throw new Error("Entre de novo pelo link do e-mail."); const u = await api("/auth/v1/user", { metodo: "PUT", corpo: Object.assign({ password: senha }, daEquipe(s.user) ? { data: { trocar: false, termos_versao: TERMOS, termos_em: new Date().toISOString() } } : {}), token: s.access_token }); s.user = u; if (!dada) await gravar(s); return s; }
 
   /** Sessão válida (renova sozinha alguns minutos antes de vencer). Sem internet, mantém a última: a pessoa continua dentro. */
   async function sessao() {
@@ -178,5 +183,5 @@
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);

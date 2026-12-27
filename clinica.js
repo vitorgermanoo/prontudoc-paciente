@@ -1,4 +1,4 @@
-// Prontudoc R9.73 · abre o site público de uma clínica. Endereços: /nome-da-clinica (pelo 404.html) e clinica.html?c=nome. Páginas extras: #/nome-da-pagina
+// Prontudoc R9.74 · abre o site público de uma clínica. Endereços: /nome-da-clinica (pelo 404.html) e clinica.html?c=nome. Páginas extras: #/nome-da-pagina
 (function () {
   "use strict";
   const S = window.PDSite, raiz = new URL("./", document.currentScript.src).href, SB = "https://ysztktjvkdbskpsosfjp.supabase.co", slug = new URLSearchParams(location.search).get("c") || location.pathname.replace(/\/+$/, "").split("/").pop();
@@ -15,6 +15,7 @@
   const ir = (p) => { const h = p ? "#/" + p : ""; if (location.hash !== h) history.pushState(null, "", h || location.pathname + location.search); desenha(); scrollTo(0, 0); };
   function desenha() {
     const c = S.desenhar(cx, D, D.conteudo, { base: raiz, fotos: SB + "/storage/v1/object/public/sites/" + D.pasta + "/", pagina: pagina(), abrir, ir }), p = c.paginas.find((y) => y.on && y.slug === pagina()); document.title = (p ? p.nome + " · " : "") + D.clinica;
+    if (desenha.ja !== pagina()) cx.classList.add("sc-viva"); // a abertura entra devagar só na chegada, não a cada redesenho
     const l = [...cx.querySelectorAll(".sc-main>*")].slice(1); if (!("IntersectionObserver" in window) || desenha.ja === pagina()) return; desenha.ja = pagina();
     const ob = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("sc-ok"); ob.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" }); for (const e of l) { e.classList.add("sc-e"); ob.observe(e); }
   }
