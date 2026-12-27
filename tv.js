@@ -16,33 +16,44 @@
       [[659, 0], [784, 0.2], [988, 0.4]].forEach(function (p) { var o = ac.createOscillator(), g = ac.createGain(), q = ac.currentTime + p[1]; o.type = "sine"; o.frequency.value = p[0]; g.gain.setValueAtTime(0.0001, q); g.gain.exponentialRampToValueAtTime(0.22, q + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, q + 1.3); o.connect(g); g.connect(ac.destination); o.start(q); o.stop(q + 1.4); });
     } catch (e) { /* sem som: o nome continua na tela */ }
   }
-  function relogio() { var d = vitrine ? new Date(base * 1000) : new Date(); $("r").textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  var DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"], MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  function relogio() { var d = vitrine ? new Date(base * 1000) : new Date(); $("r").textContent = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); $("dt").textContent = DIAS[d.getDay()] + ", " + d.getDate() + " de " + MESES[d.getMonth()]; }
 
-  // a lista (8 últimos) fica sempre atrás; cada chamado novo cobre a tela por 5 segundos, um de cada vez
-  var marca = {}, mv = "", fila = [], vistos = {}, mostrando = false, tf = 0, desenho = "";
+  // quem foi chamado agora e os 6 anteriores ficam sempre atrás; cada chamado novo cobre a tela por 5 segundos, um de cada vez
+  var marca = {}, mv = "", fila = [], vistos = {}, mostrando = false, tf = 0, desenho = "", noite = false, quieto = false;
+  function veste() { document.body.className = (noite ? "noite " : "") + (quieto ? "quieto" : ""); }
   function hora(s) { var d = new Date(s * 1000); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
   function logo(clinica) { var i; if (/^data:image\//.test(marca.logo || "")) { i = el("img"); i.src = marca.logo; i.alt = clinica; } else i = el("b", "", clinica); return i; }
-  function cor() { return /^#[0-9a-f]{6}$/i.test(marca.cor || "") ? marca.cor : "#1d1d1f"; }
+  function hex(v, x) { return /^#[0-9a-f]{6}$/i.test(v || "") ? v : x; }
+  function cor() { return hex(marca.cor, "#1d1d1f"); }
+  function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+  function clara(h) { var c = rgb(h); return (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 165; } // cor clara pede letra escura
+  function sobre(h) { return clara(h) ? "#10242b" : "#fff"; }
+  function com(h, a) { return "rgba(" + rgb(h).join() + "," + a + ")"; }
+  function mancha(x, y, a) { return "radial-gradient(ellipse 62% 80% at " + x + "% " + y + "%," + com(cor(), a) + "," + com(cor(), 0) + " 72%)"; }
   function pintar(d) {
     var l = (d.chamadas || []).slice(0, 8), clinica = d.clinica || "Recepção", novos = [], i;
     if (d.marca) marca = d.marca; if (d.mv) mv = d.mv;
-    document.body.style.background = /^#[0-9a-f]{6}$/i.test(marca.fundo || "") ? marca.fundo : "#fff"; document.title = clinica; document.documentElement.style.setProperty("--c", cor());
+    var fundo = hex(marca.fundo, "#ffffff"); noite = !clara(fundo); document.body.style.background = [mancha(0, 0, 0.2), mancha(100, 12, 0.1), mancha(70, 112, 0.18), fundo].join(); veste(); document.title = clinica;
     $("f").hidden = true; $("h").hidden = $("m").hidden = false; $("ac").hidden = vitrine; relogio();
     for (i = 0; i < l.length; i++) if (!vistos[l[i].id]) { vistos[l[i].id] = 1; novos.unshift(l[i]); }
     if (!primeira && novos.length) { fila = fila.concat(novos); proximo(clinica); }
     var id = clinica + mv + l.map(function (x) { return x.id; }).join(); if (id !== desenho) { desenho = id; $("cl").textContent = ""; $("cl").appendChild(logo(clinica)); lista(l); }
     primeira = false;
   }
+  function tam(n) { return n.length > 34 ? "p" : n.length > 20 ? "m" : ""; }
   function lista(l) {
-    var m = $("m"); m.textContent = ""; m.className = "entra";
+    var m = $("m"), c = cor(); m.textContent = ""; m.className = "entra";
     if (!l.length) { var v = el("div", "vazio"); v.appendChild(el("b", "", "Boas-vindas")); v.appendChild(el("p", "", "Quando for a sua vez, o seu nome aparece aqui.")); return m.appendChild(v); }
-    var c = el("div", "cab"); c.appendChild(el("b", "", "Paciente")); c.appendChild(el("span", "", "Sala")); c.appendChild(el("i", "", "Horário")); m.appendChild(c);
-    l.forEach(function (x, i) { var r = el("div", i ? "l" : "l um"), s = el("span", "", x.sala || "—"); if (i) s.style.color = cor(); else r.style.background = cor(); r.appendChild(el("b", "", x.nome)); r.appendChild(s); r.appendChild(el("i", "", x.em ? hora(x.em) : "")); m.appendChild(r); });
+    var u = l[0], um = el("div", "um"), pe = el("p"), s; um.style.background = c; um.style.color = sobre(c);
+    um.appendChild(el("small", "", u.em ? "Chamada das " + hora(u.em) : "Chamada de agora")); um.appendChild(el("b", tam(u.nome), u.nome)); if (u.sala) { s = el("span", "", u.sala); s.style.background = sobre(c); s.style.color = clara(c) ? "#fff" : c; pe.appendChild(s); } pe.appendChild(document.createTextNode(u.dent || "")); um.appendChild(pe); m.appendChild(um);
+    if (l.length < 2) return; var ou = el("div", "ou"); ou.appendChild(el("h2", "", "Chamados antes"));
+    l.slice(1, 7).forEach(function (x) { var r = el("div", "l"), s; r.appendChild(el("b", "", x.nome)); if (x.sala) { s = el("span", "", x.sala); s.style.background = noite ? "rgba(255,255,255,.18)" : com(c, 0.13); s.style.color = noite ? "#fff" : clara(c) ? "#10242b" : c; r.appendChild(s); } r.appendChild(el("i", "", x.em ? hora(x.em) : "")); ou.appendChild(r); }); m.appendChild(ou);
   }
   function proximo(clinica) {
-    if (mostrando || !fila.length) return; mostrando = true; var x = fila.shift(), g = $("g"), s; g.textContent = ""; g.className = "";
-    if (marca.logo) g.appendChild(logo(clinica)); g.appendChild(el("div", "k", "Paciente")); g.appendChild(el("div", "n" + (x.nome.length > 34 ? " p" : x.nome.length > 20 ? " m" : ""), x.nome));
-    if (x.sala) { s = el("div", "s", x.sala); s.style.background = cor(); g.appendChild(s); } if (x.dent) g.appendChild(el("div", "d", x.dent));
+    if (mostrando || !fila.length) return; mostrando = true; var x = fila.shift(), g = $("g"), c = cor(), s; g.textContent = ""; g.className = ""; g.style.background = c; g.style.color = sobre(c); g.appendChild(el("i", "o")); g.appendChild(el("i", "o b"));
+    if (marca.logo) g.appendChild(logo(clinica)); g.appendChild(el("div", "k", "Paciente")); g.appendChild(el("div", "n " + tam(x.nome), x.nome));
+    if (x.sala) { s = el("div", "s", x.sala); s.style.background = sobre(c); s.style.color = clara(c) ? "#fff" : c; g.appendChild(s); } if (x.dent) g.appendChild(el("div", "d", x.dent));
     g.hidden = false; som(); tf = setTimeout(function () { g.className = "sai"; tf = setTimeout(function () { g.hidden = true; mostrando = false; proximo(clinica); }, 400); }, 5000);
   }
   function pedir(codigo, ok, no) {
@@ -59,7 +70,7 @@
       ls("pd.tv.cod", cod); pintar(d); t = setTimeout(volta, 4000);
     }, function () { if (meu !== vez) return; falhas++; if (falhas > 1) $("off").hidden = false; t = setTimeout(volta, Math.min(30000, 4000 * falhas)); });
   }
-  function codigo(erro) { clearTimeout(t); clearTimeout(tf); vez++; primeira = true; mostrando = false; fila = []; vistos = {}; mv = desenho = ""; marca = {}; document.body.style.background = ""; $("g").hidden = $("h").hidden = $("m").hidden = $("ac").hidden = $("off").hidden = true; $("f").hidden = false; $("e").textContent = erro || ""; $("c").value = ""; $("c").focus(); }
+  function codigo(erro) { clearTimeout(t); clearTimeout(tf); vez++; primeira = true; mostrando = false; fila = []; vistos = {}; mv = desenho = ""; marca = {}; noite = false; veste(); document.body.style.background = ""; $("g").hidden = $("h").hidden = $("m").hidden = $("ac").hidden = $("off").hidden = true; $("f").hidden = false; $("e").textContent = erro || ""; $("c").value = ""; $("c").focus(); }
   $("f").onsubmit = function (e) {
     e.preventDefault(); var c = limpa($("c").value); if (c.length !== 8) { $("e").textContent = "O código tem 8 letras e números."; return $("c").focus(); }
     $("e").textContent = "Ligando…"; som();
@@ -72,7 +83,7 @@
   function trocouTela() { $("fs").textContent = document.fullscreenElement || document.webkitFullscreenElement ? "Sair da tela cheia" : "Tela cheia"; }
   document.addEventListener("fullscreenchange", trocouTela); document.addEventListener("webkitfullscreenchange", trocouTela);
   // os botões somem quando ninguém mexe; a tela não apaga (onde o navegador deixa)
-  var q = 0; function mexeu() { document.body.className = ""; clearTimeout(q); q = setTimeout(function () { if ($("f").hidden) document.body.className = "quieto"; }, 6000); }
+  var q = 0; function mexeu() { quieto = false; veste(); clearTimeout(q); q = setTimeout(function () { if ($("f").hidden) { quieto = true; veste(); } }, 6000); }
   ["mousemove", "keydown", "touchstart", "click"].forEach(function (n) { document.addEventListener(n, mexeu); }); mexeu();
   function acesa() { try { if (navigator.wakeLock && !document.hidden) navigator.wakeLock.request("screen").catch(function () {}); } catch (e) { /* ok */ } }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { acesa(); volta(); } else clearTimeout(t); }); acesa();

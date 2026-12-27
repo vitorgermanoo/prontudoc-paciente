@@ -189,19 +189,20 @@
   // R9.68: os ids continuam solo/equipe/clinica para não perder o que já foi salvo. Atenção: "equipe" é o plano Clínica e "clinica" é o Completo.
   // O clínico geral vem em todos. "esp" = quantas especialidades a clínica pode ligar (Infinity = todas).
   const PLANOS = [
-    { id: "solo", nome: "Essencial", mes: 89.9, ano: 899, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "1 especialidade à sua escolha", para: "Para o dentista que atende sozinho.", mais: "Tudo para atender no dia a dia:",
+    { id: "solo", nome: "Essencial", mes: 89.9, ano: 899, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "1 especialidade à sua escolha", cabe: "1 dentista e 1 na recepção", para: "Para o dentista que atende sozinho.", mais: "Tudo para atender no dia a dia:",
       tem: ["Prontuário, odontograma e orçamento", "1 especialidade: Orto, Endo, Implante ou HOF", "Agenda com lembrete no WhatsApp", "Site e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"] },
-    { id: "equipe", nome: "Clínica", mes: 149.9, ano: 1499, dentistas: 4, equipe: 4, unidades: 1, esp: Infinity, espTx: "Quantas especialidades quiser", dest: true, para: "Para o consultório que tem equipe.", mais: "Tudo do Essencial, e mais:",
+    { id: "equipe", nome: "Clínica", mes: 149.9, ano: 1499, dentistas: 4, equipe: 4, unidades: 1, esp: Infinity, espTx: "Quantas especialidades quiser", dest: true, cabe: "Até 4 dentistas e 4 na equipe", para: "Para o consultório que tem equipe.", mais: "Tudo do Essencial, e mais:",
       tem: ["Quantas especialidades quiser", "Pronix, assistente de IA", "WhatsApp que responde sozinho", "Comissão e pagamento da equipe*", "Laboratório, estoque e esterilização", "Chat da equipe", "Salas e TV de chamada"] },
     { id: "clinica", nome: "Completo", mes: 249.9, ano: 2499, dentistas: Infinity, equipe: Infinity, unidades: Infinity, esp: Infinity, espTx: "Quantas especialidades quiser", para: "Para a clínica grande ou rede.", mais: "Tudo do Clínica, e mais:",
       tem: ["Dentistas, equipe e unidades sem limite", "Metas do mês e lucro por procedimento", "Metas da equipe e de quem avalia", "Orçamentos parados para recuperar", "Encaixe: quem chamar quando abre vaga", "Risco de falta de cada paciente", "Glosa do convênio e parcelas atrasadas", "Notas que os pacientes dão", "Suporte prioritário"] },
   ];
   const AVISO = "* O Prontudoc calcula os valores. Quem paga a equipe é a própria clínica.";
-  // tabela "O que tem em cada plano": texto, Essencial, Clínica, Completo (true = tem, false = não tem)
-  const COMPARA = [["Dentistas", "1", "até 4", "sem limite"], ["Recepção e auxiliares", "1", "até 4", "sem limite"], ["Unidades", "1", "1", "sem limite"], ["Especialidades: Orto, Endo, Implante e HOF", "1 à escolha", "quantas quiser", "quantas quiser"]].concat(
-    ["Prontuário, odontograma e orçamento", "Agenda com lembrete no WhatsApp", "Site e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"].map((t) => [t, true, true, true]),
-    ["Pronix, assistente de IA", "WhatsApp que responde sozinho", "Laboratório, estoque e esterilização", "Chat, salas e TV de chamada", "Comissão e pagamento da equipe*"].map((t) => [t, false, true, true]),
-    PLANOS[2].tem.slice(1).map((t) => [t, false, false, true]));
+  // tabela "O que tem em cada plano": texto, Essencial, Clínica, Completo (true = tem, false = não tem). Linha só com o texto = título do grupo
+  const T = true, F = false, COMPARA = [["A clínica"], ["Dentistas", "1", "até 4", "sem limite"], ["Recepção e auxiliares", "1", "até 4", "sem limite"], ["Unidades", "1", "1", "sem limite"], ["Especialidades: Orto, Endo, Implante e HOF", "1 à escolha", "quantas quiser", "quantas quiser"],
+    ["No atendimento"], ["Prontuário, odontograma e orçamento", T, T, T], ["Receitas e encaminhamentos", T, T, T], ["Site e área do paciente", T, T, T], ["Tomografia", T, T, T], ["Libras", T, T, T], ["Pronix, assistente de IA", F, T, T],
+    ["Agenda e equipe"], ["Agenda com lembrete no WhatsApp", T, T, T], ["WhatsApp que responde sozinho", F, T, T], ["Chat, salas e TV de chamada", F, T, T], ["Laboratório, estoque e esterilização", F, T, T], ["Encaixe: quem chamar quando abre vaga", F, F, T], ["Risco de falta de cada paciente", F, F, T], ["Notas que os pacientes dão", F, F, T],
+    ["Dinheiro"], ["Financeiro simples e cópia na nuvem", T, T, T], ["Comissão e pagamento da equipe*", F, T, T], ["Metas do mês e lucro por procedimento", F, F, T], ["Metas da equipe e de quem avalia", F, F, T], ["Orçamentos parados para recuperar", F, F, T], ["Glosa do convênio e parcelas atrasadas", F, F, T],
+    ["Ajuda"], ["Suporte prioritário", F, F, T]];
   // R9.68: o que cada plano pago NÃO tem. No teste grátis fica tudo liberado; nada é apagado, só some da tela, e volta ao mudar de plano.
   const SO_COMPLETO = ["metas", "parados", "encaixe", "risco", "glosa", "notas"], FORA = { solo: ["pronix", "whats", "chat", "lab", "salas", "comissao"].concat(SO_COMPLETO), equipe: SO_COMPLETO, clinica: [] };
   let fora = [];
