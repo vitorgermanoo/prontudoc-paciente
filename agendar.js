@@ -40,7 +40,7 @@
   // paciente inventado da demonstração
   function areaDemo() {
     const cons = demoMinha ? [{ dia: demoMinha.dia, inicio: demoMinha.inicio, dent: "", muda: true }] : [];
-    return { t: "demo", c: slug, nome: "Mariana", fone: true, consultas: cons, plano: { l: "pt", cor: P.cor || "#1E8E63", em: P.hoje, val: P.dias[P.dias.length - 1].dia, c: { n: P.clinica, d: "", e: P.endereco || "", t: P.telefone || "" }, tot: 3130, ds: 130, pago: 950,
+    return { t: "demo", prop: [{ emb: "" }], c: slug, nome: "Mariana", fone: true, consultas: cons, plano: { l: "pt", cor: P.cor || "#1E8E63", em: P.hoje, val: P.dias[P.dias.length - 1].dia, c: { n: P.clinica, d: "", e: P.endereco || "", t: P.telefone || "" }, tot: 3130, ds: 130, pago: 950,
       f: [["Primeiro: aliviar a dor e tratar infecções", "", [["36", "Tratamento de canal", 850, 1, "E"]]], ["Saúde da gengiva", "", [["", "Limpeza", 180, 1, ""]]], ["Restaurações", "", [["26", "Restauração em resina (MO)", 250, 0, "R:MO"], ["15", "Restauração em resina (O)", 250, 0, "R:O"]]], ["Reabilitação", "", [["36", "Coroa de porcelana", 1600, 0, "C"]]]] } };
   }
   function cores(hex) {
@@ -186,7 +186,7 @@
       if (!cpfOk(so(cpf.value))) { cpf.focus(); throw new Error("Confira o CPF."); } const [d, m, a] = nasc.value.split("/"), iso = `${a}-${m}-${d}`, x = new Date(iso + "T12:00:00");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(x) || x.getDate() !== +d || +a < 1900 || x > new Date()) { nasc.focus(); throw new Error("Confira a data de nascimento: dia, mês e ano."); }
       if (!ck.checked) { ck.focus(); throw new Error("Marque o aceite para continuar."); }
-      S.eu = { nome: nome.value.trim(), cpf: so(cpf.value), nasc: iso }; S.novo = null;
+      S.eu = { nome: nome.value.trim(), cpf: so(cpf.value), nasc: iso }; dono = S.eu; S.novo = null;
       const vai = async (c) => { let r; try { r = await pedir(Object.assign({ acao: "entrar" }, S.eu, { c })); } catch (er) { if (er.status !== 404 || !S.quero || !P) throw er; S.novo = S.eu; return contato(); } if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
     }); };
     tela(P ? topo(15, inicio) : null, ...tit(S.quero ? "Quem vai ser atendido?" : "Seu tratamento", S.quero ? "Com estes dados a clínica encontra a sua ficha." : "Entre com os dados que você informou na clínica."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Seus dados viajam protegidos e o CPF não fica guardado aqui."), P && zapDe() ? falar("bt sutil") : null);
@@ -196,12 +196,25 @@
   async function chegou(r) { guardaT(r.t); if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } if (!S.quero) return mostrarArea(r); S.oi = r.nome; if (S.hora) return dados(); /* a visita venceu no meio: volta para onde estava */ r.fone ? motivo() : contato(); }
   async function area() { if (!T) return entrar(); try { await chegou(await pedir({ acao: "entrar", t: T })); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(); } entrar(e.message); } }
   const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug + (DOSITE ? "&site=1" : ""));
+  /** R9.80 · o orçamento por link: a chave vem trancada e só abre aqui, com o CPF e o nascimento que a pessoa digitou (src/shared/proposta.js, tranca). */
+  let dono = null;
+  async function abreProp(l) {
+    if (DEMO) return "demo"; try { const g = sessionStorage.getItem("pd-prop"); if (!dono && g) return g; } catch (e) { /* navegação privada */ } if (!dono) return "";
+    const cr = crypto.subtle, k0 = await cr.importKey("raw", new TextEncoder().encode(dono.cpf + "|" + dono.nasc), "PBKDF2", false, ["deriveKey"]);
+    for (const x of l) try { const u = Uint8Array.from(atob(x.emb.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), k = await cr.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: u.slice(0, 16), iterations: 250000 }, k0, { name: "AES-GCM", length: 256 }, false, ["decrypt"]), t = new TextDecoder().decode(await cr.decrypt({ name: "AES-GCM", iv: u.slice(16, 28) }, k, u.slice(28))); if (/^[0-9a-f]{24}\.[\w-]{22}$/.test(t)) { try { sessionStorage.setItem("pd-prop", t); } catch (e) { /* navegação privada */ } return t; } } catch (e) { /* a ficha mudou depois: tenta a outra */ }
+    return "";
+  }
+  function propDe(r) {
+    const cx = el("div"); if (!(r.prop || []).length) return cx;
+    abreProp(r.prop).then((k) => { if (!k) return; const c = el("div", "con orc"), quer = r.prop[0].resposta === "quero"; c.append(el("h3", "", quer ? "O plano que você escolheu" : "O seu orçamento está pronto"), el("p", "", quer ? "Veja de novo as etapas e o pagamento." : "Veja o resultado, as etapas e o valor."), lk(quer ? "Ver o plano" : "Ver o orçamento", "proposta.html#" + k, "ir", "bt p")); cx.append(c); }).catch(() => {});
+    return cx;
+  }
   function mostrarArea(r) {
     S = { minha: S.minha }; history.replaceState(null, "", endereco() + "#area");
-    const o = el("div", "saud"), sair = el("button", "", "Sair", { type: "button" }); sair.onclick = () => { guardaT(""); history.replaceState(null, "", endereco()); inicio(); }; o.append(el("h2", "tit", "Olá, " + r.nome + "!"), sair);
+    const o = el("div", "saud"), sair = el("button", "", "Sair", { type: "button" }); sair.onclick = () => { guardaT(""); dono = null; try { sessionStorage.removeItem("pd-prop"); } catch (e) { /* navegação privada */ } history.replaceState(null, "", endereco()); inicio(); }; o.append(el("h2", "tit", "Olá, " + r.nome + "!"), sair);
     const marcar = bt(r.consultas.length ? "Marcar outra consulta" : "Marcar consulta", "p", () => { r.fone ? motivo() : contato(); }, "cal"), x = [];
     for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, un: c.un, area: true }; k.append(cartao(c.dia, c.inicio, [nomeUn(c.un), c.dent])); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } x.push(k); }
-    tela(topo(100, inicio), o, x.length ? el("h3", "sec", x.length > 1 ? "Próximas consultas" : "Próxima consulta") : null, ...x, marcar, el("h3", "sec", "Plano de tratamento"), planoDe(r.plano));
+    tela(topo(100, inicio), o, propDe(r), x.length ? el("h3", "sec", x.length > 1 ? "Próximas consultas" : "Próxima consulta") : null, ...x, marcar, el("h3", "sec", "Plano de tratamento"), planoDe(r.plano));
   }
   const din = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   function planoDe(D) {

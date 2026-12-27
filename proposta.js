@@ -8,10 +8,15 @@
   function bytes(s) { return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), function (c) { return c.charCodeAt(0); }); }
   function abreCifra(d, k) { var u = bytes(d); return crypto.subtle.importKey("raw", bytes(k + "=="), "AES-GCM", false, ["decrypt"]).then(function (c) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12) }, c, u.subarray(12)); }).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); }); }
   function whats(t) { var n = (D && D.c.t) || ""; return n.length >= 10 ? "https://wa.me/" + (n.length <= 11 ? "55" + n : n) + "?text=" + encodeURIComponent(t) : ""; }
-  function fim(t, p, msg, volta) { $("m").hidden = true; $("f").hidden = false; $("fT").textContent = t; $("fP").textContent = p; var w = msg && whats(msg); $("wa").hidden = !w; if (w) $("wa").href = w; $("vo").hidden = !volta; scrollTo(0, 0); }
-  function cor(c) { if (!/^#[0-9a-f]{6}$/i.test(c || "")) return; var l = [1, 3, 5].map(function (i) { return parseInt(c.slice(i, i + 2), 16); }), r = document.documentElement.style; r.setProperty("--c", c); if (l[0] * 0.3 + l[1] * 0.59 + l[2] * 0.11 > 165) { r.setProperty("--ct", "#1d1d1f"); } }
+  function fim(t, p, msg, volta) { $("m").hidden = true; $("f").hidden = false; $("fT").textContent = t; $("fP").textContent = p; var w = msg && whats(msg); $("wa").hidden = !w; if (w) $("wa").href = w; $("vo").hidden = !volta; $("px").hidden = true; scrollTo(0, 0); }
+  function cor(c) { if (!/^#[0-9a-f]{6}$/i.test(c || "")) return; var l = [1, 3, 5].map(function (i) { return parseInt(c.slice(i, i + 2), 16); }), r = document.documentElement.style, luz = l[0] * 0.3 + l[1] * 0.59 + l[2] * 0.11, mix = function (alvo, k) { return "rgb(" + l.map(function (x) { return Math.round(x + (alvo - x) * k); }).join(",") + ")"; };
+    // a página inteira parte da cor da clínica: fundo bem claro, detalhes fortes e letra sempre legível
+    r.setProperty("--c", c); r.setProperty("--f1", mix(255, 0.72)); r.setProperty("--f2", mix(255, 0.84)); r.setProperty("--f3", mix(255, 0.92)); if (luz > 165) r.setProperty("--ct", "#1d1d1f"); if (luz > 110) r.setProperty("--cx", mix(20, 0.6)); }
+  /** O valor sobe contando até parar no certo. */
+  var conta = 0;
+  function sobe(e, v, antes) { var eu = ++conta, t0 = 0, de = Number(e.dataset.v) || 0; e.dataset.v = v; requestAnimationFrame(function q(t) { if (eu !== conta) return; t0 = t0 || t; var k = Math.min(1, (t - t0) / 700), z = 1 - Math.pow(1 - k, 3); e.textContent = antes + brl(k < 1 ? de + (v - de) * z : v); if (k < 1) requestAnimationFrame(q); }); }
   var imagem = function (s) { return /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(s || ""); };
-  function total() { var v = D.ops[op].v; $("v1").textContent = forma === "vista" ? brl(v.vista) : v.n + "x de " + brl(v.parcela); $("v2").textContent = forma === "vista" ? (v.desc ? "à vista, com " + v.desc + "% de desconto" : "à vista") : "sem juros · total " + brl(v.total); }
+  function total() { var v = D.ops[op].v; sobe($("v1"), forma === "vista" ? v.vista : v.parcela, forma === "vista" ? "" : v.n + "x de "); $("v2").textContent = forma === "vista" ? (v.desc ? "à vista, com " + v.desc + "% de desconto" : "à vista") : "sem juros · total " + brl(v.total); }
   function formas() {
     var g = $("fm"), l = D.ops[op].v.n > 1 ? [["vista", "À vista"], ["parcelado", "Parcelado"]] : [["vista", "À vista"]]; if (l.length < 2) forma = "vista"; g.textContent = ""; g.hidden = l.length < 2;
     l.forEach(function (x) { var b = el("button", "", x[1]); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(x[0] === forma)); b.onclick = function () { forma = x[0]; [].forEach.call(g.children, function (y) { y.setAttribute("aria-checked", String(y === b)); }); total(); }; g.appendChild(b); }); total();
@@ -24,31 +29,54 @@
       if (o.vant) c.appendChild(el("p", "vt", o.vant)); if (o.lim) c.appendChild(el("p", "vt", "Vale saber: " + o.lim)); bx.appendChild(c);
     });
   }
+  /** O QR Code vem pronto da clínica, com o valor travado (src/shared/cobrar.js): aqui só desenha. */
+  function pix() {
+    var x = D.ops[op].px; if (forma !== "vista" || !x || !x.c || !(x.n > 20 && x.n < 90) || x.q.length !== x.n * x.n) return; var d = "", T = x.n + 8, N = "http://www.w3.org/2000/svg", s = document.createElementNS(N, "svg"), p = document.createElementNS(N, "path");
+    for (var i = 0; i < x.q.length; i++) if (x.q[i] === "1") d += "M" + (i % x.n + 4) + " " + (Math.floor(i / x.n) + 4) + "h1v1h-1z"; s.setAttribute("viewBox", "0 0 " + T + " " + T); s.setAttribute("role", "img"); s.setAttribute("aria-label", "QR Code Pix"); s.setAttribute("shape-rendering", "crispEdges"); p.setAttribute("d", d); s.appendChild(p);
+    $("pxQ").replaceChildren(s); $("pxV").textContent = brl(D.ops[op].v.vista); $("px").hidden = false; var b = $("pxC"); b.onclick = function () { navigator.clipboard.writeText(x.c).then(function () { b.textContent = "Código copiado"; }, function () { b.textContent = x.c; b.classList.add("cod"); }); };
+  }
+  /** Já escolheu: a proposta vira só leitura, com a opção que ele quis. Quem muda é a clínica. */
+  function trava() { D.ops = [D.ops[op]]; op = 0; opcoes(); $("opT").textContent = "O que você escolheu"; $("fm").hidden = true; total(); $("pe").hidden = true; $("m").classList.add("lida"); }
+  var MAT = { natural: "Natural", resina: "Resina", porcelana: "Porcelana" };
+  function fotos() {
+    var v = (D.foto.v || [{ b: D.foto.b, mat: "", cor: "" }]).filter(function (x) { return imagem(x.b); }), g = $("mt"), usa = function (x) { $("fB").src = x.b; $("tb").textContent = !D.foto.sim ? "Depois" : MAT[x.mat] ? "Simulação · " + MAT[x.mat] : "Simulação"; }; if (!v.length) return false;
+    $("fA").src = D.foto.a; usa(v[0]); g.hidden = v.length < 2; var nome = function (x) { return (MAT[x.mat] || "Sorriso") + (v.some(function (y) { return y !== x && y.mat === x.mat; }) ? " " + x.cor : ""); };
+    if (v.length > 1) v.forEach(function (x, i) { var b = el("button", "", nome(x)); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(!i)); b.onclick = function () { usa(x); [].forEach.call(g.children, function (y) { y.setAttribute("aria-checked", String(y === b)); }); passa(); }; g.appendChild(b); });
+    return true;
+  }
+  /** A linha do antes e depois passa sozinha uma vez e para no meio; se a pessoa tocar, é dela. */
+  var vez = 0;
+  function passa() { var eu = ++vez, t0 = 0; requestAnimationFrame(function q(t) { if (eu !== vez) return; t0 = t0 || t; var k = Math.min(1, (t - t0) / 2400), z = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, p = z < 0.6 ? 96 - 90 * (z / 0.6) : 6 + 44 * ((z - 0.6) / 0.4); $("cmp").style.setProperty("--p", p + "%"); $("rg").value = p; if (k < 1) requestAnimationFrame(q); }); }
+  function entra() {
+    var l = document.querySelectorAll(".ap"), ver = function (e) { e.classList.add("vi"); if (e.id === "sFoto") passa(); }; if (!("IntersectionObserver" in window)) return [].forEach.call(l, ver);
+    var o = new IntersectionObserver(function (x) { x.forEach(function (e) { if (e.isIntersecting) { ver(e.target); o.unobserve(e.target); } }); }, { rootMargin: "0px 0px -12% 0px" }); [].forEach.call(l, function (e) { o.observe(e); });
+  }
   function mostra() {
-    cor(D.cor); $("cl").textContent = D.c.n; $("dt").textContent = D.c.d && D.c.d !== D.c.n ? D.c.d : ""; $("oi").textContent = D.nome ? D.nome + ", este é o seu plano." : "Este é o seu plano."; $("rec").textContent = D.recado || "Feito para você, no seu tempo. Veja com calma.";
-    if (D.foto && imagem(D.foto.a) && imagem(D.foto.b)) {
-      $("sFoto").hidden = false; $("fA").src = D.foto.a; $("fB").src = D.foto.b; $("ftT").textContent = D.foto.sim ? "O seu sorriso pode ficar assim" : "O seu antes e depois"; $("tb").textContent = D.foto.sim ? "Simulação" : "Depois"; $("ftN").textContent = D.foto.sim ? "É uma simulação feita por computador para ajudar na conversa. Não é promessa: o resultado depende do seu caso." : "Fotos suas. Só abre quem tem este link."; $("rg").oninput = function () { $("cmp").style.setProperty("--p", this.value + "%"); };
+    cor(D.cor); if (/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(D.c.l || "")) { $("lg").src = D.c.l; $("lg").hidden = false; } $("cl").textContent = D.c.n; $("dt").textContent = D.c.d && D.c.d !== D.c.n ? D.c.d : ""; $("oi").textContent = D.nome ? D.nome + ", este é o seu plano." : "Este é o seu plano."; $("rec").textContent = D.recado || "Feito para você, no seu tempo. Veja com calma.";
+    if (D.foto && imagem(D.foto.a) && fotos()) {
+      $("sFoto").hidden = false; $("ftT").textContent = D.foto.sim ? "O seu sorriso pode ficar assim" : "O seu antes e depois"; $("ftN").textContent = D.foto.sim ? "É uma simulação feita por computador para ajudar na conversa. Não é promessa: o resultado depende do seu caso." : "Fotos suas. Só abre quem tem este link."; $("rg").oninput = function () { vez++; $("cmp").style.setProperty("--p", this.value + "%"); };
     }
     op = Math.max(0, D.ops.findIndex(function (o) { return o.rec; })); opcoes(); formas();
     if (D.ex && D.ex.length) { $("sEx").hidden = false; D.ex.forEach(function (x) { var d = el("details"); d.append(el("summary", "", x[0]), el("p", "", x[1])); $("ex").appendChild(d); }); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(D.valido || "")) $("val").textContent = "Valores válidos até " + D.valido.split("-").reverse().join("/") + ".";
-    $("m").hidden = false;
+    $("m").hidden = false; entra();
   }
   var txt = function () { var o = D.ops[op]; return "Olá! Vi a proposta e quero fazer" + (o.k ? " a opção " + o.k + " (" + o.t + ")" : " o tratamento") + ", " + (forma === "vista" ? "à vista" : "parcelado") + "."; };
   function manda(r) {
-    var o = D.ops[op], foi = function () { r === "quero" ? fim("Que bom!", "A clínica já recebeu o seu aviso e vai falar com você para marcar.", txt()) : fim("Vamos conversar", "A clínica já sabe que você tem uma dúvida.", "Olá! Vi a proposta e tenho uma dúvida.", true); };
+    var o = D.ops[op], foi = function () { r === "quero" ? (fim("Que bom!", "A clínica já recebeu o seu aviso e vai falar com você para marcar.", txt(), true), pix(), trava()) : fim("Vamos conversar", "A clínica já sabe que você tem uma dúvida.", "Olá! Vi a proposta e tenho uma dúvida.", true); };
     if (demo) return foi(); $("sim").disabled = $("duv").disabled = true; $("er").textContent = "";
     rpc("proposta_responder", { p_codigo: m[1], p_resposta: r, p_opcao: o.k || "", p_forma: forma }).then(foi).catch(function () { $("er").textContent = "Não deu para enviar. Confira a internet e tente de novo."; }).then(function () { $("sim").disabled = $("duv").disabled = false; });
   }
-  $("sim").onclick = function () { manda("quero"); }; $("duv").onclick = function () { manda("duvida"); }; $("vo").onclick = function () { $("f").hidden = true; $("m").hidden = false; };
+  $("sim").onclick = function () { var o = D.ops[op], v = o.v; $("cfP").textContent = (o.t ? o.t + ": " : "") + (forma === "vista" ? brl(v.vista) + " à vista." : v.n + "x de " + brl(v.parcela) + "."); $("cf").showModal(); }; $("cfN").onclick = function () { $("cf").close(); }; $("cfS").onclick = function () { $("cf").close(); manda("quero"); }; $("duv").onclick = function () { manda("duvida"); }; $("vo").onclick = function () { $("f").hidden = true; $("m").hidden = false; };
   if (demo) {
-    var cx = function (d) { var c = document.createElement("canvas"); c.width = 720; c.height = 480; var g = c.getContext("2d"), a = g.createLinearGradient(0, 0, 720, 480); a.addColorStop(0, d ? "#dfeaff" : "#e9e2da"); a.addColorStop(1, d ? "#f3e4ff" : "#d8cec2"); g.fillStyle = a; g.fillRect(0, 0, 720, 480); g.fillStyle = d ? "#fff" : "#efe3c4"; for (var i = -3; i < 3; i++) { g.beginPath(); g.roundRect(360 + i * 78 + 3, 180 + Math.abs(i + 0.5) * 6, 72, 110 - Math.abs(i + 0.5) * 10, 22); g.fill(); } return c.toDataURL("image/jpeg", 0.8); };
-    D = { nome: "Ana", c: { n: "Clínica Sorriso", d: "Dra. Lia Prado", t: "" }, cor: "#2E5C84", foto: { a: cx(0), b: cx(1), sim: 1 }, recado: "", valido: "", ex: [["Clareamento dental", "O clareamento deixa os dentes mais brancos com um gel que age por dentro do esmalte, sem desgastar o dente."]], ops: [{ k: "A", t: "Tratamento ideal", rec: 1, vant: "O mais completo e duradouro para o caso.", lim: "Maior custo.", f: [["", "", [["11", "Faceta de porcelana", 1800], ["21", "Faceta de porcelana", 1800]]]], v: { total: 3600, n: 10, parcela: 360, vista: 3420, desc: 5 } }, { k: "B", t: "Mais em conta", rec: 0, vant: "Feita na hora, sem laboratório.", lim: "Pode manchar com o tempo.", f: [["", "", [["11", "Faceta em resina", 600], ["21", "Faceta em resina", 600]]]], v: { total: 1200, n: 10, parcela: 120, vista: 1140, desc: 5 } }] };
+    // exemplo desenhado (nenhum paciente): d = 0 antes, 1 natural, 2 resina, 3 porcelana
+    var cx = function (d) { var c = document.createElement("canvas"); c.width = 720; c.height = 480; var g = c.getContext("2d"), a = g.createLinearGradient(0, 0, 720, 480), k; a.addColorStop(0, d ? "#dfeaff" : "#e9e2da"); a.addColorStop(1, d ? "#f3e4ff" : "#d8cec2"); g.fillStyle = a; g.fillRect(0, 0, 720, 480); for (var i = -3; i < 3; i++) { k = Math.abs(i + 0.5); a = g.createLinearGradient(0, 180, 0, 290); a.addColorStop(0, ["#e6d6ae", "#fbf6ea", "#fffdf8", "#ffffff"][d]); a.addColorStop(1, ["#efe3c4", "#fffdf6", "#fbf7ef", "#d9e6f7"][d]); g.fillStyle = a; g.beginPath(); g.roundRect(360 + i * 78 + 3, 180 + k * 6 + (d ? 0 : (i % 2) * 7), 72, 110 - k * 10, 22); g.fill(); if (d === 3) { g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.roundRect(360 + i * 78 + 16, 194 + k * 6, 9, 50 - k * 6, 5); g.fill(); } } return c.toDataURL("image/jpeg", 0.8); };
+    D = { nome: "Ana", c: { n: "Clínica Sorriso", d: "Dra. Lia Prado", t: "" }, cor: "#2E5C84", foto: { a: cx(0), v: [{ b: cx(3), mat: "porcelana", cor: "BL2" }, { b: cx(2), mat: "resina", cor: "BL2" }, { b: cx(1), mat: "natural", cor: "BL2" }], sim: 1 }, recado: "", valido: "", ex: [["Clareamento dental", "O clareamento deixa os dentes mais brancos com um gel que age por dentro do esmalte, sem desgastar o dente."]], ops: [{ k: "A", t: "Tratamento ideal", rec: 1, vant: "O mais completo e duradouro para o caso.", lim: "Maior custo.", f: [["", "", [["11", "Faceta de porcelana", 1800], ["21", "Faceta de porcelana", 1800]]]], v: { total: 3600, n: 10, parcela: 360, vista: 3420, desc: 5 } }, { k: "B", t: "Mais em conta", rec: 0, vant: "Feita na hora, sem laboratório.", lim: "Pode manchar com o tempo.", f: [["", "", [["11", "Faceta em resina", 600], ["21", "Faceta em resina", 600]]]], v: { total: 1200, n: 10, parcela: 120, vista: 1140, desc: 5 } }] };
     return mostra();
   }
   if (!m) return fim("Link incompleto", "Abra o link inteiro que a clínica mandou.");
   rpc("proposta_ver", { p_codigo: m[1] }).then(function (r) {
     if (!r) return fim("Esta proposta não vale mais", "Peça à clínica para mandar uma nova.");
-    return abreCifra(r.dados, m[2]).then(function (x) { D = x; mostra(); if (r.resposta === "quero") { op = Math.max(0, D.ops.findIndex(function (o) { return o.k === (r.opcao || ""); })); forma = r.forma || "vista"; fim("Você já respondeu", "A clínica já sabe que você quer fazer.", txt()); } }, function () { fim("Link incompleto", "Abra o link inteiro que a clínica mandou."); });
+    return abreCifra(r.dados, m[2]).then(function (x) { D = x; mostra(); if (r.resposta === "quero") { op = Math.max(0, D.ops.findIndex(function (o) { return o.k === (r.opcao || ""); })); forma = r.forma || "vista"; fim("Você já respondeu", "A clínica já sabe que você quer fazer. Para mudar, é só falar com ela.", txt(), true); pix(); trava(); } }, function () { fim("Link incompleto", "Abra o link inteiro que a clínica mandou."); });
   }).catch(function () { fim("Sem internet agora", "Tente abrir o link de novo daqui a pouco."); });
 })();

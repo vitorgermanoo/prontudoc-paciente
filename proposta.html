@@ -11,17 +11,20 @@
 </head>
 <body>
 <main id="m" hidden>
-  <header><b id="cl"></b><small id="dt"></small></header>
+  <header><img id="lg" alt="" hidden><b id="cl"></b><small id="dt"></small></header>
   <section class="ab"><h1 id="oi"></h1><p id="rec"></p></section>
-  <section id="sFoto" hidden><h2 id="ftT"></h2>
+  <section class="ap" id="sFoto" hidden><h2 id="ftT"></h2>
     <div class="cmp" id="cmp"><img id="fA" alt="Antes"><img id="fB" alt="Depois"><i></i><span class="ta">Antes</span><span class="tb" id="tb">Depois</span><input id="rg" type="range" min="0" max="100" value="50" aria-label="Arraste para comparar o antes e o depois"></div>
+    <div class="sg mt" id="mt" role="radiogroup" aria-label="Tipo de sorriso" hidden></div>
     <p class="n" id="ftN"></p></section>
-  <section><h2 id="opT"></h2><div id="ops"></div></section>
-  <section id="sEx" hidden><h2>Entenda cada etapa</h2><div id="ex"></div></section>
-  <section class="vl"><h2>Como você prefere pagar?</h2><div class="sg" id="fm" role="radiogroup" aria-label="Forma de pagamento"></div><div class="tt" aria-live="polite"><strong id="v1"></strong><span id="v2"></span></div></section>
+  <section class="ap"><h2 id="opT"></h2><div id="ops"></div></section>
+  <section class="ap" id="sEx" hidden><h2>Entenda cada etapa</h2><div id="ex"></div></section>
+  <section class="vl ap"><h2>Como você prefere pagar?</h2><div class="sg" id="fm" role="radiogroup" aria-label="Forma de pagamento"></div><div class="tt" aria-live="polite"><strong id="v1"></strong><span id="v2"></span></div></section>
   <p class="n" id="val"></p><p class="n">Esta página não é um contrato. A clínica confirma com você os valores, as datas e a assinatura. Cada caso responde de um jeito.</p>
-  <div class="pe"><button class="g" id="sim" type="button">Quero fazer</button><button class="g l" id="duv" type="button">Tenho uma dúvida</button><p id="er" role="alert"></p></div>
+  <p class="feito">Feito por Prontudoc</p>
+  <div class="pe" id="pe"><button class="g" id="sim" type="button">Quero fazer</button><button class="g l" id="duv" type="button">Tenho uma dúvida</button><p id="er" role="alert"></p></div>
 </main>
-<main id="f" class="fim" hidden><div class="ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></div><h1 id="fT"></h1><p id="fP"></p><a class="g" id="wa" hidden rel="noopener">Falar com a clínica</a><button class="g l" id="vo" type="button" hidden>Ver a proposta de novo</button></main>
+<main id="f" class="fim" hidden><div class="ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></div><h1 id="fT"></h1><p id="fP"></p><div class="px" id="px" hidden><small>Pague com Pix</small><strong id="pxV"></strong><div id="pxQ"></div><button class="g l" id="pxC" type="button">Copiar o código Pix</button><p>Leia o QR Code ou cole o código no aplicativo do seu banco. O valor já vem pronto e cai direto na conta da clínica. Confira o nome antes de pagar.</p></div><a class="g" id="wa" hidden rel="noopener">Falar com a clínica</a><button class="g l" id="vo" type="button" hidden>Ver a proposta de novo</button><p class="feito">Feito por Prontudoc</p></main>
+<dialog id="cf" aria-labelledby="cfT"><h2 id="cfT">Posso confirmar?</h2><p id="cfP"></p><p class="n">Depois de confirmar, só a clínica consegue mudar.</p><button class="g" id="cfS" type="button">Confirmar</button><button class="g l" id="cfN" type="button">Voltar</button></dialog>
 <script src="proposta.js"></script></body>
 </html>
