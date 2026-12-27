@@ -2,7 +2,8 @@
 (() => {
   "use strict";
   const SERVIDOR = "https://ysztktjvkdbskpsosfjp.supabase.co/functions/v1/prontudoc/site";
-  const q = new URLSearchParams(location.search), DEMO = q.has("demo"), app = document.getElementById("app");
+  const q = new URLSearchParams(location.search), DEMO = q.has("demo"), DOSITE = q.has("site"), // R9.73: aberta por dentro do site da clínica, sem nada do Prontudoc
+     app = document.getElementById("app");
   const el = (t, c, tx, at) => { const e = document.createElement(t); if (c) e.className = c; if (tx != null) e.textContent = tx; for (const k in at || {}) e.setAttribute(k, at[k]); return e; };
   const TR = { cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", lista: "M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
   const svg = (k, n) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); for (const [a, v] of Object.entries({ viewBox: "0 0 24 24", width: n || 22, height: n || 22, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(a, v); p.setAttribute("d", TR[k]); s.appendChild(p); return s; };
@@ -150,7 +151,7 @@
   function pronto(t, s) {
     const f = el("div", "fim"), o = el("div", "ok"); o.append(svg("ok", 46)); f.append(festa(), o, el("h2", "tit", t), el("p", "sub", s)); { const n = faltam(S.minha.dia); f.append(el("span", "conta", n < 1 ? "É hoje!" : n < 2 ? "É amanhã!" : "Faltam " + n + " dias")); } const m = S.minha, end = (uns().find((u) => u.id === m.un) || P).endereco || "", h = (x) => x.replace(":", "") + "00", d = m.dia.replace(/-/g, ""), [a, b] = m.inicio.split(":").map(Number), n = a * 60 + b + (P.duracao || 30), fim = String(Math.floor(n / 60) % 24).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
     const cp = bt("Copiar o link da minha consulta", "", async () => { try { await navigator.clipboard.writeText(linkMeu()); cp.lastChild.textContent = "Link copiado"; } catch (e) { prompt("Copie o link:", linkMeu()); } });
-    const lim = (x) => String(x || "").replace(/([\\;,])/g, "\\$1").replace(/\s+/g, " "), ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prontudoc//PT", "BEGIN:VEVENT", "UID:" + (m.id || d + h(m.inicio)) + "@prontudoc", `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART:${d}T${h(m.inicio)}`, `DTEND:${d}T${h(fim)}`, "SUMMARY:" + lim("Dentista · " + P.clinica), "LOCATION:" + lim(end), "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:Consulta amanhã", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const lim = (x) => String(x || "").replace(/([\\;,])/g, "\\$1").replace(/\s+/g, " "), ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Agenda//PT", "BEGIN:VEVENT", "UID:" + (m.id || d + h(m.inicio)) + "@consulta", `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`, `DTSTART:${d}T${h(m.inicio)}`, `DTEND:${d}T${h(fim)}`, "SUMMARY:" + lim("Dentista · " + P.clinica), "LOCATION:" + lim(end), "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:Consulta amanhã", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const apple = lk("Salvar em outro calendário", "data:text/calendar;charset=utf-8," + encodeURIComponent(ics), "cal"); apple.download = "consulta.ics"; apple.removeAttribute("target");
     tela(f, cartao(m.dia, m.inicio, [nomeUn(m.un) || P.clinica, end]), lk("Salvar no Google Agenda", "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: "Dentista · " + P.clinica, dates: `${d}T${h(m.inicio)}/${d}T${h(fim)}`, location: end }), "cal"), apple, cp, bt("Voltar ao início", "sutil", recarregar));
   }
@@ -194,7 +195,7 @@
   function escolher(l, vai) { tela(...tit("Qual clínica?", "Você é paciente em mais de uma."), ...l.map((x) => { const b = el("button", "de", null, { type: "button" }), s = el("span", "", iniciais(x.nome)); b.append(s, x.nome); b.onclick = () => vai(x.c).catch((e) => entrar(e.message)); return b; })); }
   async function chegou(r) { guardaT(r.t); if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } if (!S.quero) return mostrarArea(r); S.oi = r.nome; if (S.hora) return dados(); /* a visita venceu no meio: volta para onde estava */ r.fone ? motivo() : contato(); }
   async function area() { if (!T) return entrar(); try { await chegou(await pedir({ acao: "entrar", t: T })); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(); } entrar(e.message); } }
-  const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug);
+  const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug + (DOSITE ? "&site=1" : ""));
   function mostrarArea(r) {
     S = { minha: S.minha }; history.replaceState(null, "", endereco() + "#area");
     const o = el("div", "saud"), sair = el("button", "", "Sair", { type: "button" }); sair.onclick = () => { guardaT(""); history.replaceState(null, "", endereco()); inicio(); }; o.append(el("h2", "tit", "Olá, " + r.nome + "!"), sair);
@@ -215,8 +216,9 @@
   async function recarregar() {
     if (S.minha && S.minha.area) S.minha = null;
     if (!slug && !DEMO) return entrar(); // link sem clínica: o paciente entra e o Prontudoc acha a clínica dele
-    try { await abrir(); cores(P.cor); document.title = "Marcar consulta · " + P.clinica; location.hash === "#area" && T ? area() : inicio(); } catch (e) { tela(...tit("Não deu para abrir", e.message), bt("Tentar de novo", "p", () => location.reload())); }
+    try { await abrir(); cores(P.cor); document.title = "Marcar consulta · " + P.clinica; location.hash === "#area" && (T || DOSITE) ? area() : inicio(); } catch (e) { tela(...tit("Não deu para abrir", e.message), bt("Tentar de novo", "p", () => location.reload())); }
   }
+  if (DOSITE) document.documentElement.classList.add("do-site");
   if (DEMO) document.body.prepend(el("div", "demo", "Demonstração: nada é enviado e nada é marcado."));
   recarregar();
 })();

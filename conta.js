@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const TERMOS = "1.4"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
+  const TERMOS = "1.5"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -175,7 +175,7 @@
       if (!j || !j.access_token || !j.user || j.user.id !== u.id) throw new Error("Código errado ou vencido. Confira ou peça outro.");
       prova = { uid: u.id, token: j.access_token, em: Date.now() };
     }
-    await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); // R9.60: fotos e arquivos das conversas
+    await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
   root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };

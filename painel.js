@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const TERMOS = "1.4"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
+  const TERMOS = "1.5"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -175,7 +175,7 @@
       if (!j || !j.access_token || !j.user || j.user.id !== u.id) throw new Error("Código errado ou vencido. Confira ou peça outro.");
       prova = { uid: u.id, token: j.access_token, em: Date.now() };
     }
-    await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); // R9.60: fotos e arquivos das conversas
+    await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
   root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
@@ -190,21 +190,21 @@
   // O clínico geral vem em todos. "esp" = quantas especialidades a clínica pode ligar (Infinity = todas).
   const PLANOS = [
     { id: "solo", nome: "Essencial", mes: 89.9, ano: 899, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "1 especialidade à sua escolha", cabe: "1 dentista e 1 na recepção", para: "Para o dentista que atende sozinho.", mais: "Tudo para atender no dia a dia:",
-      tem: ["Prontuário, odontograma e orçamento", "1 especialidade: Orto, Endo, Implante ou HOF", "Agenda com lembrete no WhatsApp", "Site e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"] },
+      tem: ["Prontuário, odontograma e orçamento", "1 especialidade: Orto, Endo, Implante ou HOF", "Agenda com lembrete no WhatsApp", "Agendamento pelo link e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"] },
     { id: "equipe", nome: "Clínica", mes: 149.9, ano: 1499, dentistas: 4, equipe: 4, unidades: 1, esp: Infinity, espTx: "Quantas especialidades quiser", dest: true, cabe: "Até 4 dentistas e 4 na equipe", para: "Para o consultório que tem equipe.", mais: "Tudo do Essencial, e mais:",
-      tem: ["Quantas especialidades quiser", "Pronix, assistente de IA", "WhatsApp que responde sozinho", "Comissão e pagamento da equipe*", "Laboratório, estoque e esterilização", "Chat da equipe", "Salas e TV de chamada"] },
+      tem: ["Site da clínica, pronto e hospedado", "Quantas especialidades quiser", "Pronix, assistente de IA", "WhatsApp que responde sozinho", "Comissão e pagamento da equipe*", "Laboratório, estoque e esterilização", "Chat da equipe", "Salas e TV de chamada"] },
     { id: "clinica", nome: "Completo", mes: 249.9, ano: 2499, dentistas: Infinity, equipe: Infinity, unidades: Infinity, esp: Infinity, espTx: "Quantas especialidades quiser", para: "Para a clínica grande ou rede.", mais: "Tudo do Clínica, e mais:",
       tem: ["Dentistas, equipe e unidades sem limite", "Metas do mês e lucro por procedimento", "Metas da equipe e de quem avalia", "Orçamentos parados para recuperar", "Encaixe: quem chamar quando abre vaga", "Risco de falta de cada paciente", "Glosa do convênio e parcelas atrasadas", "Notas que os pacientes dão", "Suporte prioritário"] },
   ];
   const AVISO = "* O Prontudoc calcula os valores. Quem paga a equipe é a própria clínica.";
   // tabela "O que tem em cada plano": texto, Essencial, Clínica, Completo (true = tem, false = não tem). Linha só com o texto = título do grupo
   const T = true, F = false, COMPARA = [["A clínica"], ["Dentistas", "1", "até 4", "sem limite"], ["Recepção e auxiliares", "1", "até 4", "sem limite"], ["Unidades", "1", "1", "sem limite"], ["Especialidades: Orto, Endo, Implante e HOF", "1 à escolha", "quantas quiser", "quantas quiser"],
-    ["No atendimento"], ["Prontuário, odontograma e orçamento", T, T, T], ["Receitas e encaminhamentos", T, T, T], ["Site e área do paciente", T, T, T], ["Tomografia", T, T, T], ["Libras", T, T, T], ["Pronix, assistente de IA", F, T, T],
-    ["Agenda e equipe"], ["Agenda com lembrete no WhatsApp", T, T, T], ["WhatsApp que responde sozinho", F, T, T], ["Chat, salas e TV de chamada", F, T, T], ["Laboratório, estoque e esterilização", F, T, T], ["Encaixe: quem chamar quando abre vaga", F, F, T], ["Risco de falta de cada paciente", F, F, T], ["Notas que os pacientes dão", F, F, T],
+    ["No atendimento"], ["Prontuário, odontograma e orçamento", T, T, T], ["Receitas e encaminhamentos", T, T, T], ["Agendamento pelo link e área do paciente", T, T, T], ["Tomografia", T, T, T], ["Libras", T, T, T], ["Pronix, assistente de IA", F, T, T],
+    ["Agenda e equipe"], ["Agenda com lembrete no WhatsApp", T, T, T], ["Ligação com o Google Agenda", T, T, T], ["Site da clínica, pronto e hospedado", F, T, T], ["WhatsApp que responde sozinho", F, T, T], ["Chat, salas e TV de chamada", F, T, T], ["Laboratório, estoque e esterilização", F, T, T], ["Encaixe: quem chamar quando abre vaga", F, F, T], ["Risco de falta de cada paciente", F, F, T], ["Notas que os pacientes dão", F, F, T],
     ["Dinheiro"], ["Financeiro simples e cópia na nuvem", T, T, T], ["Comissão e pagamento da equipe*", F, T, T], ["Metas do mês e lucro por procedimento", F, F, T], ["Metas da equipe e de quem avalia", F, F, T], ["Orçamentos parados para recuperar", F, F, T], ["Glosa do convênio e parcelas atrasadas", F, F, T],
     ["Ajuda"], ["Suporte prioritário", F, F, T]];
   // R9.68: o que cada plano pago NÃO tem. No teste grátis fica tudo liberado; nada é apagado, só some da tela, e volta ao mudar de plano.
-  const SO_COMPLETO = ["metas", "parados", "encaixe", "risco", "glosa", "notas"], FORA = { solo: ["pronix", "whats", "chat", "lab", "salas", "comissao"].concat(SO_COMPLETO), equipe: SO_COMPLETO, clinica: [] };
+  const SO_COMPLETO = ["metas", "parados", "encaixe", "risco", "glosa", "notas"], FORA = { solo: ["site", "pronix", "whats", "chat", "lab", "salas", "comissao"].concat(SO_COMPLETO), equipe: SO_COMPLETO, clinica: [] };
   let fora = [];
   /** O plano em uso tem esta função? Antes de "pronto" responde que sim. */
   const tem = (f) => !fora.includes(f);

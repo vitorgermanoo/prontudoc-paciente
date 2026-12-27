@@ -93,3 +93,4 @@ header.capa{display:flex;flex-direction:column;align-items:center;gap:2px;paddin
 @keyframes festa{0%{opacity:0;transform:none}12%{opacity:1}to{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
 @media (prefers-reduced-motion:reduce){.fes{display:none}}
 .pe-b{min-height:44px;padding:0 14px;border:0;background:none;color:inherit;font:600 14px/1 inherit;font-family:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.do-site .pe>:not(a){display:none}

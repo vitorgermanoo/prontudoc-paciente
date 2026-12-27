@@ -3,7 +3,13 @@
   "use strict";
   const raiz = new URL("./", document.currentScript.src).href, tx = document.getElementById("tx"), dentro = location.href.startsWith(raiz + "app/"), entrada = /\/app(\.html)?\/?$/.test(location.pathname);
   const fim = (t) => { tx.textContent = t; document.body.classList.add("parou"); };
-  if (!dentro && !entrada) return fim("Esta página não existe.");
+  if (!dentro && !entrada) { // R9.73: /nome-da-clinica é o site dela
+    if (!location.href.startsWith(raiz) || !/^[a-z0-9-]{3,40}\/?$/.test(location.pathname.slice(new URL(raiz).pathname.length))) { document.documentElement.classList.remove("q"); return fim("Esta página não existe."); }
+    document.head.querySelectorAll("style,link").forEach((x) => x.remove()); document.body.replaceChildren(); document.title = ""; const c = document.createElement("link"); c.rel = "stylesheet"; c.href = raiz + "site-clinica.css"; document.head.appendChild(c);
+    const poe = (f) => new Promise((ok, no) => { const x = document.createElement("script"); x.src = raiz + f; x.onload = ok; x.onerror = no; document.body.appendChild(x); });
+    try { await poe("site-clinica.js"); await poe("clinica.js"); } catch (e) { document.body.textContent = "Não deu para abrir agora. Recarregue a página."; } document.documentElement.classList.remove("q"); return;
+  }
+  document.documentElement.classList.remove("q");
   const cod = new URLSearchParams(location.search).get("codigo"); if (cod && /^[\w-]{3,24}$/.test(cod)) try { localStorage.setItem("pd.codigo", cod.toUpperCase()); } catch (e) { /* sem espaço: a pessoa digita */ }
   if (!("serviceWorker" in navigator) || typeof DecompressionStream === "undefined") return fim("Este navegador não abre o Prontudoc. Atualize-o ou use Chrome, Edge, Opera ou Safari, fora da janela anônima.");
   try {
