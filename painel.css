@@ -83,6 +83,7 @@ input:not([type=checkbox]),select,textarea{width:100%;height:46px;padding:0 14px
   .topo-b nav button,.topo-b nav [aria-current]{flex:1;flex-direction:column;justify-content:center;gap:3px;min-width:0;height:56px;padding:0;font-size:10px;box-shadow:none}.topo-b nav [aria-current]{background:var(--f2)}.topo-b nav .co{display:none}.topo-b nav .cu{display:block}.topo-b nav .ic{width:30px;height:30px}.topo-b em{position:absolute;top:2px;right:calc(50% - 24px)}
   .kpis{gap:10px}.kpi{padding:14px;border-radius:22px}.kpi b{font-size:21px}.card{border-radius:22px;padding:16px}.saude{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lin{padding:9px 6px}.dir{min-width:0}.nm{display:none}.qb{flex-wrap:wrap}.qb .dir{flex:1 0 100%;flex-direction:row;justify-content:space-between;align-items:center;padding-left:54px}.planos{grid-template-columns:minmax(0,1fr)}.errs{grid-template-columns:minmax(0,1fr)}.jan.lado{border-radius:0}.jc{padding-inline:18px}.jp{padding-inline:18px}.jp .bt{flex:1}.recados{bottom:calc(84px + env(safe-area-inset-bottom))}.graf text{font-size:19px}.graf g:nth-of-type(even) text{display:none}.card .ca .leg{font-size:12px}
 }
+@media (max-width:600px){.ct{flex-wrap:wrap;justify-content:flex-end}.ct .tx{flex:1 1 calc(100% - 60px)}}
 @media (max-width:420px){.acoes{grid-template-columns:repeat(3,minmax(0,1fr))}.cl .dir small{max-width:120px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* R9.50: divulgação */

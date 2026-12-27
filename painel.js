@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const TERMOS = "1.5"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
+  const TERMOS = "1.6"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -57,6 +57,9 @@
 
   /** Endereço para onde o link do e-mail e o Google voltam (a própria página de conta da extensão). */
   function voltaPara(extra) { if (KEY === CHAVES.pac) return (root.PDWEB ? chrome.runtime.getURL("") : SITE + "app/") + "entrar.html?p=paciente" + String(extra || "").replace("?", "&"); if (LAB) return location.origin + location.pathname + (extra || ""); try { return chrome.runtime.getURL("conta.html") + (extra || ""); } catch (e) { return location.origin + "/conta.html" + (extra || ""); } }
+
+  /** R9.76 · "Falar com um especialista" (sem conta): grava o pedido para a equipe do Prontudoc (docs/conta/26-supabase-contatos.sql). Devolve "ok", "confira" ou "muitos". */
+  const pedirContato = (d) => api("/rest/v1/rpc/pedir_contato", { corpo: { p_nome: d.nome, p_email: d.email, p_telefone: d.telefone } });
 
   async function criarConta({ nome, email, senha, telefone, novidades, termos, codigo, origem }) {
     const dados = { nome: String(nome || "").trim(), telefone: String(telefone || "").trim(), novidades: !!novidades, novidades_em: novidades ? new Date().toISOString() : null, origem: origem || (LAB ? "laboratorio" : "extensao") };
@@ -183,7 +186,7 @@
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
@@ -373,7 +376,7 @@
       const ul = h("ul"); for (const i of p.tem) ul.appendChild(h("li", "", i));
       const bt = h("a", "pp-btn" + (p.id === meu && st.fase === "ativo" ? " gh" : ""), p.id === meu && st.fase === "ativo" ? "Seu plano" : p.id === meu ? "Assinar o " + p.nome : "Quero o " + p.nome);
       bt.href = "mailto:contato.prontudoc@gmail.com?subject=" + encodeURIComponent("Quero o plano " + p.nome + " do Prontudoc"); bt.target = "_blank"; bt.rel = "noopener";
-      if (p.id === meu) c.appendChild(h("span", "tag", "Seu plano")); else if (p.dest) c.appendChild(h("span", "tag", "Recomendado"));
+      if (p.id === meu) c.appendChild(h("span", "tag", "Seu plano")); else if (p.dest) c.appendChild(h("span", "tag", "Melhor escolha"));
       c.append(t, h("p", "", p.para), v, bt, h("b", "pp-mais", p.mais), ul); g.appendChild(c);
     }
         const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
@@ -518,6 +521,7 @@
       historico: [{ id: 1, conta_id: "c1", texto: "Desconto de 20% por 2 meses", criado_em: t(-5) }],
       cupons: [{ codigo: "SORRISO30", tipo: "gratis", valor: 30, meses: null, limite: 50, usos: 12, validade: d(60), ativo: true }, { codigo: "CONGRESSO20", tipo: "pct", valor: 20, meses: 3, limite: null, usos: 4, validade: null, ativo: true }],
       usos: [{ conta_id: "c1", codigo: "PD7A21F0", quem: "c0", criado_em: t(-150), premiado_em: t(-120) }, { conta_id: "c3", codigo: "PD7A21F0", quem: "c0", criado_em: t(-26), premiado_em: null }],
+      contatos: [{ id: 2, nome: "Dra. Helena Exemplo", email: "helena@exemplo.com", telefone: "11900000002", criado_em: t(0), falado_em: null }, { id: 1, nome: "Dr. Caio Exemplo", email: "caio@exemplo.com", telefone: "11900000001", criado_em: t(-2), falado_em: t(-1) }],
       cfg: { socios: [{ id: "s1", nome: "Sócio A", pct: 60 }, { id: "s2", nome: "Sócio B", pct: 40 }], imposto: 6, reserva: 10, meta: 20 } };
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -600,8 +604,8 @@
     hoje = X.iso(new Date());
     if (exemplo) D = D || window.SMDonoExemplo();
     else {
-      const [contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg, cupons, usos] = await Promise.all([rest("rpc/dono_contas", "POST", {}), tudo("assinaturas", "conta_id"), tudo("uso", "conta_id"), tudo("avisos", "id.desc"), rest("dono_erros?select=*&order=ultimo.desc&limit=1000"), tudo("pagamentos", "data.desc,id"), tudo("gastos", "criado_em,id"), tudo("retiradas", "data.desc,id"), rest("dono_historico?select=*&order=id.desc&limit=1000"), rest("dono_config?select=c&id=eq.1"), tudo("cupons", "criado_em.desc,codigo"), tudo("usos", "criado_em.desc,conta_id")]);
-      D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cupons, usos, cfg: (cfg[0] || {}).c || { socios: [] } };
+      const [contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cfg, cupons, usos, contatos] = await Promise.all([rest("rpc/dono_contas", "POST", {}), tudo("assinaturas", "conta_id"), tudo("uso", "conta_id"), tudo("avisos", "id.desc"), rest("dono_erros?select=*&order=ultimo.desc&limit=1000"), tudo("pagamentos", "data.desc,id"), tudo("gastos", "criado_em,id"), tudo("retiradas", "data.desc,id"), rest("dono_historico?select=*&order=id.desc&limit=1000"), rest("dono_config?select=c&id=eq.1"), tudo("cupons", "criado_em.desc,codigo"), tudo("usos", "criado_em.desc,conta_id"), tudo("contatos", "criado_em.desc,id")]);
+      D = { contas, assinaturas, uso, avisos, erros, pagamentos, gastos, retiradas, historico, cupons, usos, contatos, cfg: (cfg[0] || {}).c || { socios: [] } };
     }
     const A = new Map(D.assinaturas.map((a) => [a.conta_id, a])), U = new Map(D.uso.map((u) => [u.conta_id, u]));
     D.clientes = D.contas.filter((c) => !c.equipe_de && !((c.lab || c.pac) && !U.has(c.id) && !A.has(c.id))).map((c) => { const a = A.get(c.id), uso = U.get(c.id), o = Object.assign({}, c, { a, uso }); o.sit = X.situacao(o, hoje); o.saude = X.saude(uso, hoje); o.rotulo = (uso && uso.clinica) || c.nome || c.email; return o; });
@@ -665,13 +669,22 @@
   // ------------------------------------------------------------ clientes
   let aberto = null, fecharFicha = null;
   const FIL = [["todos", "Todos"], ["ativo", "Em dia"], ["vencido", "Vencidas"], ["teste", "Em teste"], ["fim", "Teste acabou"], ["vitalicio", "Vitalícias"], ["cancelado", "Canceladas"], ["s:parada", "Paradas"], ["equipe", "Equipe e laboratórios"]];
+  /** R9.76 · quem pediu "Falar com um especialista" na página inicial. */
+  const semFalar = () => (D.contatos || []).filter((c) => !c.falado_em);
+  function cartaoContatos() {
+    const l = [...semFalar(), ...(D.contatos || []).filter((c) => c.falado_em).slice(0, 5)]; if (!l.length) return false;
+    const muda = async (c, metodo, corpo, tx) => { try { if (!exemplo) await rest("dono_contatos?id=eq." + c.id, metodo, corpo); if (metodo === "DELETE") D.contatos.splice(D.contatos.indexOf(c), 1); else Object.assign(c, corpo); desenhar(); recado(tx); } catch (e) { recado(e.message, true); } };
+    return cartao("Querem falar com a equipe", null, h("div.lista", l.map((c) => h("div.lin.ct" + (c.falado_em ? ".foi" : ""), h("span.av", c.nome[0].toUpperCase()), h("span.tx", h("b", c.nome), h("small", c.email + " · " + dBR(diaDe(c.criado_em)))),
+      icBt("WhatsApp de " + c.nome, "zap", () => open("https://wa.me/" + (c.telefone.length <= 11 ? "55" : "") + c.telefone, "_blank", "noopener")), icBt("E-mail para " + c.nome, "email", () => { location.href = "mailto:" + encodeURIComponent(c.email); }),
+      c.falado_em ? icBt("Apagar " + c.nome, "lixo", () => janela("Apagar o pedido", (x) => { x.append(h("p", "O contato de " + c.nome + " sai do painel. Não dá para desfazer.")); return { rot: "Apagar", ruim: true, fn: () => muda(c, "DELETE", undefined, "Apagado.") }; })) : bt("Já falei", null, () => muda(c, "PATCH", { falado_em: new Date().toISOString() }, "Marcado."))))));
+  }
   function telaClientes() {
     const cx = h("div.lista.cli"), n = (f) => (f === "todos" ? D.clientes.length : f === "equipe" ? D.contas.length - D.clientes.length : D.clientes.filter((c) => passa(c, f)).length), passa = (c, f) => f === "todos" || (f.startsWith("s:") ? c.saude.n === f.slice(2) : c.sit.s === f);
     const lista = () => (filtro === "equipe" ? D.contas.filter((c) => !D.clientes.some((x) => x.id === c.id)) : D.clientes.filter((c) => passa(c, filtro))).filter((c) => !busca || semAc([c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.cidade].join(" ")).includes(semAc(busca)));
     const pinta = () => { const l = lista(); cx.replaceChildren(...(l.length ? l.map((c) => (!c.sit ? h("div.lin.cl", h("span.av", (c.nome || c.email)[0].toUpperCase()), h("span.tx", h("b", c.nome || c.email), h("small", c.email)), h("span.dir", h("small", c.equipe_de ? "Equipe de " + nomeDe(c.equipe_de) : "Laboratório de prótese"))) : h("button.lin.cl", { type: "button", onclick: () => ficha(c.id) }, h("span.av", c.rotulo[0].toUpperCase()), h("span.tx", h("b", c.rotulo), h("small", h("span.nm", c.email + " · "), [c.nome !== c.rotulo && c.nome, c.uso && c.uso.cidade].filter(Boolean).join(" · "))), h("span.us", h("i.pt.c-" + SAU[c.saude.n][1]), c.saude.t), h("span.dir", chip(SIT[c.sit.s]), h("small", /ativo|vencido/.test(c.sit.s) ? planoNome(c.a.plano) + " · " + brl(X.cobranca(c.a, PL.PLANOS, hoje)) + (c.a.ciclo === "ano" ? "/ano" : "") : prazo(c.sit)))))) : [vazio(D.contas.length ? "Ninguém aqui com esse filtro." : "Nenhuma clínica cadastrada ainda.")])); };
     const b = inp(busca, { type: "search", placeholder: "Buscar por clínica, nome, e-mail ou cidade", "aria-label": "Buscar cliente", oninput: (e) => { busca = e.target.value; pinta(); } }); pinta();
     return [h("div.ola", h("h1", "Clientes"), bt("Planilha", "baixar", () => csv("clientes-prontudoc", [["Clínica", "Responsável", "E-mail", "Telefone", "Endereço", "Cidade", "Plano", "Situação", "Até", "Valor", "Pacientes", "Consultas em 30 dias", "Desde"], ...D.clientes.map((c) => [c.rotulo, c.nome, c.email, c.telefone, c.uso && c.uso.endereco, c.uso && c.uso.cidade, planoNome(c.a && c.a.plano), SIT[c.sit.s][0], dBR(c.sit.ate), vir(X.cobranca(c.a, PL.PLANOS, hoje)), c.uso && c.uso.pacientes, c.uso && c.uso.consultas30, dBR(diaDe(c.criado_em))])]))),
-      h("label.busca", ic("lupa"), b), h("div.fil", { role: "group", "aria-label": "Filtrar" }, FIL.concat(FIL.some((f) => f[0] === filtro) ? [] : [[filtro, SAU[filtro.slice(2)][0]]]).map(([f, t]) => h("button", { type: "button", "aria-pressed": String(f === filtro), onclick: () => { filtro = f; desenhar(); } }, t, h("small", String(n(f)))))), h("section.card.sem", cx)];
+      cartaoContatos(), h("label.busca", ic("lupa"), b), h("div.fil", { role: "group", "aria-label": "Filtrar" }, FIL.concat(FIL.some((f) => f[0] === filtro) ? [] : [[filtro, SAU[filtro.slice(2)][0]]]).map(([f, t]) => h("button", { type: "button", "aria-pressed": String(f === filtro), onclick: () => { filtro = f; desenhar(); } }, t, h("small", String(n(f)))))), h("section.card.sem", cx)];
   }
   const avisoDesc = (a) => (a.desconto_tipo === "pct" ? Number(a.desconto).toLocaleString("pt-BR") + "%" : brl(a.desconto)) + " de desconto" + (a.desconto_ate ? " até " + dBR(a.desconto_ate) : "");
   function ficha(id) {
@@ -850,7 +863,7 @@
   function ir(a) { aba = a; try { history.replaceState(null, "", location.pathname + location.search + "#" + a); } catch (e) { /* ok */ } desenhar(); scrollTo(0, 0); }
   function desenhar() {
     if (!D) return; const nov = X.juntarErros(D.erros).filter((e) => e.estado === "novo").length, at = ABAS.find((a) => a[0] === aba) || ABAS[0], foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.aba;
-    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov))))), icBt("Atualizar", "atual", async () => { await recarregar(); recado("Atualizado."); })), !exemplo ? "" : h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
+    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov)), id === "clientes" && semFalar().length > 0 && h("em", { "aria-label": semFalar().length + " pedidos de contato" }, String(semFalar().length))))), icBt("Atualizar", "atual", async () => { await recarregar(); recado("Atualizado."); })), !exemplo ? "" : h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
     if (foco) { const b = app.querySelector(`[data-aba="${foco}"]`); if (b) b.focus(); }
   }
   function telaEntrar(msg) {
