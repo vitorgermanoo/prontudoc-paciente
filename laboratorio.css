@@ -40,6 +40,5 @@ html.travada{overflow:hidden}input:not([type=checkbox]),select,textarea{font-siz
 @media (max-width:680px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:12px 14px}.kpi .ic{width:36px;height:36px;border-radius:12px}.kpi b{order:1;margin:0;font-size:22px}.kpi>span:not(.ic){order:2;flex:1 0 100%;margin:0}
   .tb-g,.cls{grid-template-columns:minmax(0,1fr)}.jan.lado,.jan.alta{width:100%;border-radius:0}.veu:has(.alta){place-items:end stretch;padding:0}.jan.alta{max-height:calc(100dvh - 24px);border-radius:28px 28px 0 0}.jh{padding:14px 12px 8px 18px}.jh h2{font-size:17px}.jc{padding-bottom:16px}.jp{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
-  .topo-b nav button,.topo-b nav [aria-current]{font-size:11px}
   .tl{grid-template-columns:minmax(0,1fr) 104px 40px;padding:10px 0}.tl>span{grid-column:1/-1}.tl .rs{grid-column:1}.ola .bt{width:100%}
 }

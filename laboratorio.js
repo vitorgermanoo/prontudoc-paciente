@@ -142,12 +142,20 @@
   const PARTES = [["trab", "Trabalhos", "trab", "lab", telaTrab], ["tab", "Minha tabela", "tab", "teal", telaTab], ["clin", "Clínicas", "clin", "azul", telaClin], ["eu", "Meu laboratório", "eu", "laranja", telaEu]];
   const marca = () => h("div.marca", h("img", { src: "img/prontudoc-app.png", alt: "" }), h("div", h("h1", "Prontudoc Lab"), h("small", D && D.eu.nome ? D.eu.nome : "Para laboratórios de prótese")));
   const ir = (a) => { aba = a; desenhar(true); };
+  // R9.78: no celular e no tablet em pé, a barra solta (barra-cel.js)
+  let barraCel = null; const CORB = { lab: "#8B4A8F", teal: "#168A96", azul: "#3F6FC9", laranja: "#DB6F55" };
+  function barra(nv) {
+    barraCel = barraCel || PDBarra.monta({ rotulo: "Partes", larg: 680 }); if (!D) return barraCel.pinta([]);
+    const faz = (id, nome, i, cor, ir) => ({ id, nome, svg: ic(i).innerHTML, cor, ir });
+    barraCel.pinta([...PARTES.map(([k, t, i, c]) => ({ ...faz(k, k === "eu" ? "Perfil" : k === "tab" ? "Tabela" : t, i, CORB[c], () => ir(k)), ativo: aba === k, aviso: k === "trab" && nv ? String(nv) : "", fixo: true })),
+      faz("novo", "Novo trabalho", "mais", "#8B4A8F", novoTrab), faz("conv", "Tenho um convite", "convite", "#B07F16", conviteTela), faz("inst", "Pôr na tela inicial", "ok", "#1B8F66", () => SMInstalar.abrir()), faz("priv", "Privacidade", "eu", "#6F7885", privacidade)]);
+  }
   function desenhar(topo) {
     if (!D) return; const foco = document.activeElement, digitando = foco && app.contains(foco) && /INPUT|TEXTAREA/.test(foco.tagName); if (digitando && !topo) return; // não tira a pessoa do que está escrevendo
     const nv = D.pedidos.filter((p) => novasDe(p) || ehNovo(p)).length; document.title = (nv ? "(" + nv + ") " : "") + "Prontudoc Lab"; app.className = "app";
-    app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes" }, PARTES.map(([k, t, i, c]) => h("button", { type: "button", "aria-current": aba === k ? "page" : null, "aria-label": t, onclick: () => ir(k) }, ic(i, c), h("span", t === "Meu laboratório" ? "Perfil" : t === "Minha tabela" ? "Tabela" : t), k === "trab" && nv ? h("em", String(nv)) : null)))), !exemplo ? "" : h("p.faixa", "Exemplo com nomes inventados.", h("button", { type: "button", onclick: () => { location.href = location.pathname; } }, "Entrar de verdade")), h("main", PARTES.find((x) => x[0] === aba)[4]())); if (topo) scrollTo(0, 0);
+    app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes" }, PARTES.map(([k, t, i, c]) => h("button", { type: "button", "aria-current": aba === k ? "page" : null, "aria-label": t, onclick: () => ir(k) }, ic(i, c), h("span", t === "Meu laboratório" ? "Perfil" : t === "Minha tabela" ? "Tabela" : t), k === "trab" && nv ? h("em", String(nv)) : null)))), !exemplo ? "" : h("p.faixa", "Exemplo com nomes inventados.", h("button", { type: "button", onclick: () => { location.href = location.pathname; } }, "Entrar de verdade")), h("main", PARTES.find((x) => x[0] === aba)[4]())); barra(nv); if (topo) scrollTo(0, 0);
   }
-  const fora = (...k) => { D = null; clearTimeout(relogio); app.className = "app fora"; app.replaceChildren(h("div.card.entrar", marca(), ...k)); };
+  const fora = (...k) => { D = null; clearTimeout(relogio); if (barraCel) barra(0); app.className = "app fora"; app.replaceChildren(h("div.card.entrar", marca(), ...k)); };
   const formulario = (rot, campos, fn, ...depois) => { const er = h("p.erro", { role: "alert" }), b = h("button.bt.pri.larg", { type: "submit" }, rot); return h("form", { novalidate: "", onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await fn(); } catch (x) { er.textContent = x.message; } b.disabled = false; } }, campos, er, b, depois); };
   const senhaOk = (s) => s.length >= 8 && /[a-z]/i.test(s) && /\d/.test(s);
   /** Primeiro passo de quem abriu o link do convite: digitar o código. Depois cria a entrada (ou entra) e a clínica já aparece ligada. */

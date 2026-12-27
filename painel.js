@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const TERMOS = "1.6"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
+  const TERMOS = "1.7"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -190,7 +190,7 @@
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
-// Planos (R9.68): Essencial (1 dentista + 1 recepção), Clínica (até 4 dentistas) e Completo (sem limite). Todos com 30 dias grátis, com tudo liberado, sem cartão.
+// Planos (R9.68): Essencial (1 dentista + 1 recepção), Clínica (até 4 dentistas) e Completo (sem limite). Teste grátis de 30 dias no plano Clínica, sem cartão, um por CPF e por endereço (R9.78, docs/conta/27).
 // Especialidades: o que cada dentista lança no odontograma (o resto aparece apagadinho). O dono da clínica pode mudar por dentista ("pode").
 (function (root) {
   const DIAS_GRATIS = 30;
@@ -211,12 +211,12 @@
     ["Agenda e equipe"], ["Agenda com lembrete no WhatsApp", T, T, T], ["Ligação com o Google Agenda", T, T, T], ["Site da clínica, pronto e hospedado", F, T, T], ["WhatsApp que responde sozinho", F, T, T], ["Chat, salas e TV de chamada", F, T, T], ["Laboratório, estoque e esterilização", F, T, T], ["Encaixe: quem chamar quando abre vaga", F, F, T], ["Risco de falta de cada paciente", F, F, T], ["Notas que os pacientes dão", F, F, T],
     ["Dinheiro"], ["Financeiro simples e cópia na nuvem", T, T, T], ["Comissão e pagamento da equipe*", F, T, T], ["Metas do mês e lucro por procedimento", F, F, T], ["Metas da equipe e de quem avalia", F, F, T], ["Orçamentos parados para recuperar", F, F, T], ["Glosa do convênio e parcelas atrasadas", F, F, T],
     ["Ajuda"], ["Suporte prioritário", F, F, T]];
-  // R9.68: o que cada plano pago NÃO tem. No teste grátis fica tudo liberado; nada é apagado, só some da tela, e volta ao mudar de plano.
+  // R9.68: o que cada plano pago NÃO tem. No teste grátis vale o plano Clínica (quem começou antes da R9.78 segue com tudo liberado); nada é apagado, só some da tela, e volta ao mudar de plano.
   const SO_COMPLETO = ["metas", "parados", "encaixe", "risco", "glosa", "notas"], FORA = { solo: ["site", "pronix", "whats", "chat", "lab", "salas", "comissao"].concat(SO_COMPLETO), equipe: SO_COMPLETO, clinica: [] };
   let fora = [];
   /** O plano em uso tem esta função? Antes de "pronto" responde que sim. */
   const tem = (f) => !fora.includes(f);
-  async function conferir() { const st = await status(), novo = (st.fase === "ativo" && FORA[st.plano.id]) || []; if (novo === fora) return; fora = novo; if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new Event("pd:plano")); }
+  async function conferir() { const st = await status(), novo = (st.fase === "ativo" ? FORA[st.plano.id] : st.fase === "teste" && st.novo && FORA.equipe) || []; if (novo === fora) return; fora = novo; if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new Event("pd:plano")); }
   // Especialidades do CFO usadas no consultório + clínico geral. "k": o que lança no odontograma (chaves do odontograma.js).
   const ESPECIALIDADES = [
     { id: "geral", nome: "Clínica geral", k: ["R", "GI", "SE", "C", "E", "T", "X", "F", "CAP", "CDV"] }, // tudo o básico; implante não
@@ -309,13 +309,14 @@
     clinica: '<path fill-rule="evenodd" d="M4 2.200h10.600V21.800H11V17.600H7.600v4.200H4zM6.400 5v2.400h2.200V5zM10 5v2.400h2.200V5zM6.400 9.200v2.400h2.200V9.200zM10 9.200v2.400h2.200V9.200zM6.400 13.400v2.200h2.200v-2.200zM10 13.400v2.200h2.200v-2.200zM16 8.600h5V21.800h-5zM17.600 11v2.200h1.800V11zM17.600 15.200v2.200h1.800v-2.200z"/>',
   };
   const selo = (id, cls) => `<span class="pp-selo pp-${id}${cls ? " " + cls : ""}" aria-hidden="true"><svg viewBox="0 0 24 24">${SELO[id] || SELO.solo}</svg></span>`;
+  // R9.78: p.teste vem do servidor (assinatura.js): "novo" = a data do servidor é que vale; "falta" = ainda não começou; sem nada = conta de antes, 30 dias do 1º uso
   /** { fase: "teste" | "ativo" | "fim", dias, plano, ate } — teste: 30 dias do 1º uso; ativo: assinatura paga até "ate". */
   async function status(agora) {
     agora = agora || Date.now(); const p = (await get("pd.plano")) || {}, ini = Number(await get("pd.teste.inicio")) || p.inicio || agora;
     const plano = planoDe(p.id) || null, a = p.assinado;
     if (a && a.ate > agora) return { fase: "ativo", dias: Math.ceil((a.ate - agora) / DIA), plano: planoDe(a.id || p.id) || plano || PLANOS[0], ate: a.ate, ciclo: a.ciclo, vitalicio: !!a.vitalicio };
-    const dias = Math.max(0, DIAS_GRATIS - Math.floor((agora - ini) / DIA), Math.ceil(((p.gratisAte || 0) - agora) / DIA)); // R9.49: ou o tempo grátis que o Prontudoc deu
-    return dias > 0 ? { fase: "teste", dias, plano } : { fase: "fim", dias: 0, plano };
+    const dias = Math.max(0, p.teste ? 0 : DIAS_GRATIS - Math.floor((agora - ini) / DIA), Math.ceil(((p.gratisAte || 0) - agora) / DIA)); // R9.49: ou o tempo grátis que o Prontudoc deu
+    return dias > 0 ? { fase: "teste", dias, plano, novo: !!p.teste } : { fase: "fim", dias: 0, plano, falta: p.teste === "falta" };
   }
   // shortcut: sem pagamento ligado ainda; quando o pagamento (servidor) confirmar, ele chama assinar() e a Central mostra o agradecimento.
   async function assinar(id, ciclo) {
@@ -325,7 +326,7 @@
   }
   const dataBR = (t) => new Date(t).toLocaleDateString("pt-BR");
   const frase = (st) => st.vitalicio ? `Plano ${st.plano.nome} vitalício, sem mensalidade` : st.fase === "ativo" ? `Plano ${st.plano.nome} ativo · renova em ${dataBR(st.ate)} (${st.dias === 1 ? "1 dia" : st.dias + " dias"})`
-    : st.fase === "teste" ? (st.dias === 1 ? "Teste grátis: último dia, tudo liberado" : `Teste grátis: faltam ${st.dias} dias, tudo liberado`) : "O teste grátis terminou";
+    : st.fase === "teste" && st.novo ? (st.dias === 1 ? "Teste grátis do plano Clínica: último dia" : `Teste grátis do plano Clínica: faltam ${st.dias} dias`) : st.falta ? "O teste grátis ainda não começou" : st.fase === "teste" ? (st.dias === 1 ? "Teste grátis: último dia, tudo liberado" : `Teste grátis: faltam ${st.dias} dias, tudo liberado`) : "O teste grátis terminou";
   const CSS = `.pp-selo{display:inline-grid;place-items:center;width:22px;height:22px;flex:none}
 .pp-selo svg{width:100%;height:100%;display:block;overflow:visible;fill:currentColor}.pp-selo{color:var(--pd,#1492A8)}.pp-obox .pp-selo{color:#fff}
 .pp-big{width:84px;height:84px}
@@ -443,7 +444,7 @@
   // R9.50: e-mails prontos. O dono pode mudar assunto e texto (config.emails); {nome}, {clinica}, {data}, {valor} e {link} são trocados na hora.
   const FIMTX = "\n\nQualquer dúvida, é só responder este e-mail.\n\nEquipe Prontudoc";
   const EMAILS = [
-    { id: "bem", nome: "Boas-vindas", assunto: "Bem-vindo ao Prontudoc", texto: "Olá, {nome}!\n\nSua conta está pronta e o teste vai até {data}, com tudo liberado.\n\nPara começar, siga os Primeiros passos na tela Hoje: perfil, horários e o primeiro paciente.\n\nAbrir o Prontudoc: {link}" + FIMTX },
+    { id: "bem", nome: "Boas-vindas", assunto: "Bem-vindo ao Prontudoc", texto: "Olá, {nome}!\n\nSua conta está pronta e o teste do plano Clínica vai até {data}.\n\nPara começar, siga os Primeiros passos na tela Hoje: perfil, horários e o primeiro paciente.\n\nAbrir o Prontudoc: {link}" + FIMTX },
     { id: "t7", nome: "Falta 1 semana de teste", assunto: "Falta 1 semana do seu teste do Prontudoc", texto: "Olá, {nome}!\n\nO teste grátis do Prontudoc vai até {data}. Está dando para usar tudo o que você precisa?\n\nSe quiser, ajudamos a trazer os pacientes do sistema antigo ou a treinar a recepção." + FIMTX },
     { id: "t3", nome: "Faltam poucos dias de teste", assunto: "Seu teste do Prontudoc acaba em {data}", texto: "Olá, {nome}!\n\nO teste grátis acaba em {data}. Para continuar sem parar a agenda, escolha o plano em “Meu plano”, no menu do seu nome.\n\nOs seus pacientes continuam guardados.\n\nAbrir o Prontudoc: {link}" + FIMTX },
     { id: "ultimo", nome: "Último dia de teste", assunto: "Último dia do seu teste do Prontudoc", texto: "Olá, {nome}!\n\nO teste grátis do Prontudoc acaba em {data}. Responda este e-mail com o plano que você quer e deixamos tudo ligado.\n\nOs seus pacientes continuam guardados." + FIMTX },
@@ -499,6 +500,393 @@
   const API = { iso, mais, maisMeses, moverMes, entreMeses, dias, precoDe, temDesconto, cobranca, situacao, receitaMensal, saude, gastoNoMes, dividir, mes, saldos, juntarErros, EMAILS, preencher, emailDe };
   root.SMDonoCalc = API; if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
+/* Prontudoc (R8.86) — listas de escolha (<select>) com o visual do site, em vez da lista do Windows/Android.
+   O <select> de verdade continua na página (guarda o valor, dispara input/change, funciona com formulários e testes);
+   este script só troca a seta e abre um painel próprio no lugar da lista do sistema. Fica fora: select múltiplo,
+   select com size > 1 e quem tiver a classe .no-sd. Campos de texto com sugestões (<input list>) também usam o painel:
+   o atributo list vira data-sd-list, para o navegador não abrir a lista escura dele.
+   R9.78: data, mês e hora também abrem o painel do Prontudoc (calendário). Em tela de toque o campo não recebe o dedo (pointer-events:none): o iPhone
+   abria a lista dele junto com a nossa, e lá não adianta cancelar o mousedown. Quem acha o campo tocado é a posição do dedo (campoNoPonto). */
+(function () {
+  "use strict";
+  if (window.SMSeletor) return;
+  const SETA = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233E7096' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`;
+  const CSS = `
+select:not([multiple]):not([size]):not(.no-sd){-webkit-appearance:none!important;appearance:none!important;padding-right:30px!important;background-image:${SETA}!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:15px 15px!important;cursor:pointer}
+input[data-sd-list]{padding-right:30px!important;background-image:${SETA}!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:15px 15px!important}
+[data-theme="dark"] select:not([multiple]):not([size]):not(.no-sd),[data-theme="dark"] input[data-sd-list]{background-image:${SETA.replace(/%23\w{6}/, "%23AEB4BE")}!important}
+select:not([multiple]):not([size]):not(.no-sd):disabled{cursor:not-allowed;opacity:.6}
+.sd-pop{position:fixed;z-index:2147483000;min-width:160px;max-width:min(420px,calc(100vw - 16px));display:flex;flex-direction:column;background:var(--surface,#fff);color:var(--text,#18343A);border:1px solid var(--line,#D3E3E7);border-radius:14px;box-shadow:0 14px 38px rgba(16,40,44,.18),0 2px 6px rgba(16,40,44,.08);padding:6px;font:inherit;font-size:14px;animation:sdIn .14s cubic-bezier(.2,.8,.2,1);transform-origin:top center}
+.sd-pop.cima{transform-origin:bottom center}
+@keyframes sdIn{from{opacity:0;transform:scale(.97) translateY(-4px)}to{opacity:1;transform:none}}
+.sd-busca{margin:0 0 6px;padding:8px 10px;border:1px solid var(--line,#D3E3E7);border-radius:10px;background:var(--surface-2,#F4F9FA);color:inherit;font:inherit;font-size:14px;outline:none;width:100%;box-sizing:border-box}
+.sd-busca:focus{border-color:var(--pd,#3E7096);box-shadow:0 0 0 3px var(--pd-soft,rgba(62,112,150,.12))}
+.sd-lista{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;outline:none}
+.sd-op{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;cursor:pointer;line-height:1.25;user-select:none}
+.sd-op .sd-ok{width:16px;flex:0 0 16px;opacity:0;color:var(--pd,#3E7096)}
+.sd-op[aria-selected="true"] .sd-ok{opacity:1}
+.sd-op[aria-selected="true"]{font-weight:600;color:var(--pd-text,#2C5674)}
+.sd-op.ativo{background:var(--pd-soft,rgba(62,112,150,.12))}
+.sd-op[aria-disabled="true"]{opacity:.45;cursor:default}
+.sd-grupo{padding:8px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3,#58767C)}
+.sd-pop.sd-lingua{padding:8px;border:0;border-radius:24px;font-size:15px}.sd-lingua .sd-op{padding:12px 14px;border-radius:16px}.sd-lingua .sd-op[aria-selected="true"]{background:linear-gradient(100deg,#DDEBFF,#E9E1FF 55%,#FFEDE2);color:#17181C}.sd-lingua .sd-op[aria-selected="true"] .sd-ok{color:#17181C}
+html.sd-toque :is(select:not([multiple]):not([size]):not(.no-sd),input:is([type=date],[type=month],[type=time]):not(.no-sd)){pointer-events:none!important}
+input:is([type=date],[type=month],[type=time])::-webkit-calendar-picker-indicator{display:none!important;-webkit-appearance:none}
+[data-glass="intense"] .sd-pop{border-color:transparent;background:linear-gradient(165deg,rgba(255,255,255,.82),rgba(255,255,255,.66));-webkit-backdrop-filter:blur(18px) saturate(1.9);backdrop-filter:blur(18px) saturate(1.9);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.8),inset 1.5px 1.5px 1px -1px #fff,inset -1.5px -1.5px 1px -1px rgba(255,255,255,.9),0 0 0 .5px rgba(20,24,34,.12),0 22px 48px -18px rgba(20,24,34,.42)}
+[data-theme="dark"][data-glass="intense"] .sd-pop{background:linear-gradient(165deg,rgba(70,72,82,.8),rgba(34,35,41,.74));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),inset 1.5px 1.5px 1px -1px rgba(255,255,255,.5),0 22px 48px -18px rgba(0,0,0,.9)}
+.sd-pop{border-radius:22px}.sd-op{border-radius:15px}
+.sd-conf{position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 40px));height:max-content;box-sizing:border-box;border:0;border-radius:30px;padding:24px 20px 18px;background:var(--surface,#fff);color:var(--text,#1D1D1F);box-shadow:0 30px 70px -20px rgba(0,0,0,.45);font:inherit;animation:sdIn .18s cubic-bezier(.2,.8,.2,1)}.sd-conf::backdrop{background:rgba(18,20,26,.32);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sd-conf p{margin:0 4px 20px;font-size:16px;line-height:1.45;text-align:center;text-wrap:balance}.sd-conf div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sd-conf button{appearance:none;min-height:48px;padding:8px 12px;border:0;border-radius:24px;background:color-mix(in srgb,var(--text,#1D1D1F) 9%,transparent);color:inherit;font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}.sd-conf button.s{background:var(--text,#1D1D1F);color:var(--surface,#fff)}.sd-conf button:focus-visible{outline:2px solid #6E8BFF;outline-offset:2px}
+@media (prefers-reduced-transparency:reduce){[data-glass="intense"] .sd-pop{background:var(--surface,#fff)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
+.sd-pop.sd-cal{box-sizing:border-box;width:308px;max-width:calc(100vw - 16px);padding:12px;-webkit-user-select:none;user-select:none}.sd-cal button{appearance:none;display:grid;place-items:center;min-width:0;height:40px;margin:0;padding:0;border:0;border-radius:20px;background:none;color:inherit;font:inherit;font-size:14.5px;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.sd-cal button:hover{background:color-mix(in srgb,currentColor 7%,transparent)}.sd-cal button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}.sd-cal button:disabled{opacity:.28;cursor:default}
+.sd-ch{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;margin-bottom:6px}.sd-ch .sd-ti{font-size:15.5px;font-weight:650}.sd-ti::first-letter{text-transform:uppercase}.sd-ch svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sd-cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}.sd-cg.meses{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.sd-cg.meses button{height:48px}.sd-cg.meses button::first-letter{text-transform:uppercase}.sd-cg i{padding:6px 0;color:var(--text-2,#5A5F69);font-size:11.5px;font-style:normal;font-weight:600;text-align:center}
+.sd-cal .hoje{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 35%,transparent)}.sd-cal button[aria-pressed="true"]{background:var(--bt-c,var(--tx,#17181C));color:#fff;font-weight:650;box-shadow:none}
+.sd-cp{display:flex;justify-content:space-between;margin-top:8px}.sd-cp button{padding:0 16px!important;font-weight:600!important}
+.sd-hr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;height:264px}.sd-hr>div{display:grid;grid-auto-rows:44px;align-content:start;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;border-radius:16px;background:color-mix(in srgb,currentColor 5%,transparent)}.sd-hr button{height:44px;font-size:17px}
+.sd-vazio{padding:10px;color:var(--text-3,#58767C)}
+html[data-modo=toque] .sd-op{padding:12px 12px}
+@media not all{.sd-pop{animation:none}}`;
+  const st = document.createElement("style"); st.id = "sd-css"; st.textContent = CSS;
+  (document.head || document.documentElement).appendChild(st);
+
+  const OK = '<svg class="sd-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const serve = (el) => el && el.tagName === "SELECT" && !el.multiple && !(el.size > 1) && !el.classList.contains("no-sd") && !el.disabled;
+  const ehData = (el) => !!el && el.tagName === "INPUT" && /^(date|month|time)$/.test(el.type) && !el.classList.contains("no-sd") && !el.disabled && !el.readOnly;
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), DEDO = IOS || matchMedia("(pointer:coarse)").matches;
+  if (DEDO) document.documentElement.classList.add("sd-toque");
+  const foco = (el) => { if (!DEDO) try { el.focus({ preventScroll: true }); } catch (e) { /* ok */ } }; // no celular, dar foco abriria o do sistema
+  let aberto = null; // { sel, pop, lista, itens, ativo, busca }
+
+  function fechar(volta) {
+    if (!aberto) return;
+    const { sel, pop } = aberto; aberto = null; pop.remove();
+    sel.removeAttribute("aria-expanded");
+    if (volta) foco(sel);
+  }
+  function escolher(i) {
+    if (!aberto) return;
+    const { sel, itens } = aberto, it = itens[i]; if (!it || it.op.disabled) return;
+    let mudou;
+    if (sel.tagName === "INPUT") { mudou = sel.value !== it.op.value; sel.value = it.op.value; }
+    else { mudou = sel.selectedIndex !== it.idx; sel.selectedIndex = it.idx; }
+    fechar(true);
+    if (mudou) { sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+  }
+  function marcar(i, rola) {
+    if (!aberto) return;
+    const { itens } = aberto; const vis = itens.filter((x) => !x.el.hidden && !x.op.disabled); if (!vis.length) return;
+    itens.forEach((x) => x.el.classList.remove("ativo"));
+    const it = itens[i] && !itens[i].el.hidden ? itens[i] : vis[0];
+    it.el.classList.add("ativo"); aberto.ativo = itens.indexOf(it);
+    aberto.lista.setAttribute("aria-activedescendant", it.el.id);
+    if (rola) it.el.scrollIntoView({ block: "nearest" });
+  }
+  function mover(d) {
+    if (!aberto) return;
+    const { itens } = aberto; const vis = itens.filter((x) => !x.el.hidden && !x.op.disabled); if (!vis.length) return;
+    const atual = vis.indexOf(itens[aberto.ativo]);
+    const prox = vis[Math.max(0, Math.min(vis.length - 1, atual < 0 ? 0 : atual + d))];
+    marcar(itens.indexOf(prox), true);
+  }
+  function posiciona() {
+    if (!aberto) return;
+    const { sel, pop } = aberto, r = sel.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+    if (!r.width && !r.height && !aberto.cal) return fechar(false);
+    if (aberto.cal) { // calendário: tamanho próprio, sempre inteiro na tela
+      const a = aberto.ancora ? aberto.ancora.getBoundingClientRect() : r, w = pop.offsetWidth, h = pop.offsetHeight, y = a.bottom + 6 + h <= vh - 8 ? a.bottom + 6 : a.top - 6 - h >= 8 ? a.top - 6 - h : Math.max(8, (vh - h) / 2);
+      pop.style.left = Math.max(8, Math.min(vw - w - 8, a.left)) + "px"; pop.style.top = Math.round(y) + "px"; return;
+    }
+    const baixo = vh - r.bottom - 10, cima = r.top - 10, emCima = baixo < 220 && cima > baixo;
+    pop.classList.toggle("cima", emCima);
+    pop.style.minWidth = Math.max(160, Math.round(r.width)) + "px";
+    pop.style.maxHeight = Math.max(160, Math.min(360, emCima ? cima : baixo)) + "px";
+    const w = pop.offsetWidth; pop.style.left = Math.max(8, Math.min(vw - w - 8, Math.round(r.left))) + "px";
+    if (emCima) { pop.style.top = ""; pop.style.bottom = Math.round(vh - r.top + 4) + "px"; } else { pop.style.bottom = ""; pop.style.top = Math.round(r.bottom + 4) + "px"; }
+  }
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+  const opsDe = (sel) => {
+    if (sel.tagName === "SELECT") return Array.from(sel.options);
+    const dl = document.getElementById(sel.dataset.sdList || "");
+    return dl ? Array.from(dl.querySelectorAll("option")).map((o) => ({ value: o.value, textContent: o.label || o.value, disabled: o.disabled, hidden: false, parentElement: null })) : [];
+  };
+  function abrir(sel, filtro) {
+    const texto = sel.tagName === "INPUT";
+    if (aberto && aberto.sel === sel && !texto) return fechar(true);
+    fechar(false);
+    const pop = document.createElement("div"); pop.className = "sd-pop" + (sel && sel.matches("[data-language-select]") ? " sd-lingua" : "");
+    const lista = document.createElement("div"); lista.className = "sd-lista"; lista.setAttribute("role", "listbox"); lista.tabIndex = -1;
+    const nome = sel.getAttribute("aria-label") || sel.title || (sel.labels && sel.labels[0] && sel.labels[0].textContent.trim()) || "";
+    if (nome) lista.setAttribute("aria-label", nome);
+    const itens = []; const uid = "sd" + Math.random().toString(36).slice(2, 7);
+    let grupo = null;
+    const q = texto && filtro ? norm(sel.value) : "";
+    opsDe(sel).forEach((op, idx) => {
+      if (op.hidden || (q && !norm(op.textContent).includes(q))) return;
+      const g = op.parentElement && op.parentElement.tagName === "OPTGROUP" ? op.parentElement : null;
+      if (g !== grupo) { grupo = g; if (g) { const h = document.createElement("div"); h.className = "sd-grupo"; h.textContent = g.label; h.setAttribute("role", "presentation"); lista.appendChild(h); } }
+      const el = document.createElement("div"); el.className = "sd-op"; el.id = uid + "-" + idx; el.setAttribute("role", "option");
+      el.setAttribute("aria-selected", String(texto ? op.value === sel.value : idx === sel.selectedIndex)); if (op.disabled) el.setAttribute("aria-disabled", "true");
+      el.innerHTML = OK; const tx = document.createElement("span"); tx.textContent = op.textContent.trim() || "—"; el.appendChild(tx);
+      const i = itens.length; itens.push({ op, idx, el, txt: norm(op.textContent) });
+      el.addEventListener("pointermove", () => { if (!op.disabled && aberto && aberto.ativo !== i) marcar(i, false); });
+      el.addEventListener("click", (e) => { e.preventDefault(); escolher(i); });
+      lista.appendChild(el);
+    });
+    if (texto && !itens.length) return;
+    let busca = null;
+    if (!texto && itens.length > 10) {
+      busca = document.createElement("input"); busca.type = "search"; busca.className = "sd-busca"; busca.placeholder = "Buscar…"; busca.setAttribute("aria-label", "Buscar na lista");
+      busca.addEventListener("input", () => {
+        const q = norm(busca.value); let n = 0;
+        itens.forEach((x) => { x.el.hidden = !!q && !x.txt.includes(q); if (!x.el.hidden) n++; });
+        lista.querySelectorAll(".sd-grupo").forEach((h) => { let p = h.nextElementSibling, vis = false; while (p && !p.classList.contains("sd-grupo")) { if (!p.hidden) vis = true; p = p.nextElementSibling; } h.hidden = !vis; });
+        let v = lista.querySelector(".sd-vazio"); if (!n && !v) { v = document.createElement("div"); v.className = "sd-vazio"; v.textContent = "Nada encontrado"; lista.appendChild(v); } else if (n && v) v.remove();
+        marcar(itens.findIndex((x) => !x.el.hidden && !x.op.disabled), true);
+      });
+      pop.appendChild(busca);
+    }
+    pop.appendChild(lista);
+    pop.addEventListener("mousedown", (e) => { if (e.target !== busca) e.preventDefault(); }); // não tira o foco do campo
+    casa(sel).appendChild(pop);
+    aberto = { sel, pop, lista, itens, ativo: -1, busca };
+    sel.setAttribute("aria-expanded", "true");
+    posiciona();
+    if (texto) { const j = itens.findIndex((x) => x.op.value === sel.value); if (j >= 0) marcar(j, true); else aberto.ativo = -1; }
+    else marcar(Math.max(0, itens.findIndex((x) => x.idx === sel.selectedIndex)), true);
+    if (busca && !matchMedia("(pointer:coarse)").matches) busca.focus({ preventScroll: true });
+  }
+
+  const casa = (el) => (el.closest && el.closest("dialog[open]")) || document.body; // dentro de uma janela, o painel nasce nela para não ficar atrás
+
+  // ---- R9.78 · data, mês e hora
+  const p2 = (n) => String(n).padStart(2, "0"), iso = (a, m, d) => a + "-" + p2(m + 1) + (d ? "-" + p2(d) : ""), SETAS = ["m15 5-7 7 7 7", "m9 5 7 7-7 7"];
+  function abrirData(sel, ancora) {
+    if (aberto && aberto.sel === sel) return fechar(true); fechar(false);
+    const tipo = sel.type, pop = document.createElement("div"), lingua = document.documentElement.lang || "pt-BR", agora = new Date(), hoje = iso(agora.getFullYear(), agora.getMonth(), agora.getDate());
+    pop.className = "sd-pop sd-cal"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", sel.getAttribute("aria-label") || (tipo === "time" ? "Escolher a hora" : "Escolher a data"));
+    const base = /^\d{4}-\d{2}/.test(sel.value) ? sel.value : /^\d{4}-\d{2}/.test(sel.min) && sel.min.slice(0, 7) > hoje.slice(0, 7) ? sel.min : /^\d{4}-\d{2}/.test(sel.max) && sel.max.slice(0, 7) < hoje.slice(0, 7) ? sel.max : hoje;
+    let ano = +base.slice(0, 4), mes = +base.slice(5, 7) - 1, anos = tipo === "month";
+    const bt = (tx, fn, nome) => { const b = document.createElement("button"); b.type = "button"; if (/^m\d/.test(tx)) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${tx}"/></svg>`; else b.textContent = tx; if (nome) b.setAttribute("aria-label", nome); b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); fn(); }; return b; };
+    const poe = (v, fica) => { const mudou = sel.value !== v; sel.value = v; if (!fica) fechar(true); if (mudou) { sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); } };
+    const fora = (v) => (sel.min && v < sel.min.slice(0, v.length)) || (sel.max && v > sel.max.slice(0, v.length));
+    function pinta() {
+      if (tipo === "time") {
+        const cx = document.createElement("div"); cx.className = "sd-hr"; const passo = Math.max(5, Math.round((Number(sel.step) || 300) / 60)), tem = /^\d\d:\d\d/.test(sel.value); let hh = tem ? sel.value.slice(0, 2) : null, mm = tem ? sel.value.slice(3, 5) : null;
+        const col = (n, pas, nome, usa) => { const c = document.createElement("div"); c.setAttribute("role", "group"); c.setAttribute("aria-label", nome); for (let i = 0; i < n; i += pas) { const v = p2(i), b = bt(v, () => usa(v)); b.dataset.v = v; c.append(b); } return c; };
+        const H = col(24, 1, "Hora", (v) => { hh = v; poe(hh + ":" + (mm || "00"), true); marca(); }), M = col(60, passo, "Minutos", (v) => { mm = v; poe((hh || "08") + ":" + v); });
+        const marca = () => { for (const [c, v] of [[H, hh], [M, mm]]) for (const b of c.children) b.setAttribute("aria-pressed", String(b.dataset.v === v)); }; marca();
+        cx.append(H, M); pop.replaceChildren(cx); requestAnimationFrame(() => { for (const [c, v] of [[H, hh || "08"], [M, mm]]) { const b = [...c.children].find((x) => x.dataset.v === v); if (b) c.scrollTop = b.offsetTop - c.offsetTop - 110; } }); return;
+      }
+      const cab = document.createElement("div"), g = document.createElement("div"), anda = (d) => { if (anos) ano += d; else { mes += d; if (mes < 0) { mes = 11; ano--; } if (mes > 11) { mes = 0; ano++; } } pinta(); posiciona(); };
+      cab.className = "sd-ch"; g.className = "sd-cg" + (anos ? " meses" : "");
+      const ti = bt(anos ? String(ano) : new Date(ano, mes, 1).toLocaleDateString(lingua, { month: "long", year: "numeric" }), () => { if (tipo === "date") { anos = !anos; pinta(); posiciona(); } }, null); ti.className = "sd-ti"; cab.append(bt(SETAS[0], () => anda(-1), anos ? "Ano anterior" : "Mês anterior"), ti, bt(SETAS[1], () => anda(1), anos ? "Próximo ano" : "Próximo mês"));
+      if (anos) for (let m = 0; m < 12; m++) { const v = iso(ano, m), b = bt(new Date(ano, m, 1).toLocaleDateString(lingua, { month: "short" }).replace(".", ""), () => { if (tipo === "month") return poe(v); mes = m; anos = false; pinta(); posiciona(); }); b.setAttribute("aria-pressed", String(sel.value.slice(0, 7) === v)); if (v === hoje.slice(0, 7)) b.classList.add("hoje"); b.disabled = fora(v); g.append(b); }
+      else {
+        for (let d = 0; d < 7; d++) { const i = document.createElement("i"); i.textContent = new Date(2023, 0, 1 + d).toLocaleDateString(lingua, { weekday: "short" }).replace(".", "").slice(0, 3); g.append(i); }
+        const n = new Date(ano, mes + 1, 0).getDate(), ini = new Date(ano, mes, 1).getDay();
+        for (let d = 1; d <= n; d++) { const v = iso(ano, mes, d), b = bt(String(d), () => poe(v)); if (d === 1) b.style.gridColumnStart = ini + 1; b.setAttribute("aria-pressed", String(sel.value === v)); b.setAttribute("aria-label", new Date(ano, mes, d).toLocaleDateString(lingua, { dateStyle: "full" })); if (v === hoje) b.classList.add("hoje"); b.disabled = fora(v); g.append(b); }
+      }
+      const pe = document.createElement("div"); pe.className = "sd-cp"; const h = tipo === "month" ? hoje.slice(0, 7) : hoje; if (!sel.required) pe.append(bt("Limpar", () => poe(""))); if (!fora(h)) pe.append(bt(tipo === "month" ? "Este mês" : "Hoje", () => poe(h)));
+      pop.replaceChildren(cab, g, pe);
+    }
+    pinta(); pop.addEventListener("mousedown", (e) => e.preventDefault()); casa(sel).appendChild(pop); aberto = { sel, pop, lista: pop, itens: [], ativo: -1, cal: pinta, ancora }; sel.setAttribute("aria-expanded", "true"); posiciona();
+  }
+  const abreCampo = (el) => (el.tagName === "SELECT" ? abrir(el) : ehData(el) ? abrirData(el) : 0), nosso = (el) => serve(el) || ehData(el);
+  { const p = HTMLInputElement.prototype, antes = p.showPicker; p.showPicker = function () { if (!ehData(this)) return antes ? antes.call(this) : undefined; let a = this; while (a && !a.getBoundingClientRect().width) a = a.parentElement; abrirData(this, a === this ? null : a); }; } // botões de calendário que chamavam o do sistema
+  /** Tela de toque: qual campo está debaixo do dedo (o campo não recebe o toque, quem recebe é o que está em volta dele). */
+  function campoNoPonto(e) { const c = e.target && e.target.nodeType === 1 && !e.target.closest(".sd-pop") ? e.target : null; if (!c) return null; for (const s of c.querySelectorAll("select,input[type=date],input[type=month],input[type=time]")) { if (!nosso(s)) continue; const r = s.getBoundingClientRect(); if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { const cs = getComputedStyle(s); if (cs.visibility !== "hidden" && cs.opacity !== "0") return s; } } return null; }
+  let dedo = null, mudo = 0, onde = null;
+  if (DEDO) {
+    document.addEventListener("pointerdown", (e) => { const s = campoNoPonto(e); dedo = s && { s, x: e.clientX, y: e.clientY, id: e.pointerId, era: !!aberto && aberto.sel === s }; if (aberto && !aberto.pop.contains(e.target) && !s) fechar(false); }, true);
+    document.addEventListener("pointercancel", () => { dedo = null; }, true);
+    document.addEventListener("pointerup", (e) => { const d = dedo; dedo = null; if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return; mudo = Date.now() + 700; onde = d; if (d.era) fechar(false); else abreCampo(d.s); }, true);
+    // o clique que o navegador inventa depois do toque não pode fechar o painel, nem ir para o que ficou embaixo
+    document.addEventListener("click", (e) => { if (Date.now() < mudo && e.isTrusted && Math.hypot(e.clientX - onde.x, e.clientY - onde.y) < 14) { mudo = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  }
+
+  // abre no lugar da lista do sistema (mouse, toque e caneta chegam aqui como mousedown)
+  document.addEventListener("mousedown", (e) => {
+    if (Date.now() < mudo) return;
+    const dt = e.target && e.target.closest ? e.target.closest("input") : null; if (ehData(dt) && e.button === 0) { if (!aberto || aberto.sel !== dt) abrirData(dt); return; } // no computador dá para digitar e também escolher
+    const sel = e.target && e.target.closest ? e.target.closest("select") : null;
+    if (serve(sel) && e.button === 0) { e.preventDefault(); foco(sel); abrir(sel); return; }
+    const inp = e.target && e.target.closest ? e.target.closest("input[data-sd-list]") : null;
+    if (inp && e.button === 0 && !inp.disabled && !inp.readOnly) { if (aberto && aberto.sel === inp) fechar(false); else setTimeout(() => abrir(inp, false), 0); return; }
+    if (aberto && !aberto.pop.contains(e.target)) fechar(false);
+  }, true);
+  // R8.87: tocar no texto do rótulo de uma lista abre a lista do site (no Windows, o rótulo abria a do sistema)
+  document.addEventListener("click", (e) => {
+    const lb = e.target && e.target.closest ? e.target.closest("label") : null, c = lb && lb.control;
+    if (!c || !nosso(c) || c.contains(e.target)) return;
+    e.preventDefault(); foco(c); if (!aberto || aberto.sel !== c) abreCampo(c);
+  }, true);
+  document.addEventListener("touchstart", (e) => { if (!DEDO && aberto && !aberto.pop.contains(e.target) && !aberto.sel.contains(e.target)) fechar(false); }, { capture: true, passive: true });
+  // teclado: Espaço, Enter, Alt+↓ ou F4 abrem; dentro do painel, setas, Enter, Esc e Tab
+  document.addEventListener("keydown", (e) => {
+    if (aberto) {
+      const k = e.key;
+      if (aberto.cal) { if (k === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(true); } else if (k === "Tab" && !aberto.pop.contains(e.target)) fechar(false); return; }
+      if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); mover(k === "ArrowDown" ? 1 : -1); return; }
+      if ((k === "Home" || k === "End") && e.target !== aberto.busca) { e.preventDefault(); const vis = aberto.itens.filter((x) => !x.el.hidden && !x.op.disabled); const it = k === "Home" ? vis[0] : vis[vis.length - 1]; if (it) marcar(aberto.itens.indexOf(it), true); return; }
+      if (aberto.sel.tagName === "INPUT" && (k === " " || (k === "Enter" && aberto.ativo < 0))) { if (k === "Enter") fechar(false); return; }
+      if (k === "Enter" || (k === " " && e.target !== aberto.busca)) { e.preventDefault(); escolher(aberto.ativo); return; }
+      if (k === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(true); return; }
+      if (k === "Tab") { fechar(false); return; }
+      if (!aberto.busca && aberto.sel.tagName !== "INPUT" && k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { // pula para a opção que começa com a letra
+        const q = norm(k), it = aberto.itens.find((x, i) => i > aberto.ativo && x.txt.startsWith(q) && !x.op.disabled) || aberto.itens.find((x) => x.txt.startsWith(q) && !x.op.disabled);
+        if (it) { e.preventDefault(); marcar(aberto.itens.indexOf(it), true); }
+      }
+      return;
+    }
+    const sel = e.target;
+    if (ehData(sel) && (e.key === "F4" || e.key === "Enter" || (e.altKey && e.key === "ArrowDown"))) { e.preventDefault(); abrirData(sel); return; }
+    if (sel && sel.matches && sel.matches("input[data-sd-list]") && e.key === "ArrowDown" && !sel.readOnly) { e.preventDefault(); abrir(sel, false); return; }
+    if (serve(sel) && (e.key === " " || e.key === "Enter" || e.key === "F4" || (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")))) { e.preventDefault(); abrir(sel); }
+  }, true);
+  document.addEventListener("input", (e) => { const t = e.target; if (aberto && aberto.cal && aberto.sel === t && e.isTrusted && t.type === "time") aberto.cal(); if (t && t.matches && t.matches("input[data-sd-list]") && e.isTrusted) abrir(t, true); }, true);
+  // tira o list= dos campos de texto (a lista do navegador é escura e do sistema) e guarda o id para o painel
+  const converte = (raiz) => {
+    const els = raiz.matches && raiz.matches("input[list]") ? [raiz] : raiz.querySelectorAll ? raiz.querySelectorAll("input[list]") : [];
+    for (const i of els) { if (i.classList.contains("no-sd")) continue; i.dataset.sdList = i.getAttribute("list"); i.removeAttribute("list"); i.setAttribute("autocomplete", "off"); i.setAttribute("aria-autocomplete", "list"); }
+  };
+  const vigia = () => { converte(document); new MutationObserver((rs) => { for (const r of rs) { if (r.type === "attributes") converte(r.target); else for (const n of r.addedNodes) if (n.nodeType === 1) converte(n); } }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["list"] }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", vigia, { once: true }); else vigia();
+  window.addEventListener("resize", () => fechar(false));
+  window.addEventListener("blur", () => fechar(false));
+  document.addEventListener("scroll", (e) => { if (aberto && !aberto.pop.contains(e.target)) posiciona(); }, true);
+
+  /** R9.78: pergunta com a janela do Prontudoc, no lugar do confirm do sistema. Resolve true/false. */
+  function confirma(msg, sim = "Confirmar") {
+    return new Promise((ok) => {
+      const d = document.createElement("dialog"), p = document.createElement("p"), pe = document.createElement("div"), b = (t, v) => { const x = document.createElement("button"); x.type = "button"; x.textContent = t; x.onclick = () => d.close(v); pe.append(x); return x; };
+      d.className = "sd-conf"; p.textContent = msg; const nao = b("Cancelar", ""); b(sim, "s").className = "s"; d.append(p, pe); d.setAttribute("aria-label", msg);
+      d.onclick = (e) => { if (e.target === d) d.close(""); }; d.onclose = () => { d.remove(); ok(d.returnValue === "s"); };
+      document.body.append(d); d.showModal(); nao.focus();
+    });
+  }
+
+  window.SMSeletor = { abrir, abrirData, fechar, confirma };
+})();
+
+// Prontudoc R9.78 · esticar e puxar: o botão cresce ao toque, acompanha o dedo como borracha e volta em mola. Vale com e sem Liquid Glass.
+// Só visual: usa as propriedades translate e scale (não mexe no transform de ninguém) e não muda nenhum clique. "Animações" desligadas = nada acontece.
+(function () {
+  "use strict";
+  if (window.PDElastico) return;
+  const off = () => document.documentElement.dataset.anim === "off", LIN = window.CSS && CSS.supports && CSS.supports("transition-timing-function", "linear(0,1)");
+  /** Curva de mola para o Web Animations. z = quanto balança (menor balança mais). Sem linear() (aparelho antigo), uma curva parecida. */
+  function mola(z) {
+    if (!LIN) return "cubic-bezier(.3,1.4,.5,1)";
+    const w = 6.5 / z, wd = w * Math.sqrt(1 - z * z), p = [];
+    for (let i = 0; i <= 36; i++) { const t = i / 36; p.push(i === 36 ? 1 : +(1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t))).toFixed(4)); }
+    return "linear(" + p.join(",") + ")";
+  }
+  const VOLTA = mola(0.42);
+  /** Borracha: quanto mais longe o dedo, menos o botão anda; nunca passa de m. */
+  const borracha = (d, m) => Math.sign(d) * m * (1 - 1 / (Math.abs(d) * 0.55 / m + 1));
+  function estica(e, dx, dy, m, base) {
+    const x = borracha(dx, m), y = borracha(dy, m), b = base || 1, kx = Math.min(0.22, Math.abs(x) / Math.max(40, e.offsetWidth) * 0.9), ky = Math.min(0.22, Math.abs(y) / Math.max(40, e.offsetHeight) * 0.9);
+    e.style.translate = x.toFixed(1) + "px " + y.toFixed(1) + "px"; e.style.scale = (b + kx - ky * 0.45).toFixed(3) + " " + (b + ky - kx * 0.45).toFixed(3);
+  }
+  function volta(e) {
+    const de = { translate: e.style.translate || "0px 0px", scale: e.style.scale || "1 1" }; e.style.translate = ""; e.style.scale = "";
+    if (!off() && e.animate) e.animate([de, { translate: "0px 0px", scale: "1 1" }], { duration: 620, easing: VOLTA });
+  }
+  const SEL = ".btn,.bt,.pg-btn,.fc-btn,.cl-btn,.ct-ic,.ct-busca,.zp-op,.im-fab,.rx-pgo,.lp-big,.ap-tools button,.ap-volta";
+  let t = null;
+  const fim = (e) => { if (t && (!e || e.pointerId === t.id)) { const b = t.b; t = null; volta(b); } };
+  addEventListener("pointerdown", (e) => {
+    if (t || e.button || off()) return; const b = e.target.closest && e.target.closest(SEL); if (!b || b.disabled || b.draggable || b.closest(".pb-raiz")) return;
+    t = { b, id: e.pointerId, x: e.clientX, y: e.clientY, k: b.offsetWidth > 200 ? 1.02 : 1.06 }; estica(b, 0, 0, 12, t.k); if (b.animate) b.animate([{ scale: "1 1" }, { scale: t.k + " " + t.k }], { duration: 160, easing: "ease-out" });
+  }, { passive: true, capture: true });
+  addEventListener("pointermove", (e) => { if (t && e.pointerId === t.id) estica(t.b, e.clientX - t.x, e.clientY - t.y, 12, t.k); }, { passive: true, capture: true });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, fim, { passive: true, capture: true }); addEventListener("blur", () => fim());
+  window.PDElastico = { mola, borracha, estica, volta, off };
+})();
+
+// Prontudoc R9.78 · a barra solta de baixo (celular, e tablet em pé), uma só para o sistema, o paciente, o painel e o protético:
+// dois atalhos, o botão do meio, dois atalhos. O botão do meio é uma gota que estica e vira o painel com o resto. O dedo pode arrastar a lente entre os atalhos.
+// const b = PDBarra.monta({ rotulo, larg }); b.pinta([{ id, nome, svg, cor, ativo, aviso, fixo, ir }]); b.rodape(no); quem usa só diz os itens. Estilo: styles/barra-cel.css.
+(function () {
+  "use strict";
+  if (window.PDBarra) return;
+  const R = document.documentElement, E = window.PDElastico, FORTE = E.mola(0.62), FIRME = E.mola(0.72), FECHA = E.mola(0.84), nav0 = navigator;
+  const APPLE = /Mac|iPhone|iPad|iPod/.test((nav0.userAgentData && nav0.userAgentData.platform) || nav0.platform || "") || /Mac OS X|iPhone|iPad/.test(nav0.userAgent || "");
+  if (nav0.deviceMemory && nav0.deviceMemory <= 2) R.classList.add("pb-leve"); // tablet fraco: sem desfocar a tela inteira
+  // em pé pela página; escrevendo, pelo aparelho (no Android o teclado encolhe a página e ela pareceria deitada)
+  const emPe = () => { if (innerHeight > innerWidth) return true; const a = document.activeElement, o = window.screen && screen.orientation; return !!a && /^(INPUT|TEXTAREA|IFRAME)$/.test(a.tagName) && !!o && /^portrait/.test(o.type || "") && innerWidth <= Math.min(screen.width, screen.height) + 1; };
+  const no = (tag, cls, at) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const k in at) e.setAttribute(k, at[k]); return e; };
+  function monta(op) {
+    const raiz = no("div", "pb-raiz"), veu = no("div", "pb-veu"), nav = no("nav", "pb-ba", { "aria-label": op.rotulo || "Menu" }), lente = no("i", "pb-lente", { "aria-hidden": "true" }), gota = no("div", "pb-g"), cor = no("i", "pb-cor", { "aria-hidden": "true" }), pn = no("div", "pb-p"), grade = no("div", "pb-gr"), pe = no("div", "pb-pe"), bt = no("button", "pb-bt", { type: "button", "aria-expanded": "false", "aria-label": "Mais opções" });
+    bt.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 7.500 12 12"/><path d="M16.500 7.500 12 12"/><path d="M7.500 16.500 12 12"/><path d="M16.500 16.500 12 12"/></svg>';
+    pn.append(grade, pe); pn.inert = true; gota.append(cor, pn, bt); raiz.append(veu, nav, gota); document.body.append(raiz);
+    let itens = [], sinal = "", aberta = false, ligada = false, lx = null, dr = null, ignora = 0;
+    const px = (n) => n + "px", botoes = () => [...nav.querySelectorAll(".pb-i")], ativo = () => nav.querySelector('.pb-i[aria-current="page"]'), T = (x, a, b) => `translateX(${x}px) scale(${a},${b})`;
+    function lugar(de) { // a lente vai para o atalho aberto, esticando no caminho
+      const a = ativo(); lente.classList.toggle("fora", !a); if (!a || !a.offsetWidth) { lx = null; return; }
+      const x = a.offsetLeft, o = de == null ? lx : de; lente.style.width = px(a.offsetWidth); lente.style.transform = T(x, 1, 1); lx = x;
+      if (o != null && Math.abs(o - x) > 1 && !E.off()) lente.animate([{ transform: T(o, 1, 1) }, { transform: T((o + x) / 2, 1 + Math.min(0.45, Math.abs(x - o) / a.offsetWidth * 0.16), 0.86), offset: 0.36 }, { transform: T(x, 1, 1) }], { duration: 560, easing: FIRME });
+    }
+    function peca(it, cls) {
+      const b = no("button", cls, { type: "button", "data-id": it.id }), s = no("span", "pb-ic", { "aria-hidden": "true" }), n = no("span", "pb-n"); s.innerHTML = it.svg; n.textContent = it.nome; if (it.cor) b.style.setProperty("--c", it.cor); b.append(s, n);
+      b.onclick = () => { if (Date.now() < ignora) return; if (aberta) abre(false); const x = itens.find((y) => y.id === it.id); if (x) x.ir(); }; return b;
+    }
+    function pinta(l) {
+      itens = l; raiz.toggleAttribute("data-vazia", !l.length); if (!l.length && aberta) abre(false); const fx = l.filter((i) => i.fixo).slice(0, 4), resto = l.filter((i) => !fx.includes(i)), s = JSON.stringify([fx, resto].map((g) => g.map((i) => [i.id, i.nome, i.svg, i.cor])));
+      if (s !== sinal) {
+        sinal = s; const m = Math.ceil(fx.length / 2), lado = (g) => { const d = no("div", "pb-l"); d.append(...g.map((i) => peca(i, "pb-i"))); return d; };
+        nav.replaceChildren(lente, lado(fx.slice(0, m)), no("i", "pb-vao"), lado(fx.slice(m))); grade.replaceChildren(...resto.map((i, k) => { const b = peca(i, "pb-m"); b.style.setProperty("--k", k); return b; })); lx = null;
+      }
+      for (const b of raiz.querySelectorAll("[data-id]")) { const i = l.find((x) => x.id === b.dataset.id); if (i.ativo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); if (i.aviso) b.dataset.aviso = i.aviso === true ? "" : i.aviso; else delete b.dataset.aviso; }
+      gota.classList.toggle("dentro", resto.some((i) => i.ativo)); gota.toggleAttribute("data-aviso", resto.some((i) => i.aviso)); if (!dr) lugar();
+    }
+    function abre(on) {
+      if (on === aberta || (on && !ligada)) return; aberta = on; const c = getComputedStyle(gota), de = { width: c.width, height: c.height, borderRadius: c.borderTopLeftRadius, bottom: c.bottom };
+      for (const a of gota.getAnimations()) a.cancel();
+      const W = Math.min(innerWidth - 24, 420); pn.style.width = px(W); const H = pn.offsetHeight;
+      gota.classList.toggle("aberta", on); R.classList.toggle("pb-aberta", on); gota.style.width = on ? px(W) : ""; gota.style.height = on ? px(H) : ""; pn.inert = !on; bt.setAttribute("aria-expanded", String(on)); bt.setAttribute("aria-label", on ? "Fechar" : "Mais opções");
+      if (E.off()) return; const f = getComputedStyle(gota), ate = { width: f.width, height: f.height, borderRadius: f.borderTopLeftRadius, bottom: f.bottom }; // a altura chega antes da largura: é isso que faz parecer uma gota
+      const an = (k, ms, easing, meio) => gota.animate(meio ? [{ [k]: de[k] }, { [k]: meio, offset: 0.3 }, { [k]: ate[k] }] : [{ [k]: de[k] }, { [k]: ate[k] }], { duration: ms, easing });
+      if (on) { an("height", 640, FORTE); an("width", 700, FIRME); an("borderRadius", 560, "ease-out", "96px"); an("bottom", 500, FIRME); } else { an("height", 460, FECHA); an("width", 420, FECHA); an("borderRadius", 420, "ease-in-out", "70px"); an("bottom", 420, FECHA); }
+    }
+    bt.onclick = () => { if (Date.now() < ignora) return; abre(!aberta); }; veu.onclick = () => abre(false);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && aberta) { abre(false); bt.focus(); } });
+    // ---- dedo na barra: a lente acompanha e estica com a velocidade; passou da ponta, a barra inteira puxa
+    nav.addEventListener("pointerdown", (e) => { if (e.button || dr) return; const r = nav.getBoundingClientRect(), b = botoes()[0]; dr = { id: e.pointerId, x: e.clientX, y: e.clientY, ux: e.clientX, ut: e.timeStamp, v: 0, r, w: b ? b.offsetWidth : 60 }; nav.classList.add("viva"); });
+    nav.addEventListener("pointermove", (e) => {
+      if (!dr || e.pointerId !== dr.id) return; const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
+      if (!dr.anda) { if (Math.hypot(dx, dy) < 8 || E.off()) return; dr.anda = true; try { nav.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } for (const a of lente.getAnimations()) a.cancel(); lente.classList.remove("fora"); lente.style.width = px(dr.w); }
+      const dt = Math.max(1, e.timeStamp - dr.ut); dr.v = dr.v * 0.7 + ((e.clientX - dr.ux) / dt) * 0.3; dr.ux = e.clientX; dr.ut = e.timeStamp;
+      const quer = e.clientX - dr.r.left - dr.w / 2, x = Math.max(4, Math.min(dr.r.width - 4 - dr.w, quer)), k = Math.min(0.3, Math.abs(dr.v) * 0.22); dr.lx = x; lente.style.transform = T(x, 1.05 + k, 1.05 - k * 0.5); E.estica(nav, quer - x, dy, 11, 1.012);
+      const s = perto(x + dr.w / 2); for (const b of botoes()) b.classList.toggle("sob", b === s); gota.classList.toggle("sob", s === bt);
+    });
+    const perto = (c) => { if (Math.abs(c - dr.r.width / 2) < 30) return bt; let m = null, d = 1e9; for (const b of botoes()) { const q = Math.abs(b.offsetLeft + b.offsetWidth / 2 - c); if (q < d) { d = q; m = b; } } return m; };
+    const solta = (e) => {
+      if (!dr || e.pointerId !== dr.id) return; const d = dr, s = d.anda && e.type === "pointerup" ? perto(d.lx + d.w / 2) : null; dr = null; nav.classList.remove("viva"); for (const b of botoes()) b.classList.remove("sob"); gota.classList.remove("sob"); if (!d.anda) return;
+      E.volta(nav); ignora = 0; lx = d.lx; if (s === bt) abre(true); else if (s) s.onclick(); ignora = Date.now() + 80; setTimeout(() => { if (!dr) lugar(lx); }, 60);
+    };
+    for (const n of ["pointerup", "pointercancel"]) nav.addEventListener(n, solta);
+    // ---- dedo na gota: puxa para qualquer lado; para cima abre, com o painel aberto para baixo fecha
+    let g = null;
+    gota.addEventListener("pointerdown", (e) => { if (g || e.button || E.off() || e.target.closest("select")) return; g = { id: e.pointerId, x: e.clientX, y: e.clientY }; if (!aberta) { gota.classList.add("press"); E.estica(gota, 0, 0, 16, 1.12); } });
+    addEventListener("pointermove", (e) => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (Math.hypot(dx, dy) > 8) g.anda = true; if (!g.anda) return; if (!aberta && dy < -38) { largaG(); ignora = Date.now() + 500; return abre(true); } E.estica(gota, dx, aberta && dy < 0 ? dy * 0.4 : dy, aberta ? 34 : 16, aberta ? 1 : 1.12); }, { passive: true });
+    function largaG() { g = null; gota.classList.remove("press"); E.volta(gota); }
+    for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (!g || e.pointerId !== g.id) return; const dy = e.clientY - g.y, a = g.anda; largaG(); if (a && aberta && Math.abs(dy) > 14) { ignora = Date.now() + 80; if (dy > 70 && n === "pointerup") abre(false); } });
+    // ---- quando aparece
+    function ajusta() { const on = innerWidth <= (op.larg || 560) || (nav0.maxTouchPoints > 0 && innerWidth <= 1100 && emPe()); if (!on && aberta) abre(false); if (on !== ligada) { ligada = on; R.classList.toggle("pb-on", on); if (op.mudou) op.mudou(on); } if (aberta) abre(false); lx = null; if (!dr) lugar(); }
+    const vidro = () => R.classList.toggle("pb-vidro", R.dataset.glass ? R.dataset.glass !== "off" : APPLE);
+    const escreve = () => { const a = document.activeElement; R.classList.toggle("pb-escreve", nav0.maxTouchPoints > 0 && !!a && !raiz.contains(a) && a.matches('textarea,[contenteditable="true"],input:not([type=checkbox],[type=radio],[type=range],[type=button],[type=file],[type=color],[type=date],[type=time],[type=month])')); }; // teclado aberto: a barra desce
+    addEventListener("focusin", escreve); addEventListener("focusout", () => setTimeout(escreve, 60));
+    addEventListener("smglass", vidro); vidro(); let larg = innerWidth; addEventListener("resize", () => { if (innerWidth !== larg || !ligada) { larg = innerWidth; ajusta(); } }); addEventListener("orientationchange", () => setTimeout(ajusta, 250)); ajusta();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!dr) lugar(); });
+    return { pinta, abre, rodape: (n) => pe.replaceChildren(...(n ? [n] : [])), ligada: () => ligada, aberta: () => aberta, altura: () => (ligada && nav.offsetHeight ? Math.round(nav.offsetHeight + (parseFloat(getComputedStyle(nav).bottom) || 0)) : 0) };
+  }
+  window.PDBarra = { monta };
+})();
 
 // Prontudoc R9.49 · dados inventados para ver o painel do dono sem entrar (dono.html?exemplo=1). Nada aqui é de cliente de verdade.
 (function (root) {
@@ -861,12 +1249,19 @@
   const ABAS = [["geral", "Visão geral", "geral", "azul", telaGeral], ["clientes", "Clientes", "clientes", "teal", telaClientes], ["dinheiro", "Financeiro", "dinheiro", "verde", telaDinheiro], ["erros", "Problemas", "erros", "verm", telaErros], ["avisos", "Divulgação", "avisos", "laranja", telaDivulgar], ["config", "Configurações", "config", "cinza", telaConfig]];
   const marca = (fora) => h("span.marca", h("img", { src: EXT || /dono\.html$/.test(location.pathname) ? "icons/icon-128.png" : "img/prontudoc-simbolo.svg", alt: "" }), h("span", h("b", "Prontudoc"), !fora && h("small", "Painel do dono")));
   function ir(a) { aba = a; try { history.replaceState(null, "", location.pathname + location.search + "#" + a); } catch (e) { /* ok */ } desenhar(); scrollTo(0, 0); }
+  // R9.78: no celular e no tablet em pé, a barra solta (src/shared/barra-cel.js)
+  let barraCel = null; const CORB = { azul: "#3F6FC9", teal: "#168A96", verde: "#1B8F66", verm: "#C2415A", laranja: "#DB6F55", cinza: "#6F7885" }, atualizar = async () => { await recarregar(); recado("Atualizado."); };
+  function barra(at, nov) {
+    barraCel = barraCel || PDBarra.monta({ rotulo: "Partes do painel", larg: 680 }); const av = { erros: nov, clientes: at && semFalar().length };
+    barraCel.pinta(!at ? [] : [...ABAS.map(([id, t, i, cor], n) => ({ id, nome: id === "geral" ? "Geral" : t, svg: ic(i).innerHTML, cor: CORB[cor], ativo: id === at, aviso: av[id] ? String(av[id]) : "", fixo: n < 4, ir: () => ir(id) })), { id: "atualizar", nome: "Atualizar", svg: ic("atual").innerHTML, cor: "#7A5CCB", ir: atualizar }]);
+  }
   function desenhar() {
     if (!D) return; const nov = X.juntarErros(D.erros).filter((e) => e.estado === "novo").length, at = ABAS.find((a) => a[0] === aba) || ABAS[0], foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.aba;
-    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov)), id === "clientes" && semFalar().length > 0 && h("em", { "aria-label": semFalar().length + " pedidos de contato" }, String(semFalar().length))))), icBt("Atualizar", "atual", async () => { await recarregar(); recado("Atualizado."); })), !exemplo ? "" : h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
-    if (foco) { const b = app.querySelector(`[data-aba="${foco}"]`); if (b) b.focus(); }
+    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov)), id === "clientes" && semFalar().length > 0 && h("em", { "aria-label": semFalar().length + " pedidos de contato" }, String(semFalar().length))))), icBt("Atualizar", "atual", atualizar)), !exemplo ? "" : h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
+    barra(at[0], nov); if (foco) { const b = app.querySelector(`[data-aba="${foco}"]`); if (b) b.focus(); }
   }
   function telaEntrar(msg) {
+    if (barraCel) barra(null);
     const l = inp("", { autocomplete: "username", autocapitalize: "none", spellcheck: "false" }), s = inp("", { type: "password", autocomplete: "current-password" }), er = h("p.erro", { role: "alert" }, msg || ""), b = h("button.bt.pri.larg", { type: "submit" }, "Entrar");
     const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(true), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: async () => { const v = l.value.trim(); if (!v) { er.textContent = "Digite o login acima e toque de novo."; return l.focus(); } try { if (K.ehDono(v)) await K.esqueci(v); telaCodigo(v); } catch (x) { er.textContent = x.message; } } }, "Esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
   }
