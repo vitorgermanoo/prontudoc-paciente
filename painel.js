@@ -405,7 +405,7 @@
     let r; try { r = await S.cartao({ acao: "assinar", plano: p.id, forma }); } catch (e) { esp.textContent = (e && e.message) || "Sem internet agora. Tente de novo."; return; }
     if (r.ativa || r.anual) { await S.sincronizar(true).catch(() => {}); fecha(); return painel(); }
     if (!r.ligado) { // sem a chave do Asaas no servidor: o pedido vai para o painel do dono, sem abrir e-mail
-      const av = bt("Quero assinar"); esp.textContent = "O pagamento pelo Prontudoc está quase pronto. Toque em Quero assinar e a nossa equipe chama você. O seu acesso continua igual."; ac.append(av);
+      const av = bt("Quero assinar"); esp.textContent = "As assinaturas abrem no lançamento. Toque em Quero assinar e a nossa equipe avisa você. O seu acesso continua igual."; ac.append(av);
       f.onsubmit = async (e) => { e.preventDefault(); av.disabled = true; try { await S.recado("Quero assinar o plano " + p.nome + "."); esp.textContent = "Pedido enviado. A nossa equipe vai chamar você."; av.remove(); } catch (x) { av.disabled = false; esp.textContent = (x && x.message) || "Não deu certo agora. Tente de novo."; } }; return;
     }
     const seg = h("div", "pp-seg"), dl = h("dl"), nota = h("p"), linha = (t, v) => { const d = h("div"); d.append(h("dt", "", t), h("dd", "", v)); dl.append(d); }, mes = brl(r.valor) + " por mês"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Como pagar");
