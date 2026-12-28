@@ -606,7 +606,7 @@ input:is([type=date],[type=month],[type=time])::-webkit-calendar-picker-indicato
 [data-theme="dark"][data-glass="intense"] .sd-pop{background:linear-gradient(165deg,rgba(70,72,82,.8),rgba(34,35,41,.74));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),inset 1.5px 1.5px 1px -1px rgba(255,255,255,.5),0 22px 48px -18px rgba(0,0,0,.9)}
 .sd-pop{border-radius:22px}.sd-op{border-radius:15px}
 .sd-veu{position:fixed;inset:0;z-index:2147482990;background:rgba(24,28,38,.2);touch-action:none;animation:sdVeu .2s}@keyframes sdVeu{from{opacity:0}}
-html[data-fosco="on"]:not(.pb-leve) .sd-veu{background:rgba(24,28,38,.07);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+html[data-fosco="on"]:not(.pb-leve) .sd-veu{background:rgba(24,28,38,.07);-webkit-backdrop-filter:blur(9px)!important;backdrop-filter:blur(9px)!important} /* !important: o glass.css desliga tudo quando o Windows está sem transparência, e o dono quer o fundo desfocado também no PC */
 [data-theme="dark"] .sd-veu.sd-veu{background:rgba(0,0,0,.36)}
 html[data-fosco="on"]:not(.pb-leve) .sd-veu.dentro.dentro{background:transparent} /* sem emenda com o menu e o topo da Central, que só embaçam */
 .sd-solto{box-sizing:border-box!important;position:fixed!important;inset:auto!important;z-index:2147483000!important;margin:0!important;left:var(--sx)!important;top:var(--sy)!important;max-height:calc(100dvh - var(--sy) - 12px);overflow:auto}
