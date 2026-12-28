@@ -10,7 +10,7 @@
   // assim os dados da clínica deste aparelho nunca vão para a conta do dono. Quem é dono de verdade o servidor é que confere (dono_admins).
   const DONO = { logins: ["admin", "adminadmin"], email: "contato.prontudoc+admin@gmail.com", sessao: "pd.dono.sessao", volta: "https://vitorgermanoo.github.io/prontudoc-paciente/painel.html" };
   const ehDono = (l) => [...DONO.logins, DONO.email].includes(String(l || "").trim().toLowerCase()), emailDe = (l) => (ehDono(l) ? DONO.email : String(l || "").trim());
-  const TERMOS = "2.0"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
+  const TERMOS = "2.1"; // legal.html. Mudou o texto? Suba a versão aqui e na página: quem já tem conta vê o aviso na próxima abertura (gtos.js)
   // de quem é a sessão desta página: data-dono (painel), data-lab (laboratório) e data-pac (paciente). Cada um guarda a sua, sem misturar
   const CHAVES = { colab: "pd.conta.sessao", lab: "pd.lab.sessao", pac: "pd.pac.sessao" }, SITE = DONO.volta.replace("painel.html", "");
   const marca = (a) => typeof document !== "undefined" && !!document.documentElement && !!document.documentElement.hasAttribute && document.documentElement.hasAttribute(a);
@@ -192,7 +192,7 @@
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
-// Planos (R9.68): Essencial (1 dentista + 1 recepção), Clínica (até 4 dentistas) e Completo (sem limite). Teste grátis de 30 dias no plano Clínica, um por CPF e por endereço (R9.78, docs/conta/27). Com o Asaas do Prontudoc ligado, pede cartão e cobra depois dos 30 dias (R9.82, docs/conta/30).
+// Planos (R9.68): Essencial (1 dentista + 1 recepção), Clínica (até 4 dentistas) e Completo (sem limite). Teste grátis de 30 dias no plano Clínica, um por CPF e por endereço (R9.78, docs/conta/27). O teste é sem cartão até o dono mudar a regra (docs/conta/31). Assinar é no cartão, todo mês, pelo Asaas (R9.83).
 // Especialidades: o que cada dentista lança no odontograma (o resto aparece apagadinho). O dono da clínica pode mudar por dentista ("pode").
 (function (root) {
   const DIAS_GRATIS = 30;
@@ -321,7 +321,7 @@
     const dias = Math.max(0, p.teste ? 0 : DIAS_GRATIS - Math.floor((agora - ini) / DIA), Math.ceil(((p.gratisAte || 0) - agora) / DIA)); // R9.49: ou o tempo grátis que o Prontudoc deu
     return dias > 0 ? { fase: "teste", dias, plano, novo: !!p.teste } : { fase: "fim", dias: 0, plano, falta: p.teste === "falta" };
   }
-  // shortcut: sem pagamento ligado ainda; quando o pagamento (servidor) confirmar, ele chama assinar() e a Central mostra o agradecimento.
+  // só para teste e demonstração: a assinatura de verdade vem do servidor (assinatura.js)
   async function assinar(id, ciclo) {
     const p = (await get("pd.plano")) || {}, agora = Date.now(), ate = agora + (ciclo === "ano" ? 365 : 30) * DIA;
     const novo = Object.assign({}, p, { id, inicio: p.inicio || agora, assinado: { id, ciclo: ciclo === "ano" ? "ano" : "mes", desde: agora, ate }, celebrar: true });
@@ -350,9 +350,11 @@
 .pp-card .tag{position:absolute;top:10px;right:10px;font:700 10.5px/1 var(--sans,inherit);padding:4px 8px;border-radius:99px;background:var(--pd,#1492A8);color:#fff}
 .pp-btn{height:40px;border-radius:12px;border:0;background:var(--pd,#1492A8);color:#fff;font:700 13.5px/1 var(--sans,inherit);cursor:pointer;text-decoration:none;display:grid;place-items:center}.pp-btn.gh{background:transparent;color:var(--text,#16202a);border:1px solid var(--line,#dde3e6)}
 .pp-cartao{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:18px;background:var(--surface-2,#f6f8f9)}.pp-cartao>div:first-child{flex:1 1 190px;min-width:0}.pp-cartao b{display:block;font-size:15px}.pp-cartao small{display:block;margin-top:3px;color:var(--text-2,#4c5a66);font-size:13px;line-height:1.4}.pp-cartao .pp-btn{padding:0 16px;white-space:nowrap}.pp-ac{display:flex;flex-wrap:wrap;gap:8px}
+.pp-as{display:grid;gap:14px;max-width:420px;margin:0 auto;padding-top:4px}.pp-as dl{display:grid;gap:10px;margin:0;padding:16px;border-radius:18px;background:var(--surface-2,#f6f8f9)}.pp-as dl div{display:flex;justify-content:space-between;gap:12px;font-size:15px}.pp-as dt{color:var(--text-2,#4c5a66)}.pp-as dd{margin:0;font-weight:700;text-align:right}.pp-as label{display:grid;gap:6px;font-size:13.5px}.pp-as input{box-sizing:border-box;width:100%;height:46px;padding:0 14px;border:1px solid var(--line,#dde3e6);border-radius:14px;background:var(--surface,#fff);color:inherit;font:500 16px/1.2 var(--sans,inherit)}.pp-as p{margin:0;font-size:13px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-as .pp-e:empty{display:none}.pp-as .pp-e{color:var(--danger,#b3261e)}.pp-as .pp-ac{display:grid;grid-template-columns:1fr 1.6fr}.pp-as .pp-btn{height:46px;padding:0 12px}
 .pp-nota{margin:12px 0 0;font-size:12px;color:var(--text-2,#4c5a66)}
 .pp-obg{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(20,146,168,.35),rgba(6,16,22,.72));animation:ppIn .25s ease}
 .pp-obox{position:relative;text-align:center;color:#fff;padding:30px 26px;max-width:420px;font-family:var(--sans,inherit)}
+.pp-obox:focus{outline:none}
 .pp-obox .pp-selo{animation:ppPop .7s cubic-bezier(.34,1.56,.64,1) both}.pp-obox h2{margin:18px 0 6px;font-size:26px;animation:ppSobe .5s .25s both}.pp-obox p{margin:0 0 18px;opacity:.9;animation:ppSobe .5s .35s both}
 .pp-obox .pp-btn{display:inline-grid;padding:0 26px;animation:ppSobe .5s .45s both}
 .pp-conf{position:absolute;width:8px;height:14px;border-radius:2px;top:-10px;animation:ppCai 2.6s linear forwards}
@@ -377,29 +379,50 @@
     const x = h("button", "pp-btn gh", "Cancelar assinatura"); x.type = "button"; b.append(t, x);
     x.onclick = () => { // a confirmação fica no mesmo lugar
       const sim = h("button", "pp-btn", "Sim, cancelar"), nao = h("button", "pp-btn gh", "Continuar"), ac = h("div", "pp-ac"), fr = h("div"); sim.type = nao.type = "button"; ac.append(nao, sim);
-      fr.append(h("b", "", "Cancelar agora?"), h("small", "", ca.pago ? "Você usa até o fim do mês já pago. Depois, nada mais é cobrado." : "Você não paga nada e usa até o fim do teste grátis.")); b.replaceChildren(fr, ac); nao.onclick = () => b.replaceWith(blocoCartao(ca)); nao.focus();
+      fr.append(h("b", "", "Cancelar agora?"), h("small", "", ca.pago ? "Você usa até o fim do mês já pago. Depois, nada mais é cobrado." : "Você não paga nada e usa até o fim do período.")); b.replaceChildren(fr, ac); nao.onclick = () => b.replaceWith(blocoCartao(ca)); nao.focus();
       sim.onclick = async () => { sim.disabled = nao.disabled = true; try { const r = await root.SMAssinatura.cartao({ acao: "cancelar" }); await chrome.storage.local.set({ "pd.plano": Object.assign({}, await get("pd.plano"), { cartao: r }) }); b.replaceWith(blocoCartao(null)); } catch (e) { sim.disabled = nao.disabled = false; fr.lastChild.textContent = (e && e.message) || "Não deu certo agora. Tente de novo."; } };
     };
     return b;
+  }
+  const email = (texto, p) => { const a = h("a", "pp-btn", texto); a.href = "mailto:contato.prontudoc@gmail.com?subject=" + encodeURIComponent("Quero o plano " + p.nome + " do Prontudoc"); a.target = "_blank"; a.rel = "noopener"; return a; };
+  /** R9.83 · na mesma janela: quanto é hoje, quando cobra de novo, CPF ou CNPJ, e a página do cartão no Asaas. */
+  async function assinarNoCartao(bx, p, fecha) {
+    const S = root.SMAssinatura, f = h("form", "pp-as"), msg = h("p", "pp-e"), ac = h("div", "pp-ac"), volta = h("button", "pp-btn gh", "Voltar"), resto = [...bx.children].slice(1), bt = (t) => { const b = h("button", "pp-btn", t); b.type = "submit"; return b; };
+    f.noValidate = true; msg.setAttribute("role", "alert"); volta.type = "button"; volta.onclick = () => f.replaceWith(...resto); resto[0].before(f); resto.forEach((e) => e.remove());
+    const esp = h("p", "", "Buscando o valor"); ac.append(volta); f.append(h("b", "", "Assinar o " + p.nome), esp, ac); bx.scrollTop = 0;
+    let r; try { r = await S.cartao({ acao: "assinar", plano: p.id }); } catch (e) { esp.textContent = (e && e.message) || "Sem internet agora. Tente de novo."; return; }
+    if (r.ativa) { await S.sincronizar(true).catch(() => {}); fecha(); return painel(); }
+    if (!r.ligado) { esp.textContent = "O pagamento no cartão ainda não está ligado. Por enquanto, a assinatura é feita por e-mail."; ac.append(email("Escrever o e-mail", p)); return; }
+    const dl = h("dl"), linha = (t, v) => { const d = h("div"); d.append(h("dt", "", t), h("dd", "", v)); dl.append(d); }, mes = brl(r.valor) + " por mês";
+    if (r.hoje) { linha("Hoje", brl(r.valor)); linha("Depois", mes); } else { linha("Hoje", brl(0)); linha("Em " + S.diaBR(r.dia), mes); } if (r.depois) linha("Depois de " + S.diaBR(r.descontoAte), brl(r.depois) + " por mês");
+    const lb = h("label"), i = h("input"), ir = bt("Continuar"); i.inputMode = "numeric"; i.autocomplete = "off"; i.maxLength = 18; i.name = "cpf"; lb.append(h("span", "", "CPF ou CNPJ de quem paga"), i); ac.append(ir);
+    esp.replaceWith(dl, lb, h("p", "", "A cobrança é automática, todo mês, até você cancelar em Meu plano. Sem multa."), msg);
+    f.onsubmit = async (e) => {
+      e.preventDefault(); msg.textContent = ""; const doc = i.value.replace(/\D/g, ""); if (doc.length !== 14 && !root.SMConta.cpfDe(doc)) { msg.textContent = "Confira o CPF ou o CNPJ."; return i.focus(); } ir.disabled = true;
+      try {
+        const u = await root.SMConta.usuario(), md = (u && u.user_metadata) || {}, x = await S.cartao({ acao: "assinar", plano: p.id, cpf: doc, nome: md.nome || md.full_name || md.name || "" }); if (x.st !== "ir") throw new Error(x.erro);
+        const vai = h("a", "pp-btn", "Colocar o cartão"), av = h("p", "", "Você digita o cartão na página segura do Asaas. O Prontudoc não vê o número."); av.setAttribute("role", "status"); vai.href = x.link; vai.target = "_blank"; vai.rel = "noopener"; lb.replaceWith(av); msg.remove(); ir.replaceWith(vai); S.espera(f, av, vai, () => { fecha(); painel(); });
+      } catch (x) { ir.disabled = false; msg.textContent = (x && x.message) || "Não deu certo agora. Tente de novo."; }
+    };
   }
   /** Janela "Seu plano": situação, os três planos com o que tem em cada um, e o botão para melhorar. */
   async function painel() {
     estilo(); const st = await status(), bg = h("div", "pp-bg"), bx = h("div", "pp-box"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true"); bx.setAttribute("aria-label", "Seu plano");
     const fecha = () => { bg.remove(); removeEventListener("keydown", esc); }, esc = (e) => { if (e.key === "Escape") fecha(); };
     const hd = h("div", "pp-h"); hd.innerHTML = selo(st.novo && st.fase === "teste" ? "equipe" : st.plano ? st.plano.id : "solo"); const tx = h("div"); tx.append(h("b", "", st.fase === "ativo" ? "Plano " + st.plano.nome : "Seu plano"), h("small", "", frase(st))); const x = h("button", "pp-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; hd.append(tx, x);
-    const g = h("div", "pp-grid"), ct = ((await get("pd.plano")) || {}).cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? "equipe" : st.plano && st.plano.id;
+    const g = h("div", "pp-grid"), ct = ((await get("pd.plano")) || {}).cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? ca.plano || "equipe" : st.plano && st.plano.id;
     for (const p of PLANOS) {
       const c = h("div", "pp-card pp-k-" + p.id + (p.id === meu ? " eu" : "") + (p.dest ? " dest" : "")), t = h("div", "t"); t.innerHTML = selo(p.id); t.append(p.nome);
-      const no = p.id === "equipe" && ca, v = h("div", "v", brl(p.mes)); v.append(h("small", "", " /mês · " + brl(p.ano / 12) + "/mês no anual"));
+      const no = p.id === meu && (ca || st.vitalicio), porEmail = ca || st.vitalicio, v = h("div", "v", brl(p.mes)); v.append(h("small", "", " /mês · " + brl(p.ano / 12) + "/mês no anual"));
       const ul = h("ul"); for (const i of p.tem) ul.appendChild(h("li", "", i));
-      const bt = no ? h("span", "pp-btn gh", "Seu plano") : h("a", "pp-btn" + (p.id === meu && st.fase === "ativo" ? " gh" : ""), p.id === meu && st.fase === "ativo" ? "Seu plano" : p.id === meu ? "Assinar o " + p.nome : "Quero o " + p.nome);
-      if (!no) bt.href = "mailto:contato.prontudoc@gmail.com?subject=" + encodeURIComponent("Quero o plano " + p.nome + " do Prontudoc"); bt.target = "_blank"; bt.rel = "noopener";
+      const bt = no ? h("span", "pp-btn gh", "Seu plano") : porEmail ? email("Quero o " + p.nome, p) : h("button", "pp-btn", "Assinar o " + p.nome); // com assinatura ativa, trocar de plano é por e-mail
+      if (!no && !porEmail) { bt.type = "button"; bt.onclick = () => assinarNoCartao(bx, p, fecha); }
       if (p.id === meu) c.appendChild(h("span", "tag", "Seu plano")); else if (p.dest) c.appendChild(h("span", "tag", "Melhor escolha"));
       c.append(t, h("p", "", p.para), v, bt, h("b", "pp-mais", p.mais), ul); g.appendChild(c);
     }
         const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
     if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); hd.style.marginBottom = "0"; av.style.marginBottom = "14px"; hd.appendChild(av); hd.style.flexWrap = "wrap"; av.style.flexBasis = "100%"; av.style.marginTop = "0"; }
-    bx.append(hd, ...(ca || (ct && ct.cancelada) ? [blocoCartao(ca)] : []), g, h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. O pagamento pelo aplicativo chega em breve; por enquanto, a assinatura é feita pelo e-mail contato.prontudoc@gmail.com."));
+    bx.append(hd, ...(ca || (ct && ct.cancelada) ? [blocoCartao(ca)] : []), g, h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. Plano anual ou troca de plano: contato.prontudoc@gmail.com."));
     bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus();
   }
   /** Agradecimento quando a assinatura entra (selo grande, confete curto). */
@@ -410,7 +433,7 @@
     const ok = h("button", "pp-btn", "Começar"); ok.type = "button"; bx.appendChild(ok);
     const cores = st.plano.id === "clinica" ? ["#E9C46A", "#F2D58A", "#fff", "#B8923A"] : ["#1BA3BA", "#7FD6E3", "#fff", "#2D7FD3"];
     for (let i = 0; i < 36; i++) { const c = h("i", "pp-conf"); c.style.left = Math.random() * 100 + "vw"; c.style.background = cores[i % cores.length]; c.style.animationDelay = Math.random() * 0.8 + "s"; c.style.animationDuration = 2 + Math.random() * 1.6 + "s"; bg.appendChild(c); }
-    bg.appendChild(bx); document.body.appendChild(bg); ok.focus();
+    bg.appendChild(bx); bx.tabIndex = -1; document.body.appendChild(bg); bx.focus();
     ok.onclick = async () => { bg.remove(); try { const p = (await get("pd.plano")) || {}; delete p.celebrar; await chrome.storage.local.set({ "pd.plano": p }); } catch (e) { /* ok */ } };
   }
   const pronto = conferir().catch(() => {});
