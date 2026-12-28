@@ -5,7 +5,7 @@
   const q = new URLSearchParams(location.search), DEMO = q.has("demo"), DOSITE = q.has("site"), // R9.73: aberta por dentro do site da clínica, sem nada do Prontudoc
      app = document.getElementById("app");
   const el = (t, c, tx, at) => { const e = document.createElement(t); if (c) e.className = c; if (tx != null) e.textContent = tx; for (const k in at || {}) e.setAttribute(k, at[k]); return e; };
-  const TR = { cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", lista: "M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
+  const TR = { cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", sair: "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4", boca: "M4 9.500C6.500 7.500 9 7 12 8c3-1 5.500-.500 8 1.500-1 5-4 7.500-8 7.500s-7-2.500-8-7.500ZM4 9.500c5 2 11 2 16 0", lista: "M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
   const svg = (k, n) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); for (const [a, v] of Object.entries({ viewBox: "0 0 24 24", width: n || 22, height: n || 22, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(a, v); p.setAttribute("d", TR[k]); s.appendChild(p); return s; };
   const bt = (tx, c, fn, ic) => { const b = el("button", "bt " + (c || ""), null, { type: "button" }); if (ic) b.append(svg(ic)); b.append(tx); b.onclick = fn; return b; };
   const lk = (tx, url, ic, c) => { const a = el("a", c || "bt", null, { href: url, target: "_blank", rel: "noopener noreferrer" }); if (c === "at") { const s = el("span"); s.append(svg(ic)); a.append(s, tx); } else { if (ic) a.append(svg(ic)); a.append(tx); } return a; };
@@ -13,6 +13,8 @@
   const dt = (d) => new Date(d + "T12:00:00"), porExtenso = (d) => `${SEM[dt(d).getDay()]}, ${dt(d).getDate()} de ${MES[dt(d).getMonth()]}`;
   let slug = (q.get("c") || "").toLowerCase(), T = ""; // T = senha da visita à área do paciente (30 minutos); fica só nesta aba
   try { T = (!DEMO && sessionStorage.getItem("pd-area")) || ""; } catch (e) { /* navegação privada */ }
+  // R9.86: quem entra pela clínica (link com ?c=) vê as cores dela; quem entra pelo Prontudoc vê o rainbow, e continua nele
+  const RB = !DEMO && (!slug || q.has("pd")) || q.get("demo") === "pd"; if (RB) document.documentElement.classList.add("rb");
   const guardaT = (t) => { T = t; if (DEMO) return; try { t ? sessionStorage.setItem("pd-area", t) : sessionStorage.removeItem("pd-area"); } catch (e) { /* navegação privada */ } };
   let P = null, S = {}, uma = 0; // P = página da clínica; S = o que o paciente escolheu
   const KEY = () => "pd-site:" + slug, meus = () => { try { return JSON.parse(localStorage.getItem(KEY()) || "[]"); } catch (e) { return []; } }, guarda = (l) => { try { localStorage.setItem(KEY(), JSON.stringify(l.slice(-5))); } catch (e) { /* navegação privada */ } };
@@ -44,7 +46,7 @@
       f: [["Primeiro: aliviar a dor e tratar infecções", "", [["36", "Tratamento de canal", 850, 1, "E"]]], ["Saúde da gengiva", "", [["", "Limpeza", 180, 1, ""]]], ["Restaurações", "", [["26", "Restauração em resina (MO)", 250, 0, "R:MO"], ["15", "Restauração em resina (O)", 250, 0, "R:O"]]], ["Reabilitação", "", [["36", "Coroa de porcelana", 1600, 0, "C"]]]] } };
   }
   function cores(hex) {
-    if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#3E7096"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    if (RB) hex = "#4654B8"; if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#3E7096"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     while (1.05 / (lum(c) + 0.05) < 5) c = c.map((x) => Math.floor(x * 0.94)); // texto branco no botão e texto colorido no claro sempre legíveis
     document.documentElement.style.setProperty("--c", `rgb(${c.join(",")})`);
@@ -189,13 +191,17 @@
       S.eu = { nome: nome.value.trim(), cpf: so(cpf.value), nasc: iso }; dono = S.eu; S.novo = null;
       const vai = async (c) => { let r; try { r = await pedir(Object.assign({ acao: "entrar" }, S.eu, { c })); } catch (er) { if (er.status !== 404 || !S.quero || !P) throw er; S.novo = S.eu; return contato(); } if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
     }); };
-    tela(P ? topo(15, inicio) : null, ...tit(S.quero ? "Quem vai ser atendido?" : "Seu tratamento", S.quero ? "Com estes dados a clínica encontra a sua ficha." : "Entre com os dados que você informou na clínica."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Seus dados viajam protegidos e o CPF não fica guardado aqui."), P && zapDe() ? falar("bt sutil") : null);
+    if (S.quero) return tela(P ? topo(15, inicio) : null, ...tit("Quem vai ser atendido?", "Com estes dados a clínica encontra a sua ficha."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Seus dados viajam protegidos e o CPF não fica guardado aqui."), P && zapDe() ? falar("bt sutil") : null);
+    // R9.86: entrada de "Seu tratamento": a marca em cima, um cartão com os três dados, sem senha e sem convite
+    const en = el("div", "en"), al = el("div", "en-al"), cx = el("div", "en-cx"); if (P) al.append(marca("logo")); else { const m = el("div", "logo pd"); m.append(el("img", "", null, { src: "img/app-192.png", alt: "Prontudoc" })); al.append(m); }
+    al.append(el("h1", "", "Seu tratamento"), el("p", "", P ? P.clinica : "Tudo o que você está fazendo no dentista, num toque.")); cx.append(...[msg ? aviso(msg, true) : null, f, el("p", "peq", "Sem senha. Seus dados viajam protegidos e o CPF não fica guardado aqui.")].filter(Boolean));
+    en.append(al, cx); const bs = el("div", "en-pe"); if (P && !P.semSite) bs.append(bt("Voltar", "sutil", inicio)); if (P && zapDe()) bs.append(falar("bt sutil")); if (bs.firstChild) en.append(bs); tela(en);
   }
   // o mesmo paciente em mais de uma clínica do Prontudoc
   function escolher(l, vai) { tela(...tit("Qual clínica?", "Você é paciente em mais de uma."), ...l.map((x) => { const b = el("button", "de", null, { type: "button" }), s = el("span", "", iniciais(x.nome)); b.append(s, x.nome); b.onclick = () => vai(x.c).catch((e) => entrar(e.message)); return b; })); }
-  async function chegou(r) { guardaT(r.t); if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } if (!S.quero) return mostrarArea(r); S.oi = r.nome; if (S.hora) return dados(); /* a visita venceu no meio: volta para onde estava */ r.fone ? motivo() : contato(); }
+  async function chegou(r) { guardaT(r.t); if (r.pag) { slug = r.c; P = r.pag; cores(P.cor); } else if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } if (!S.quero) return mostrarArea(r); S.oi = r.nome; if (S.hora) return dados(); /* a visita venceu no meio: volta para onde estava */ r.fone ? motivo() : contato(); }
   async function area() { if (!T) return entrar(); try { await chegou(await pedir({ acao: "entrar", t: T })); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(); } entrar(e.message); } }
-  const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug + (DOSITE ? "&site=1" : ""));
+  const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug + (DOSITE ? "&site=1" : "") + (RB ? "&pd=1" : ""));
   /** R9.80 · o orçamento por link: a chave vem trancada e só abre aqui, com o CPF e o nascimento que a pessoa digitou (src/shared/proposta.js, tranca). */
   let dono = null;
   async function abreProp(l) {
@@ -209,27 +215,59 @@
     abreProp(r.prop).then((k) => { if (!k) return; const c = el("div", "con orc"), quer = r.prop[0].resposta === "quero"; c.append(el("h3", "", quer ? "O plano que você escolheu" : "O seu orçamento está pronto"), el("p", "", quer ? "Veja de novo as etapas e o pagamento." : "Veja o resultado, as etapas e o valor."), lk(quer ? "Ver o plano" : "Ver o orçamento", "proposta.html#" + k, "ir", "bt p")); cx.append(c); }).catch(() => {});
     return cx;
   }
+  // ---- R9.86 · a página do tratamento: capa com o andamento, próxima consulta, orçamento, o caminho por etapas, valores e a clínica
+  /** Desenho do procedimento: o dente e o que se faz nele. [no nome, traços por cima, some o dente?] */
+  const PROC = [
+    [/canal|endod|pulp|retrat/i, ["M21 27l-2 19M32 27l2 19M21 27c3-3 8-3 11 0"]], [/exodont|extra[cç]/i, ["M53 40V14M46 21l7-7 7 7"]], [/implant/i, ["M26.500 13v0M17 14h19v9H17zM20 27h13M20.500 33h12M21.500 39h10M23 45h7M25 51h3M21 23l1 30M32 23l-1 30"], 1], [/coroa|pr[oó]tese|ponte|pino|n[uú]cleo|onlay|inlay|protocolo|ppr/i, ["M9 27h35", "M50 8l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"]],
+    [/claream/i, ["M53 20v0M53 7v5M53 28v5M40 20h5M61 20h2M44 11l3 3M62 29l-3-3M62 11l-3 3"]], [/faceta|lente|est[eé]tic/i, ["M14 16c7 5 18 5 25 0", "M52 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"]], [/limpez|profilax|raspag|gengiv|periodon|curetag|fl[uú]or|selant/i, ["M52 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z", "M57 30l1.500 3.500 3.500 1.500-3.500 1.500-1.500 3.500-1.500-3.500-3.500-1.500 3.500-1.500z"]],
+    [/aparelho|ortod|alinhador|conten[cç]/i, ["M3 28h47", "M20 22h13v12H20z"]], [/restaur|resina|ion[oô]mero|am[aá]lgama/i, ["M18 17c3 6 6 3 8.500 5s6 1 8-5"]], [/radiograf|tomograf|document|avalia|consulta/i, ["M57 41a10.500 10.500 0 1 1-21 0 10.500 10.500 0 0 1 21 0ZM54 48.500l7 7.500"]],
+  ];
+  function proc(nome) {
+    const N = "http://www.w3.org/2000/svg", c = el("i", "il", null, { "aria-hidden": "true" }), s = document.createElementNS(N, "svg"), [, l, sem] = PROC.find((x) => x[0].test(nome)) || [0, []]; s.setAttribute("viewBox", "0 0 64 64");
+    for (const d of sem ? l : [DENTE, ...l]) { const p = document.createElementNS(N, "path"); p.setAttribute("d", d); if (d === DENTE) p.setAttribute("class", "f1"); s.append(p); } c.append(s); return c;
+  }
+  function anel(ok, n) {
+    const N = "http://www.w3.org/2000/svg", a = el("div", "anel", null, { role: "img", "aria-label": `${ok} de ${n} procedimentos feitos` }), s = document.createElementNS(N, "svg"), r = 34, L = 2 * Math.PI * r; s.setAttribute("viewBox", "0 0 80 80");
+    for (const [cl, v] of [["f", L], ["t", (L * ok) / n]]) { const c = document.createElementNS(N, "circle"); for (const [k, x] of Object.entries({ cx: 40, cy: 40, r, class: cl, "stroke-dasharray": v + " " + L })) c.setAttribute(k, x); if (cl === "f" || ok) s.append(c); }
+    const t = el("div"); t.append(el("b", "", Math.round((ok / n) * 100) + "%"), el("small", "", "feito")); a.append(s, t); return a;
+  }
   function mostrarArea(r) {
-    S = { minha: S.minha }; history.replaceState(null, "", endereco() + "#area");
-    const o = el("div", "saud"), sair = el("button", "", "Sair", { type: "button" }); sair.onclick = () => { guardaT(""); dono = null; try { sessionStorage.removeItem("pd-prop"); } catch (e) { /* navegação privada */ } history.replaceState(null, "", endereco()); inicio(); }; o.append(el("h2", "tit", "Olá, " + r.nome + "!"), sair);
-    const marcar = bt(r.consultas.length ? "Marcar outra consulta" : "Marcar consulta", "p", () => { r.fone ? motivo() : contato(); }, "cal"), x = [];
-    for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, un: c.un, area: true }; k.append(cartao(c.dia, c.inicio, [nomeUn(c.un), c.dent])); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } x.push(k); }
-    tela(topo(100, inicio), o, propDe(r), x.length ? el("h3", "sec", x.length > 1 ? "Próximas consultas" : "Próxima consulta") : null, ...x, marcar, el("h3", "sec", "Plano de tratamento"), planoDe(r.plano));
+    S = { minha: S.minha }; history.replaceState(null, "", endereco() + "#area"); document.title = "Seu tratamento · " + P.clinica;
+    const D = r.plano && (r.plano.f || []).length ? r.plano : null, its = D ? D.f.flatMap((x) => x[2]) : [], ok = its.filter((x) => x[3]).length, prox = its.find((x) => !x[3]);
+    const top = el("header", "a-top"), sair = el("button", "a-sair", null, { type: "button", "aria-label": "Sair" }); sair.append(svg("sair", 20), el("span", "", "Sair")); top.append(marca("mini"), el("b", "", P.clinica), sair);
+    sair.onclick = () => { guardaT(""); dono = null; try { sessionStorage.removeItem("pd-prop"); } catch (e) { /* navegação privada */ } if (P.semSite || RB) { history.replaceState(null, "", RB ? location.pathname : endereco()); if (RB) { slug = ""; P = null; } return entrar(); } history.replaceState(null, "", endereco()); inicio(); };
+    const capa = el("section", "a-capa"), ct = el("div"); ct.append(el("small", "", "Seu tratamento"), el("h1", "", "Olá, " + r.nome + "!"), el("p", "", !D ? "O seu plano aparece aqui assim que a clínica lançar." : prox ? "Próximo passo: " + prox[1] + (prox[0] ? ", dente " + prox[0] : "") : "Você terminou o tratamento. Parabéns!")); capa.append(ct); if (D) capa.append(anel(ok, its.length));
+    const e = el("div", "a-c1"), d = el("div", "a-c2"), marcar = P.semSite ? null : bt(r.consultas.length ? "Marcar outra consulta" : "Marcar consulta", r.consultas.length ? "" : "p", () => { r.fone ? motivo() : contato(); }, "cal");
+    const con = el("section", "a-k"); con.append(el("h2", "", r.consultas.length > 1 ? "Próximas consultas" : "Próxima consulta"));
+    for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, un: c.un, area: true }, n = faltam(c.dia), ca = cartao(c.dia, c.inicio, [nomeUn(c.un), c.dent]); ca.append(el("span", "conta", n < 1 ? "É hoje!" : n < 2 ? "É amanhã!" : "Faltam " + n + " dias")); k.append(ca); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } con.append(k); }
+    if (!r.consultas.length) con.append(el("p", "vz", "Nenhuma consulta marcada.")); if (marcar) con.append(marcar);
+    e.append(propDe(r), con); if (D) e.append(caminho(D)); if (D && D.tot > 0) d.append(valores(D));
+    const ci = el("section", "a-k a-ci"), li = el("div", "a-li"), cv = el("div"); cv.append(el("b", "", P.clinica)); if (P.endereco) cv.append(el("small", "", P.endereco)); li.append(marca("mini"), cv); ci.append(li); const at = el("div", "a-at");
+    if (zapDe()) { at.append(falar("at")); at.append(lk("Ligar", "tel:+" + zapDe(), "fone", "at")); at.lastChild.removeAttribute("target"); } if (P.endereco) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at")); if (at.firstChild) ci.append(at); d.append(ci);
+    const g = el("div", "a-gr"); g.append(e, d); tela(top, capa, g);
   }
   const din = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  function planoDe(D) {
-    const p = el("div", "pl"); if (!D || !(D.f || []).length) { p.append(el("p", "", "A clínica ainda não lançou o seu plano. Depois da consulta ele aparece aqui.")); return p; }
-    const t = D.f.flatMap((x) => x[2]), ok = t.filter((x) => x[3]).length, q = el("div", "q"), b = el("div", "barra", null, { role: "progressbar", "aria-label": "Tratamento feito", "aria-valuenow": ok, "aria-valuemin": 0, "aria-valuemax": t.length }), i = el("i"); i.style.width = (ok / t.length) * 100 + "%"; b.append(i); q.append(el("span", "", ok === t.length ? "Tratamento concluído" : "Andamento"), el("span", "", `${ok} de ${t.length}`)); p.append(q, b);
-    for (const [nome, , its] of D.f) { const u = el("ul"); for (const y of its) { const l = el("li", y[3] ? "ft" : ""), m = el("i"); if (y[3]) m.append(svg("ok", 12)); l.append(m, el("span", "", (y[0] ? "Dente " + y[0] + ": " : "") + y[1] + (y[3] ? " (feito)" : ""))); u.append(l); } p.append(el("h4", "", nome), u); }
-    const v = el("div", "vs"), li = (k, n, forte) => { const l = el("div"); l.append(el("span", "", k), el(forte ? "b" : "span", "", n)); v.append(l); }, falta = Math.max(0, D.tot - (D.ds || 0) - (D.pago || 0));
-    if (D.tot > 0) { li("Total", din(D.tot)); if (D.ds) li("Desconto", "− " + din(D.ds)); if (D.pago) li("Já pago", din(D.pago)); li(falta ? "Falta" : "Tudo pago", din(falta), true); p.append(v); }
-    const u8 = new TextEncoder().encode(JSON.stringify(D)); let s = ""; for (const y of u8) s += String.fromCharCode(y); const a = lk("Ver na minha boca", "index.html#d=" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "ir"); a.removeAttribute("target"); if (!v.isConnected && !(D.tot > 0)) a.style.marginTop = "14px"; p.append(a); return p;
+  /** As etapas do tratamento: a etapa em que ele está fica aberta; as outras abrem no toque. */
+  function caminho(D) {
+    const c = el("section", "a-k a-cam"), cab = el("div", "a-cab"), a = lk("Ver na minha boca", "index.html#d=" + daBoca(D), "boca", "a-bo"); a.removeAttribute("target"); cab.append(el("h2", "", "O caminho do seu tratamento"), a); c.append(cab); let aberta = false;
+    D.f.forEach(([nome, porque, its], n) => {
+      const ok = its.filter((y) => y[3]).length, fim = ok === its.length, et = el("details", "a-et" + (fim ? " ft" : "")), s = el("summary"), m = el("i"), t = el("div"); if (!fim && !aberta) { et.open = aberta = true; et.classList.add("on"); }
+      if (fim) m.append(svg("ok", 16)); else m.textContent = String(n + 1); t.append(el("b", "", nome), el("small", "", fim ? "Tudo feito" : ok ? `${ok} de ${its.length} feitos` : its.length === 1 ? "1 procedimento" : its.length + " procedimentos")); s.append(m, t, svg("ir", 18)); et.append(s);
+      const u = el("ul"); if (porque) et.append(el("p", "", porque)); for (const y of its) { const l = el("li", y[3] ? "ft" : ""), x = el("div"); x.append(el("b", "", y[1])); if (y[0]) x.append(el("small", "", "Dente " + y[0])); l.append(proc(y[1]), x, y[3] ? el("em", "", "Feito") : y[2] > 0 ? el("span", "", din(y[2])) : ""); u.append(l); } et.append(u); c.append(et);
+    });
+    return c;
   }
+  function valores(D) {
+    const v = el("section", "a-k a-val"), des = D.ds || 0, pago = D.pago || 0, falta = Math.max(0, D.tot - des - pago), li = (k, n) => { const l = el("div"); l.append(el("span", "", k), el("span", "", n)); v.append(l); }, b = el("div", "barra", null, { role: "progressbar", "aria-label": "Já pago", "aria-valuenow": Math.round(pago), "aria-valuemin": 0, "aria-valuemax": Math.round(D.tot - des) }), i = el("i");
+    i.style.width = Math.min(100, (pago / Math.max(1, D.tot - des)) * 100) + "%"; b.append(i); v.append(el("h2", "", "Valores"), el("small", "", falta ? "Falta pagar" : "Tudo pago"), el("strong", "", din(falta || pago)), b); li("Total", din(D.tot)); if (des) li("Desconto", "− " + din(des)); if (pago) li("Já pago", din(pago)); v.append(el("p", "", "O pagamento é feito com a clínica.")); return v;
+  }
+  const daBoca = (D) => { let s = ""; for (const y of new TextEncoder().encode(JSON.stringify(D))) s += String.fromCharCode(y); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
   async function abrir() { if (S.minha && S.minha.area) { P = await pedir(); return; } const l = meus(), p = q.get("p") || l[l.length - 1] || ""; P = await pedir(null, S.minha ? S.minha.id : p); S.minha = P.minha && P.minha.vale ? P.minha : null; if (S.minha && !DEMO && !l.includes(S.minha.id)) guarda(l.concat(S.minha.id)); }
   async function recarregar() {
     if (S.minha && S.minha.area) S.minha = null;
-    if (!slug && !DEMO) return entrar(); // link sem clínica: o paciente entra e o Prontudoc acha a clínica dele
-    try { await abrir(); cores(P.cor); document.title = "Marcar consulta · " + P.clinica; location.hash === "#area" && (T || DOSITE) ? area() : inicio(); } catch (e) { tela(...tit("Não deu para abrir", e.message), bt("Tentar de novo", "p", () => location.reload())); }
+    if (!slug && !DEMO) { cores(""); return entrar(); } // link sem clínica: o paciente entra e o Prontudoc acha a clínica dele
+    if (location.hash === "#area" && T && !DEMO) { cores(""); return area(); } // já entrou nesta visita: a ficha traz a clínica junto
+    try { await abrir(); cores(P.cor); if (P.semSite) { document.title = "Seu tratamento · " + P.clinica; return area(); } document.title = "Marcar consulta · " + P.clinica; location.hash === "#area" && (T || DOSITE) ? area() : inicio(); } catch (e) { tela(...tit("Não deu para abrir", e.message), bt("Tentar de novo", "p", () => location.reload())); }
   }
   if (DOSITE) document.documentElement.classList.add("do-site");
   if (DEMO) document.body.prepend(el("div", "demo", "Demonstração: nada é enviado e nada é marcado."));

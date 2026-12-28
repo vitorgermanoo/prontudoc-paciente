@@ -254,6 +254,21 @@
     if (x) return { t: x.nome }; if (esp.includes("odontoped") && pac.tipo === "infantil") return { t: "" };
     return pac.por === eu.id || (its || []).some((i) => i.por === eu.id || i.fez === eu.id) || (ags || []).some((a) => a.dent === eu.id) ? { t: "" } : null;
   }
+  // R9.86: quem pode fazer cada procedimento, para a Agenda só mostrar os dentistas habilitados. A categoria da tabela decide; o nome acrescenta quem também faz.
+  const FAZ = { cirurgia: ["cirurgia"], dentistica: ["dentistica"], estetica: ["dentistica"], endodontia: ["endo"], implantodontia: ["implanto"], odontopediatria: ["odontoped"], ortodontia: ["orto"], periodontia: ["perio"], protese: ["protese"], "dtm e dor orofacial": ["dtm"], "harmonizacao orofacial": ["hof"], hof: ["hof"], sedacao: ["cirurgia", "pne"] };
+  const TAMBEM = [[/implant/, ["implanto"]], [/coroa|protese|trabalho protetic|protocolo|ponte|onlay|inlay|pino|nucleo|endocrown/, ["protese"]], [/enxerto|regenera|fibrina|seio maxilar|alveoloplastia|preservacao de alveolo/, ["cirurgia", "implanto", "perio"]], [/gengiv|raspagem|recobrimento|frenec|aumento de coroa/, ["perio"]], [/frenec|ulec|exodont|biops/, ["cirurgia"]], [/exodontia.*deciduo|dentes? deciduo/, ["odontoped"]],
+    [/faceta|lente|restaura|clareamento|diastema/, ["dentistica"]], [/faceta|lente/, ["protese"]], [/endodont|canal|pulp|apic/, ["endo"]], [/biops/, ["estomato"]], [/ronco|apneia/, ["sono"]], [/placa.*(bruxismo|estabiliz)|oclusal|temporomandib/, ["dtm", "protese"]], [/braquete|ancoragem|tracionamento/, ["orto"]], [/toxina|hialuronico|bichectomia/, ["hof"]]];
+  /** null = qualquer dentista faz (consulta, prevenção, urgência, radiografia). Senão, as especialidades habilitadas. */
+  function quemFaz(i) {
+    const c = root.SMProc && i.c ? root.SMProc.porCodigo(i.c) : null, l = FAZ[semAc((c && c.cat) || i.cat)], n = semAc(i.nome); if (!l && !/^clinico geral$/.test(semAc(i.cat))) return null;
+    const mais = l === FAZ.hof || l === FAZ["harmonizacao orofacial"] ? [] : TAMBEM.filter(([r]) => r.test(n)).flatMap((x) => x[1]); return l || mais.length ? [...new Set((l || []).concat(mais))] : null;
+  }
+  /** A pessoa pode fazer este procedimento? Clínica geral faz tudo; sem especialidade marcada, não dá para saber: aparece. Avaliação com especialista é só com ele. */
+  function podeFazer(p, i) {
+    const esp = (p && p.esp) || [], av = /^aval-(.+)$/.exec(i.c || ""); if (!esp.length || (i.para && i.para === p.id)) return true;
+    if (av) return esp.includes(av[1]) || (av[1] === "avaliador" && esp.includes("geral")); if (esp.includes("geral")) return true;
+    const q = quemFaz(i); return q ? q.some((e) => esp.includes(e)) : esp.some((e) => e !== "avaliador");
+  }
   const get = async (k) => { try { return (await chrome.storage.local.get(k))[k]; } catch (e) { return undefined; } };
   async function atual() { const p = (await get("pd.plano")) || null; return p && PLANOS.find((x) => x.id === p.id) ? p : null; }
   async function escolher(id) { const p = (await atual()) || {}; const novo = { id, inicio: p.inicio || Date.now() }; try { await chrome.storage.local.set({ "pd.plano": novo }); } catch (e) { /* fora da extensão */ } return novo; }
@@ -452,7 +467,7 @@
   }
   const pronto = conferir().catch(() => {});
   try { chrome.storage.onChanged.addListener((c, a) => { if (a === "local" && (c["pd.plano"] || c["pd.teste.inicio"])) conferir().catch(() => {}); }); } catch (e) { /* fora da extensão */ }
-  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, AVISO, COMPARA, tem, pronto, ESPECIALIDADES, espDe, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
+  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, AVISO, COMPARA, tem, pronto, ESPECIALIDADES, espDe, quemFaz, podeFazer, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 // Prontudoc R9.49 · contas do painel do dono, sem tela: situação de cada cliente, receita mensal, gastos do mês e divisão entre os sócios.
@@ -590,6 +605,11 @@ input:is([type=date],[type=month],[type=time])::-webkit-calendar-picker-indicato
 [data-glass="intense"] .sd-pop{border-color:transparent;background:linear-gradient(165deg,rgba(255,255,255,.82),rgba(255,255,255,.66));-webkit-backdrop-filter:blur(18px) saturate(1.9);backdrop-filter:blur(18px) saturate(1.9);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.8),inset 1.5px 1.5px 1px -1px #fff,inset -1.5px -1.5px 1px -1px rgba(255,255,255,.9),0 0 0 .5px rgba(20,24,34,.12),0 22px 48px -18px rgba(20,24,34,.42)}
 [data-theme="dark"][data-glass="intense"] .sd-pop{background:linear-gradient(165deg,rgba(70,72,82,.8),rgba(34,35,41,.74));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),inset 1.5px 1.5px 1px -1px rgba(255,255,255,.5),0 22px 48px -18px rgba(0,0,0,.9)}
 .sd-pop{border-radius:22px}.sd-op{border-radius:15px}
+.sd-veu{position:fixed;inset:0;z-index:2147482990;background:rgba(24,28,38,.2);touch-action:none;animation:sdVeu .2s}@keyframes sdVeu{from{opacity:0}}
+html[data-fosco="on"]:not(.pb-leve) .sd-veu{background:rgba(24,28,38,.07);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+[data-theme="dark"] .sd-veu.sd-veu{background:rgba(0,0,0,.36)}
+html[data-fosco="on"]:not(.pb-leve) .sd-veu.dentro.dentro{background:transparent} /* sem emenda com o menu e o topo da Central, que só embaçam */
+.sd-solto{box-sizing:border-box!important;position:fixed!important;inset:auto!important;z-index:2147483000!important;margin:0!important;left:var(--sx)!important;top:var(--sy)!important;max-height:calc(100dvh - var(--sy) - 12px);overflow:auto}
 .sd-conf{position:fixed;inset:0;margin:auto;width:min(360px,calc(100vw - 40px));height:max-content;box-sizing:border-box;border:0;border-radius:30px;padding:24px 20px 18px;background:var(--surface,#fff);color:var(--text,#1D1D1F);box-shadow:0 30px 70px -20px rgba(0,0,0,.45);font:inherit;animation:sdIn .18s cubic-bezier(.2,.8,.2,1)}.sd-conf::backdrop{background:rgba(18,20,26,.32);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .sd-conf p{margin:0 4px 20px;font-size:16px;line-height:1.45;text-align:center;text-wrap:balance}.sd-conf div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.sd-conf button{appearance:none;min-height:48px;padding:8px 12px;border:0;border-radius:24px;background:color-mix(in srgb,var(--text,#1D1D1F) 9%,transparent);color:inherit;font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}.sd-conf button.s{background:var(--text,#1D1D1F);color:var(--surface,#fff)}.sd-conf button:focus-visible{outline:2px solid #6E8BFF;outline-offset:2px}
 @media (prefers-reduced-transparency:reduce){[data-glass="intense"] .sd-pop{background:var(--surface,#fff)!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
@@ -614,9 +634,27 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
   const foco = (el) => { if (!DEDO) try { el.focus({ preventScroll: true }); } catch (e) { /* ok */ } }; // no celular, dar foco abriria o do sistema
   let aberto = null; // { sel, pop, lista, itens, ativo, busca }
 
+  /** R9.86 · menu que abre de um botão: na frente de tudo, com o resto da tela desfocado e sem toque. Tocar fora só fecha. Devolve quem desfaz.
+   *  O menu sai do lugar enquanto está aberto (barra presa e vidro o cobriam) e volta ao fechar. Dentro da Central, o que está em volta embaça junto (data-menu). */
+  let apertado = false; for (const [n, v] of [["pointerdown", true], ["pointerup", false], ["pointercancel", false]]) document.addEventListener(n, () => { apertado = v; }, true);
+  const noVeu = (t) => !!(t && t.closest && t.closest(".sd-veu"));
+  function veu(pop, fecha) {
+    const lar = casa(pop), v = document.createElement("div"), lugar = document.createComment("menu"), para = (e) => e.preventDefault();
+    let quadro = null, fora = null; try { quadro = window.frameElement; fora = quadro && parent.document; } catch (e) { quadro = null; }
+    v.className = "sd-veu" + (quadro ? " dentro" : ""); v.onclick = () => fecha(); for (const n of ["wheel", "touchmove"]) v.addEventListener(n, para, { passive: false });
+    if (apertado) { v.style.pointerEvents = "none"; document.addEventListener("pointerup", () => setTimeout(() => { v.style.pointerEvents = ""; }, 0), { capture: true, once: true }); } // o clique que abriu ainda termina no botão dele
+    if (pop.parentNode !== lar) { const r = pop.getBoundingClientRect(); pop.before(lugar); pop.style.setProperty("--sx", Math.max(8, Math.min(innerWidth - r.width - 8, r.left)) + "px"); pop.style.setProperty("--sy", Math.max(8, r.top) + "px"); pop.style.width = r.width + "px"; pop.classList.add("sd-solto"); }
+    lar.append(v, pop); if (quadro) { quadro.setAttribute("data-menu", ""); fora.addEventListener("pointerdown", fecha, true); }
+    const tira = () => {
+      v.remove(); if (lugar.parentNode) { lugar.replaceWith(pop); pop.classList.remove("sd-solto"); pop.style.width = ""; }
+      if (quadro) { fora.removeEventListener("pointerdown", fecha, true); quadro.toggleAttribute("data-menu", !!document.querySelector(".sd-veu")); } removeEventListener("pagehide", tira);
+    };
+    addEventListener("pagehide", tira); return tira;
+  }
+
   function fechar(volta) {
     if (!aberto) return;
-    const { sel, pop } = aberto; aberto = null; pop.remove();
+    const { sel, pop, tira } = aberto; aberto = null; if (tira) tira(); pop.remove();
     sel.removeAttribute("aria-expanded");
     if (volta) foco(sel);
   }
@@ -706,7 +744,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
     pop.appendChild(lista);
     pop.addEventListener("mousedown", (e) => { if (e.target !== busca) e.preventDefault(); }); // não tira o foco do campo
     casa(sel).appendChild(pop);
-    aberto = { sel, pop, lista, itens, ativo: -1, busca };
+    aberto = { sel, pop, lista, itens, ativo: -1, busca, tira: texto ? null : veu(pop, () => fechar(false)) }; // quem está digitando com sugestões continua vendo a tela
     sel.setAttribute("aria-expanded", "true");
     posiciona();
     if (texto) { const j = itens.findIndex((x) => x.op.value === sel.value); if (j >= 0) marcar(j, true); else aberto.ativo = -1; }
@@ -747,7 +785,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
       const pe = document.createElement("div"); pe.className = "sd-cp"; const h = tipo === "month" ? hoje.slice(0, 7) : hoje; if (!sel.required) pe.append(bt("Limpar", () => poe(""))); if (!fora(h)) pe.append(bt(tipo === "month" ? "Este mês" : "Hoje", () => poe(h)));
       pop.replaceChildren(cab, g, pe);
     }
-    pinta(); pop.addEventListener("mousedown", (e) => e.preventDefault()); casa(sel).appendChild(pop); aberto = { sel, pop, lista: pop, itens: [], ativo: -1, cal: pinta, ancora }; sel.setAttribute("aria-expanded", "true"); posiciona();
+    pinta(); pop.addEventListener("mousedown", (e) => e.preventDefault()); casa(sel).appendChild(pop); aberto = { sel, pop, lista: pop, itens: [], ativo: -1, cal: pinta, ancora, tira: veu(pop, () => fechar(false)) }; sel.setAttribute("aria-expanded", "true"); posiciona();
   }
   const abreCampo = (el) => (el.tagName === "SELECT" ? abrir(el) : ehData(el) ? abrirData(el) : 0), nosso = (el) => serve(el) || ehData(el);
   { const p = HTMLInputElement.prototype, antes = p.showPicker; p.showPicker = function () { if (!ehData(this)) return antes ? antes.call(this) : undefined; let a = this; while (a && !a.getBoundingClientRect().width) a = a.parentElement; abrirData(this, a === this ? null : a); }; } // botões de calendário que chamavam o do sistema
@@ -755,7 +793,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
   function campoNoPonto(e) { const c = e.target && e.target.nodeType === 1 && !e.target.closest(".sd-pop") ? e.target : null; if (!c) return null; for (const s of c.querySelectorAll("select,input[type=date],input[type=month],input[type=time]")) { if (!nosso(s)) continue; const r = s.getBoundingClientRect(); if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { const cs = getComputedStyle(s); if (cs.visibility !== "hidden" && cs.opacity !== "0") return s; } } return null; }
   let dedo = null, mudo = 0, onde = null;
   if (DEDO) {
-    document.addEventListener("pointerdown", (e) => { const s = campoNoPonto(e); dedo = s && { s, x: e.clientX, y: e.clientY, id: e.pointerId, era: !!aberto && aberto.sel === s }; if (aberto && !aberto.pop.contains(e.target) && !s) fechar(false); }, true);
+    document.addEventListener("pointerdown", (e) => { const s = campoNoPonto(e); dedo = s && { s, x: e.clientX, y: e.clientY, id: e.pointerId, era: !!aberto && aberto.sel === s }; if (aberto && !aberto.pop.contains(e.target) && !s && !noVeu(e.target)) fechar(false); }, true);
     document.addEventListener("pointercancel", () => { dedo = null; }, true);
     document.addEventListener("pointerup", (e) => { const d = dedo; dedo = null; if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return; mudo = Date.now() + 700; onde = d; if (d.era) fechar(false); else abreCampo(d.s); }, true);
     // o clique que o navegador inventa depois do toque não pode fechar o painel, nem ir para o que ficou embaixo
@@ -770,7 +808,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
     if (serve(sel) && e.button === 0) { e.preventDefault(); foco(sel); abrir(sel); return; }
     const inp = e.target && e.target.closest ? e.target.closest("input[data-sd-list]") : null;
     if (inp && e.button === 0 && !inp.disabled && !inp.readOnly) { if (aberto && aberto.sel === inp) fechar(false); else setTimeout(() => abrir(inp, false), 0); return; }
-    if (aberto && !aberto.pop.contains(e.target)) fechar(false);
+    if (aberto && !aberto.pop.contains(e.target) && !noVeu(e.target)) fechar(false); // o véu fecha no clique, para o clique não cair no que está atrás
   }, true);
   // R8.87: tocar no texto do rótulo de uma lista abre a lista do site (no Windows, o rótulo abria a do sistema)
   document.addEventListener("click", (e) => {
@@ -778,7 +816,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
     if (!c || !nosso(c) || c.contains(e.target)) return;
     e.preventDefault(); foco(c); if (!aberto || aberto.sel !== c) abreCampo(c);
   }, true);
-  document.addEventListener("touchstart", (e) => { if (!DEDO && aberto && !aberto.pop.contains(e.target) && !aberto.sel.contains(e.target)) fechar(false); }, { capture: true, passive: true });
+  document.addEventListener("touchstart", (e) => { if (!DEDO && aberto && !aberto.pop.contains(e.target) && !aberto.sel.contains(e.target) && !noVeu(e.target)) fechar(false); }, { capture: true, passive: true });
   // teclado: Espaço, Enter, Alt+↓ ou F4 abrem; dentro do painel, setas, Enter, Esc e Tab
   document.addEventListener("keydown", (e) => {
     if (aberto) {
@@ -823,7 +861,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
     });
   }
 
-  window.SMSeletor = { abrir, abrirData, fechar, confirma };
+  window.SMSeletor = { abrir, abrirData, fechar, confirma, veu };
 })();
 
 // Prontudoc R9.78 · esticar e puxar: o botão cresce ao toque, acompanha o dedo como borracha e volta em mola. Vale com e sem Liquid Glass.

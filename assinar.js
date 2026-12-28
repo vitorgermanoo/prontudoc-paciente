@@ -31,7 +31,7 @@
     for (const s of x.itens || []) { f.append(el("h3", "", s.t)); for (const p of s.p || []) f.append(el("p", "", p)); if (s.l) f.append(lista(s.l)); for (const g of s.g || []) f.append(el("h4", "", g.t), lista(g.l)); }
     if (x.codigo) f.append(el("small", "", "Código do documento: " + x.codigo)); return f;
   }
-  function pagina(pdf, m, x) {
+  function pagina(pdf, m, x, soVer) {
     const quem = D.c || "o consultório", url = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" })), nome = String(D.d || "Documento").normalize("NFD").replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 60) + ".pdf";
     const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
     const baixa = () => { const a = el("a", "", null, { href: url, download: nome }); document.body.append(a); a.click(); a.remove(); };
@@ -44,6 +44,10 @@
       aj("Não consigo assinar por aqui", "Sem problema. Toque em Assinar na consulta: o consultório imprime e você assina à caneta."),
       el("p", "tm", "Esta página não pede CPF nem senha. O login é só no site do governo.")];
 
+    if (soVer) { // R9.86: receita, pedido ou atestado: só ler e guardar
+      const s = el("section", "passo"), b = el("button", "bt", "Guardar no aparelho", { type: "button" }); b.onclick = baixa; document.title = D.d || "Documento";
+      s.append(PDMarca(D, m), el("h1", "tit", "Olá" + (D.n ? ", " + D.n : "") + "!"), el("p", "sub", quem + " mandou para você: " + (D.d || "documento") + "."), el("a", "bt p", "Abrir o documento", { href: url, target: "_blank", rel: "noopener" }), b, el("p", "tm", "O link vale 15 dias. Guarde a sua cópia.")); return app.replaceChildren(s);
+    }
     const final = (tit, tx) => { const f = el("div", "fim"), o = el("div", "ok"), v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); for (const [k, x] of Object.entries({ viewBox: "0 0 24 24", width: 46, height: 46, fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) v.setAttribute(k, x); p.setAttribute("d", "m6 12.5 4 4 8-9"); v.append(p); o.append(v);
         f.append(o, el("h1", "tit", tit), el("p", "sub", tx)); const x = el("section", "passo"); x.append(PDMarca(D, m), f); app.replaceChildren(x); scrollTo(0, 0); };
     const devolve = async (o) => { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chave("encrypt"), new TextEncoder().encode(JSON.stringify(o)))), z = new Uint8Array(12 + c.length); z.set(iv); z.set(c, 12); return rpc("gov_enviar", { p_token: D.t, p_cifra: b64(z) }); }, usado = () => fim("Este link já foi usado ou venceu", "Peça um link novo ao consultório.");
@@ -60,12 +64,18 @@
       go.onclick = (e) => {
         if (D.demo) { e.preventDefault(); return volta(); }
         // no iPhone o aviso de download some se outra página abrir junto: primeiro baixa, depois abre
-        if (apple && !baixou) { e.preventDefault(); baixou = true; baixa(); go.textContent = "Baixou? Abrir o gov.br"; return; }
+        if (apple && !baixou) { e.preventDefault(); baixou = true; baixa(); return guardou(); }
         if (!baixou) baixa(); setTimeout(volta, 900);
       };
       s.append(PDMarca(D, m), el("h1", "tit", "Olá" + (D.n ? ", " + D.n : "") + "!"), el("p", "sub", "Leia o documento e assine no fim. É grátis e leva uns 2 minutos."), x ? papel(x) : el("a", "bt", "Ler o documento", { href: url, target: "_blank", rel: "noopener" }), el("h2", "sec", "Como assinar"),
-        passos([["Toque em Assinar com gov.br", "O documento vai para o seu celular e o site do governo abre."], ["Entre e assine", "Use a conta de " + (D.q || "quem vai assinar") + ". Escolha o documento, ponha o selo na última folha e baixe o assinado."], ["Volte para cá", "Esta página fica esperando. É só enviar o arquivo."]]), ...ajuda(), pe);
+        passos([["Toque em Assinar com gov.br", "O documento vai para o seu celular e o site do governo abre."], ["Entre e assine", "Use a conta de " + (D.q || "quem vai assinar") + ". Escolha “" + nome + "”, ponha o selo na última folha e baixe o assinado."], ["Volte para cá", "Esta página fica esperando. É só enviar o arquivo."]]), ...ajuda(), pe);
       app.replaceChildren(s); scrollTo(0, 0);
+    }
+    /** iPhone e iPad (R9.86): o documento já foi para o aparelho; a tela seguinte só tem o botão do governo e diz qual arquivo escolher lá. */
+    function guardou() {
+      const s = el("section", "passo"), go = gov("Abrir o gov.br", "p"), de = el("button", "bt", "Baixar de novo", { type: "button" }); de.onclick = baixa; go.onclick = (e) => { if (D.demo) e.preventDefault(); setTimeout(volta, 900); };
+      s.append(PDMarca(D, m), el("h1", "tit", "Agora é só entrar e assinar"), el("p", "sub", "Se aparecer um aviso, toque em Transferir."),
+        passos([["Entre no gov.br", "O site do governo abre já na entrada. Use a conta de " + (D.q || "quem vai assinar") + "."], ["Escolha o arquivo", "Toque em Escolher arquivo e depois em Transferências. O nome é “" + nome + "”."], ["Assine e baixe", "Ponha o selo na última folha, assine, baixe e volte para cá."]]), go, de, ...ajuda()); app.replaceChildren(s); scrollTo(0, 0);
     }
     function volta() {
       const s = el("section", "passo"), inp = el("input", "", null, { type: "file", accept: "application/pdf,.pdf", hidden: "" }), er = el("p", "aviso ruim", null, { role: "alert" }), rot = "Enviar o documento assinado", b = el("button", "bt p", rot, { type: "button" }); er.hidden = true;
@@ -93,6 +103,6 @@
     let v; try { v = await rpc("gov_ver", { p_token: D.t }); } catch (e) { return fim("Não abriu", e.message, denovo()); }
     if (!v || v.e !== "ok") return fim(v && v.e === "vencido" ? "Este link venceu" : "Este link já foi usado", "Peça um link novo ao consultório.");
     try { const u = de64(v.doc), j = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, await chave("decrypt"), u.slice(12)))); let p = j.pdf; if (!p) try { p = sessionStorage.getItem("pd.ficha." + D.t); j.txt = JSON.parse(sessionStorage.getItem("pd.texto." + D.t)); } catch (e) { p = p || ""; } // a anamnese nasce no celular (anamnese.js)
-      marca = j.marca; if (!p) return fim("Suas respostas já chegaram", "Falta só a assinatura. Dá para assinar na consulta, sem problema."); pagina(de64(p), j.marca, j.txt); } catch (e) { fim("Não abriu", "O link parece incompleto. Peça outro ao consultório."); }
+      marca = j.marca; if (!p) return fim("Suas respostas já chegaram", "Falta só a assinatura. Dá para assinar na consulta, sem problema."); pagina(de64(p), j.marca, j.txt, j.ver); } catch (e) { fim("Não abriu", "O link parece incompleto. Peça outro ao consultório."); }
   })();
 })();
