@@ -205,7 +205,7 @@
     { id: "solo", nome: "Essencial", mes: 89.9, ano: 899, dentistas: 1, equipe: 1, unidades: 1, esp: 1, espTx: "1 especialidade à sua escolha", cabe: "1 dentista e 1 na recepção", para: "Para o dentista que atende sozinho.", mais: "Tudo para atender no dia a dia:",
       tem: ["Prontuário, odontograma e orçamento", "1 especialidade: Orto, Endo, Implante ou HOF", "Agenda com lembrete no WhatsApp", "Agendamento pelo link e área do paciente", "Receitas e encaminhamentos", "Financeiro simples e cópia na nuvem", "Tomografia", "Libras"] },
     { id: "equipe", nome: "Clínica", mes: 149.9, ano: 1499, dentistas: 4, equipe: 4, unidades: 1, esp: Infinity, espTx: "Quantas especialidades quiser", dest: true, cabe: "Até 4 dentistas e 4 na equipe", para: "Para o consultório que tem equipe.", mais: "Tudo do Essencial, e mais:",
-      tem: ["Site da clínica, pronto e hospedado", "Quantas especialidades quiser", "Pronix, assistente de IA", "WhatsApp que responde sozinho", "Comissão e pagamento da equipe*", "Laboratório, estoque e esterilização", "Chat da equipe", "Salas e TV de chamada"] },
+      tem: ["Site da clínica, pronto e hospedado", "Quantas especialidades quiser", "Pronix, assistente de IA", "WhatsApp que responde sozinho (não entra no teste grátis)", "Comissão e pagamento da equipe*", "Laboratório, estoque e esterilização", "Chat da equipe", "Salas e TV de chamada"] },
     { id: "clinica", nome: "Completo", mes: 249.9, ano: 2499, dentistas: Infinity, equipe: Infinity, unidades: Infinity, esp: Infinity, espTx: "Quantas especialidades quiser", para: "Para a clínica grande ou rede.", mais: "Tudo do Clínica, e mais:",
       tem: ["Dentistas, equipe e unidades sem limite", "Metas do mês e lucro por procedimento", "Metas da equipe e de quem avalia", "Orçamentos parados para recuperar", "Encaixe: quem chamar quando abre vaga", "Risco de falta de cada paciente", "Glosa do convênio e parcelas atrasadas", "Notas que os pacientes dão", "Suporte prioritário"] },
   ];
@@ -213,7 +213,7 @@
   // tabela "O que tem em cada plano": texto, Essencial, Clínica, Completo (true = tem, false = não tem). Linha só com o texto = título do grupo
   const T = true, F = false, COMPARA = [["A clínica"], ["Dentistas", "1", "até 4", "sem limite"], ["Recepção e auxiliares", "1", "até 4", "sem limite"], ["Unidades", "1", "1", "sem limite"], ["Especialidades: Orto, Endo, Implante e HOF", "1 à escolha", "quantas quiser", "quantas quiser"],
     ["No atendimento"], ["Prontuário, odontograma e orçamento", T, T, T], ["Receitas e encaminhamentos", T, T, T], ["Agendamento pelo link e área do paciente", T, T, T], ["Tomografia", T, T, T], ["Libras", T, T, T], ["Pronix, assistente de IA", F, T, T],
-    ["Agenda e equipe"], ["Agenda com lembrete no WhatsApp", T, T, T], ["Ligação com o Google Agenda", T, T, T], ["Site da clínica, pronto e hospedado", F, T, T], ["WhatsApp que responde sozinho", F, T, T], ["Chat, salas e TV de chamada", F, T, T], ["Laboratório, estoque e esterilização", F, T, T], ["Encaixe: quem chamar quando abre vaga", F, F, T], ["Risco de falta de cada paciente", F, F, T], ["Notas que os pacientes dão", F, F, T],
+    ["Agenda e equipe"], ["Agenda com lembrete no WhatsApp", T, T, T], ["Ligação com o Google Agenda", T, T, T], ["Site da clínica, pronto e hospedado", F, T, T], ["WhatsApp que responde sozinho (não entra no teste grátis)", F, T, T], ["Chat, salas e TV de chamada", F, T, T], ["Laboratório, estoque e esterilização", F, T, T], ["Encaixe: quem chamar quando abre vaga", F, F, T], ["Risco de falta de cada paciente", F, F, T], ["Notas que os pacientes dão", F, F, T],
     ["Dinheiro"], ["Financeiro simples e cópia na nuvem", T, T, T], ["Comissão e pagamento da equipe*", F, T, T], ["Metas do mês e lucro por procedimento", F, F, T], ["Metas da equipe e de quem avalia", F, F, T], ["Orçamentos parados para recuperar", F, F, T], ["Glosa do convênio e parcelas atrasadas", F, F, T],
     ["Ajuda"], ["Suporte prioritário", F, F, T]];
   // R9.68: o que cada plano pago NÃO tem. No teste grátis vale o plano Clínica (quem começou antes da R9.78 segue com tudo liberado); nada é apagado, só some da tela, e volta ao mudar de plano.
@@ -221,7 +221,8 @@
   let fora = [];
   /** O plano em uso tem esta função? Antes de "pronto" responde que sim. */
   const tem = (f) => !fora.includes(f);
-  async function conferir() { const st = await status(), novo = (st.fase === "ativo" ? FORA[st.plano.id] : st.fase === "teste" && st.novo && FORA.equipe) || []; if (novo === fora) return; fora = novo; if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new Event("pd:plano")); }
+  const SO_PAGO = ["whats"], NO_TESTE = FORA.equipe.concat(SO_PAGO); // R9.93: o WhatsApp que responde sozinho só entra com o plano pago
+  async function conferir() { const st = await status(), novo = (st.fase === "ativo" ? FORA[st.plano.id] : st.fase === "teste" && (st.novo ? NO_TESTE : SO_PAGO)) || []; if (novo === fora) return; fora = novo; if (typeof window !== "undefined" && window.dispatchEvent) window.dispatchEvent(new Event("pd:plano")); }
   // Especialidades do CFO usadas no consultório + clínico geral. "k": o que lança no odontograma (chaves do odontograma.js).
   const ESPECIALIDADES = [
     { id: "geral", nome: "Clínica geral", k: ["R", "GI", "SE", "C", "E", "T", "X", "F", "CAP", "CDV"] }, // tudo o básico; implante não
@@ -343,8 +344,8 @@
   }
   const dataBR = (t) => new Date(t).toLocaleDateString("pt-BR");
   const frase = (st) => (st.escolha ? `Plano ${st.escolha.nome} escolhido. ` : "") + situacao(st);
-  const situacao = (st) => st.vitalicio ? `Plano ${st.plano.nome} vitalício, sem mensalidade` : st.fase === "ativo" ? `Plano ${st.plano.nome} ativo · renova em ${dataBR(st.cobra || st.ate)} (${st.dias === 1 ? "1 dia" : st.dias + " dias"})`
-    : st.fase === "teste" && st.novo ? (st.dias === 1 ? "Teste grátis do plano Clínica: último dia" : `Teste grátis do plano Clínica: faltam ${st.dias} dias`) : st.falta ? "O teste grátis ainda não começou" : st.fase === "teste" ? (st.dias === 1 ? "Teste grátis: último dia, tudo liberado" : `Teste grátis: faltam ${st.dias} dias, tudo liberado`) : "O teste grátis terminou";
+  const situacao = (st) => st.vitalicio ? `Plano ${st.plano.nome} vitalício, sem mensalidade` : st.fase === "ativo" ? `Plano ${st.plano.nome} ativo · ${st.cobra ? "renova em" : "até"} ${dataBR(st.cobra || st.ate)} (${st.dias === 1 ? "1 dia" : st.dias + " dias"})`
+    : st.fase === "teste" && st.novo ? (st.dias === 1 ? "Teste grátis do plano Clínica: último dia" : `Teste grátis do plano Clínica: faltam ${st.dias} dias`) : st.falta ? "O teste grátis ainda não começou" : st.fase === "teste" ? (st.dias === 1 ? "Teste grátis: último dia" : `Teste grátis: faltam ${st.dias} dias`) : "O teste grátis terminou";
   const CSS = `.pp-selo{display:inline-grid;place-items:center;width:22px;height:22px;flex:none}
 .pp-selo{width:24px;height:24px}.pp-selo img{width:100%;height:100%;display:block;object-fit:contain}.pp-h .pp-selo{width:44px;height:44px}.pp-card .pp-selo{width:34px;height:34px}.pp-obox .pp-selo{padding:18px;box-sizing:border-box;border-radius:50%;background:#fff}
 .pp-seg{display:grid;grid-template-columns:repeat(2,1fr);width:min(340px,100%);margin:0 auto 18px;box-sizing:border-box;gap:4px;padding:4px;border-radius:99px;background:var(--surface-2,#f6f8f9)}.pp-seg button{min-width:0;height:38px;padding:0 6px;border:0;border-radius:99px;background:none;color:var(--text-2,#4c5a66);font:600 12.5px/1 var(--sans,inherit);cursor:pointer}.pp-seg button[aria-pressed=true]{background:var(--surface,#fff);color:var(--text,#16202a);box-shadow:0 1px 4px rgba(20,40,60,.14)}.pp-card .pp-ac{display:grid;grid-template-columns:1fr 1.7fr}.pp-card .pp-ac .pp-btn{padding:0 8px}.pp-card .pp-e{color:var(--danger,#b3261e)}.pp-btn[hidden],.pp-cards[hidden]{display:none}
@@ -357,21 +358,24 @@
 .pp-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}.pp-h b{font-size:19px}.pp-h small{display:block;color:var(--text-2,#4c5a66);font-size:13px;margin-top:3px}.pp-x{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line,#dde3e6);background:none;color:inherit;font-size:18px;cursor:pointer}
 .pp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .pp-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:22px 20px 18px;border:1px solid var(--line,#dde3e6);border-radius:28px;background:var(--surface,#fff)}
-.pp-card.eu{border-color:var(--pd,#1492A8);box-shadow:0 0 0 2px color-mix(in srgb,var(--pd,#1492A8) 22%,transparent)}
 .pp-card .t{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}.pp-card .v{margin:4px 0 6px;font-size:25px;font-weight:700;letter-spacing:-.02em}.pp-card .v em{display:block;min-height:17px;margin-top:4px;font:500 12.5px/1.35 var(--sans,inherit);letter-spacing:0;color:var(--text-2,#4c5a66)}.pp-card .v small{font-size:12px;font-weight:600;color:var(--text-2,#4c5a66)}
 .pp-card>p{margin:0;font-size:13.5px;color:var(--text-2,#4c5a66);line-height:1.4}.pp-card ul{margin:0;padding:0;list-style:none;font-size:13.5px;line-height:1.4;flex:1}.pp-card li,.pp-res li{position:relative;padding:5px 0 5px 24px}.pp-card li::before,.pp-res li::before{content:"";position:absolute;left:4px;top:9px;width:5px;height:9px;border:solid #7A5FD6;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .pp-mais{margin-top:8px;font-size:13.5px;font-weight:600}
-.pp-card.dest{border-color:transparent;background:radial-gradient(80% 70% at 0% 0%,rgba(150,205,255,.5),transparent 70%),radial-gradient(70% 70% at 100% 0%,rgba(196,170,255,.48),transparent 70%),radial-gradient(80% 70% at 100% 100%,rgba(255,196,170,.45),transparent 70%),radial-gradient(70% 60% at 0% 100%,rgba(170,240,215,.4),transparent 70%),var(--surface,#fff)}.pp-card.dest.eu{border-color:var(--pd,#1492A8)}
+.pp-card.dest{border-color:transparent;background:radial-gradient(80% 70% at 0% 0%,rgba(150,205,255,.5),transparent 70%),radial-gradient(70% 70% at 100% 0%,rgba(196,170,255,.48),transparent 70%),radial-gradient(80% 70% at 100% 100%,rgba(255,196,170,.45),transparent 70%),radial-gradient(70% 60% at 0% 100%,rgba(170,240,215,.4),transparent 70%),var(--surface,#fff)}
 .pp-todos{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface-2,#f6f8f9);font-size:12.5px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-todos b{color:var(--text,#16202a)}
-.pp-card .tag{position:absolute;top:10px;right:10px;font:700 10.5px/1 var(--sans,inherit);padding:4px 8px;border-radius:99px;background:var(--pd,#1492A8);color:#fff}
-.pp-btn{height:46px;border-radius:99px;border:0;background:var(--pd,#1492A8);color:#fff;font:700 13.5px/1 var(--sans,inherit);cursor:pointer;text-decoration:none;display:grid;place-items:center}.pp-btn.gh{background:transparent;color:var(--text,#16202a);border:1px solid var(--line,#dde3e6)}
+.pp-card .tag{position:absolute;top:10px;right:10px;font:700 10.5px/1 var(--sans,inherit);padding:4px 8px;border-radius:99px;background:color-mix(in srgb,var(--surface,#fff) 72%,transparent);color:var(--text,#16202a)}
+.pp-bg{--pp:#1D1D1F;--pp-t:#fff}[data-theme="dark"] .pp-bg{--pp:#F5F5F7;--pp-t:#1D1D1F}
+.pp-btn{height:46px;border-radius:99px;border:0;background:var(--pp,#1D1D1F);color:var(--pp-t,#fff);font:700 13.5px/1 var(--sans,inherit);cursor:pointer;text-decoration:none;display:grid;place-items:center}.pp-btn.gh{background:color-mix(in srgb,var(--text,#16202a) 7%,transparent);color:var(--text,#16202a)}
 .pp-cartao{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:18px;background:var(--surface-2,#f6f8f9)}.pp-cartao>div:first-child{flex:1 1 190px;min-width:0}.pp-cartao b{display:block;font-size:15px}.pp-cartao small{display:block;margin-top:3px;color:var(--text-2,#4c5a66);font-size:13px;line-height:1.4}.pp-cartao .pp-btn{padding:0 16px;white-space:nowrap}.pp-ac{display:flex;flex-wrap:wrap;gap:8px}
 .pp-pg{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);gap:26px;align-items:stretch}.pp-pg b,.pp-pg h2{font-weight:600}
 .pp-res{display:flex;flex-direction:column;gap:6px;padding:28px 26px;border-radius:28px;background:radial-gradient(80% 70% at 0% 0%,rgba(150,205,255,.5),transparent 70%),radial-gradient(70% 70% at 100% 0%,rgba(196,170,255,.48),transparent 70%),radial-gradient(80% 70% at 100% 100%,rgba(255,196,170,.45),transparent 70%),radial-gradient(70% 60% at 0% 100%,rgba(170,240,215,.4),transparent 70%),var(--surface-2,#f6f8f9)}.pp-res .pp-selo{width:46px;height:46px}.pp-res h2{margin:10px 0 0;font-size:26px;line-height:1.15;letter-spacing:-.02em}.pp-res p{margin:0;font-size:14px;line-height:1.45;color:var(--text-2,#4c5a66)}.pp-res ul{margin:14px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.4}
-.pp-fz{display:flex;flex-direction:column;gap:10px;min-width:0}.pp-op{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:68px;padding:10px 16px;border:1px solid var(--line,#dde3e6);border-radius:22px;background:var(--surface,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer}.pp-op::before{content:"";flex:none;width:18px;height:18px;box-sizing:border-box;border:1.5px solid var(--text-3,#9aa5ad);border-radius:50%}.pp-op[aria-checked=true]{border-color:var(--pd,#1492A8);box-shadow:0 0 0 1px var(--pd,#1492A8)}.pp-op[aria-checked=true]::before{border:5.5px solid var(--pd,#1492A8)}
+.pp-fz{display:flex;flex-direction:column;gap:10px;min-width:0}.pp-op{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:68px;padding:10px 16px;border:1px solid var(--line,#dde3e6);border-radius:22px;background:var(--surface,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer}.pp-op::before{content:"";flex:none;width:18px;height:18px;box-sizing:border-box;border:1.5px solid var(--text-3,#9aa5ad);border-radius:50%}.pp-op[aria-checked=true]{border-color:var(--pp);box-shadow:0 0 0 1px var(--pp)}.pp-op[aria-checked=true]::before{border:5.5px solid var(--pp)}
 .pp-op span{flex:1;min-width:0;font-size:15px;font-weight:600}.pp-op small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--text-2,#4c5a66)}.pp-op strong{font-size:16px;font-weight:700;text-align:right;white-space:nowrap}.pp-op strong small{font-weight:500}
 .pp-hoje{margin:4px 0 0;padding:12px 16px;border-radius:18px;background:var(--surface-2,#f6f8f9);font-size:14px;line-height:1.5}.pp-fz .pp-btn{height:54px;font-size:16px;font-weight:600}.pp-fz .pp-btn:disabled{opacity:.6}.pp-pe{margin:0;text-align:center;font-size:12.5px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-e{margin:0;font-size:13.5px;line-height:1.45;color:var(--danger,#b3261e)}.pp-e:empty{display:none}
 .pp-vol{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:1px solid var(--line,#dde3e6);border-radius:50%;background:none;color:inherit;cursor:pointer}.pp-vol svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[data-theme="dark"] .pp-bg .pp-selo img{filter:invert(1)}@media (min-width:761px) and (max-width:1020px){.pp-grid:not(.um)>.pp-card>p{min-height:2.8em}}@media (min-width:761px){.pp-grid.um .pp-card ul{columns:2;column-gap:24px}.pp-grid.um .pp-card li{break-inside:avoid}}.pp-fimp .pp-btn{flex:1 1 auto}.pp-card .pp-selo{width:40px;height:40px}.pp-card details{font-size:13.5px}.pp-card summary,.pp-lk{padding:9px 0;border:0;background:none;color:var(--text-2,#4c5a66);font:600 13px/1.3 var(--sans,inherit);cursor:pointer;list-style:none;text-align:left}.pp-card summary::-webkit-details-marker{display:none}.pp-card details[open] summary{display:none}
+.pp-meu{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 18px;padding:24px 26px;border-radius:28px;background:radial-gradient(80% 90% at 0% 0%,rgba(150,205,255,.5),transparent 70%),radial-gradient(70% 90% at 100% 0%,rgba(196,170,255,.48),transparent 70%),radial-gradient(80% 90% at 100% 100%,rgba(255,196,170,.45),transparent 70%),radial-gradient(70% 80% at 0% 100%,rgba(170,240,215,.4),transparent 70%),var(--surface,#fff)}.pp-meu .pp-selo{width:54px;height:54px}.pp-meu b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em}.pp-meu small{display:block;margin-top:4px;font-size:14px;line-height:1.45;color:var(--text-2,#4c5a66)}.pp-meu .pp-btn{padding:0 22px}
+.pp-sub{margin:26px 4px 12px;font-size:17px;font-weight:600}.pp-grid.dois{grid-template-columns:repeat(2,minmax(0,1fr))}.pp-grid.um{grid-template-columns:minmax(0,1fr)}.pp-grid[hidden]{display:none}.pp-lk{display:block;margin:6px auto 0;padding:12px 16px;text-align:center;font-weight:500}.pp-fimp{margin-top:34px;padding-top:12px;border-top:1px solid var(--line,#dde3e6)}
 .pp-nota{margin:12px 0 0;font-size:12px;color:var(--text-2,#4c5a66)}
 .pp-obg{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(20,146,168,.35),rgba(6,16,22,.72));animation:ppIn .25s ease}
 .pp-obox{position:relative;text-align:center;color:#fff;padding:30px 26px;max-width:420px;font-family:var(--sans,inherit)}
@@ -381,7 +385,7 @@
 .pp-conf{position:absolute;width:8px;height:14px;border-radius:2px;top:-10px;animation:ppCai 2.6s linear forwards}
 @keyframes ppIn{from{opacity:0}}@keyframes ppPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}@keyframes ppSobe{from{transform:translateY(12px);opacity:0}}
 @keyframes ppCai{to{transform:translateY(110vh) rotate(720deg);opacity:.2}}
-@media (max-width:760px){.pp-bg{padding:10px}.pp-box{max-height:calc(100dvh - 20px);padding:18px;border-radius:30px}.pp-grid,.pp-pg{grid-template-columns:minmax(0,1fr);gap:12px}.pp-card{padding:16px;border-radius:24px}.pp-card>.t{padding-right:92px}.pp-card:not(.sel){cursor:pointer}.pp-card:not(.sel)>:is(ul,.pp-mais,.pp-btn,.pp-ac,.pp-troca){display:none}.pp-card:not(.sel) .v{margin:0;font-size:20px}.pp-res{padding:18px}.pp-res ul{display:none}.pp-res h2{margin:0;font-size:21px}.pp-res{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}.pp-res .pp-selo{grid-row:1/3}}
+@media (max-width:760px){.pp-bg{padding:10px}.pp-box{max-height:calc(100dvh - 20px);padding:18px;border-radius:30px}.pp-grid,.pp-pg{grid-template-columns:minmax(0,1fr);gap:12px}.pp-card{padding:16px;border-radius:24px}.pp-card>.t{padding-right:92px}.pp-grid.dois,.pp-grid.um{grid-template-columns:minmax(0,1fr)}.pp-meu{grid-template-columns:auto minmax(0,1fr);padding:20px}.pp-meu .pp-btn{grid-column:1/-1;margin-top:8px}.pp-card:not(.pp-aberto){cursor:pointer}.pp-card:not(.pp-aberto)>:is(ul,details,.pp-mais,.pp-btn,.pp-ac,.pp-troca){display:none}.pp-card:not(.pp-aberto) .v{margin:0;font-size:20px}.pp-res{padding:18px}.pp-res ul{display:none}.pp-res h2{margin:0;font-size:21px}.pp-res{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}.pp-res .pp-selo{grid-row:1/3}}
 `;
   function estilo() { if (typeof document === "undefined" || document.getElementById("ppCss")) return; const s = document.createElement("style"); s.id = "ppCss"; s.textContent = CSS; document.head.appendChild(s); }
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -392,16 +396,14 @@
     else { b.classList.add("teste"); if (st.dias <= 5) b.classList.add("fim5"); b.textContent = st.fase === "fim" ? "Escolher plano" : st.dias === 1 ? "Teste grátis: último dia" : `Teste grátis: ${st.dias} dias`; }
     b.title = frase(st); b.onclick = painel; return b;
   }
-  /** R9.82 · quando o cartão cobra, quanto, e o botão de cancelar logo ali. null = já cancelada. */
-  function blocoCartao(ca) {
-    const b = h("div", "pp-cartao"), t = h("div"), dia = ca && ca.dia.split("-").reverse().join("/");
-    if (!ca) { t.append(h("b", "", "Assinatura cancelada"), h("small", "", "Nada mais será cobrado no cartão. Você usa até o fim do período.")); b.append(t); return b; }
-    t.append(h("b", "", ca.atrasada ? "O cartão não passou" : ca.pago ? "Próxima cobrança" : "Primeira cobrança"), h("small", "", ca.atrasada ? "A cobrança de " + dia + " ainda não foi paga." : dia + ", " + brl(ca.valor) + ", no cartão"));
-    const x = h("button", "pp-btn gh", "Cancelar assinatura"); x.type = "button"; b.append(t, x);
-    x.onclick = () => { // a confirmação fica no mesmo lugar
-      const sim = h("button", "pp-btn", "Sim, cancelar"), nao = h("button", "pp-btn gh", "Continuar"), ac = h("div", "pp-ac"), fr = h("div"); sim.type = nao.type = "button"; ac.append(nao, sim);
-      fr.append(h("b", "", "Cancelar agora?"), h("small", "", ca.pago ? "Você usa até o fim do mês já pago. Depois, nada mais é cobrado." : "Você não paga nada e usa até o fim do período.")); b.replaceChildren(fr, ac); nao.onclick = () => b.replaceWith(blocoCartao(ca)); nao.focus();
-      sim.onclick = async () => { sim.disabled = nao.disabled = true; try { const r = await root.SMAssinatura.cartao({ acao: "cancelar" }); await chrome.storage.local.set({ "pd.plano": Object.assign({}, await get("pd.plano"), { cartao: r }) }); b.replaceWith(blocoCartao(null)); } catch (e) { sim.disabled = nao.disabled = false; fr.lastChild.textContent = (e && e.message) || "Não deu certo agora. Tente de novo."; } };
+  const diaDe = (d) => d.split("-").reverse().join("/");
+  /** R9.93 · o fim da janela: "Cancelar plano" pergunta ali mesmo e para a renovação. O que já foi pago continua valendo. */
+  function blocoCancelar(ca, pronto) {
+    const b = h("div", "pp-fimp"), lk = h("button", "pp-lk", "Cancelar plano"); lk.type = "button"; b.append(lk);
+    lk.onclick = () => {
+      const q = h("div", "pp-cartao"), fr = h("div"), sim = h("button", "pp-btn gh", "Sim, cancelar"), nao = h("button", "pp-btn", "Continuar com o plano"), ac = h("div", "pp-ac"); sim.type = nao.type = "button"; ac.append(sim, nao); q.setAttribute("role", "group");
+      fr.append(h("b", "", "Cancelar a renovação automática?"), h("small", "", ca.atrasada ? "Nada mais será cobrado no cartão." : ca.pago ? "Você usa até " + diaDe(ca.dia) + ", que já está pago. Depois, nada mais é cobrado." : "Você não paga nada e usa até " + diaDe(ca.dia) + ".")); q.append(fr, ac); b.replaceChildren(q); nao.onclick = () => { b.replaceChildren(lk); lk.focus(); }; nao.focus(); q.scrollIntoView({ block: "center" });
+      sim.onclick = async () => { sim.disabled = nao.disabled = true; try { const r = await root.SMAssinatura.cartao({ acao: "cancelar" }); await chrome.storage.local.set({ "pd.plano": Object.assign({}, await get("pd.plano"), { cartao: r }) }); pronto(); } catch (e) { sim.disabled = nao.disabled = false; fr.lastChild.textContent = (e && e.message) || "Não deu certo agora. Tente de novo."; } };
     };
     return b;
   }
@@ -458,29 +460,46 @@
       b.onclick = async () => { b.disabled = nao.disabled = true; try { await S.cartao({ acao: "trocar", plano: p.id, sim: true }); await S.sincronizar(true).catch(() => {}); fecha(); painel(); } catch (e) { nao.disabled = false; erro(e); b.textContent = "Confirmar a troca"; } };
     } catch (e) { erro(e); }
   }
-  /** Janela "Seu plano": situação, os três planos com o que tem em cada um, e o botão para melhorar. */
-  async function painel() {
+  /** Janela do plano. Sem plano: os três para escolher. Com plano (R9.93): o que a pessoa tem, os que vêm acima e, lá embaixo, cancelar. o.cancelar = já abre na pergunta. */
+  async function painel(o) {
     // R9.92: a assinatura mora na Central; nas telas de dentro dela, a janela abre na própria Central
-    if (!root.SMAssinatura) { try { if (root.top !== root && root.top.SMAssinatura) return root.top.SMPlanos.painel(); } catch (e) { /* outra origem */ } }
-    estilo(); const st = await status(), bg = h("div", "pp-bg"), bx = h("div", "pp-box"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true"); bx.setAttribute("aria-label", "Seu plano");
-    const fecha = () => { bg.remove(); removeEventListener("keydown", esc); }, esc = (e) => { if (e.key === "Escape") fecha(); };
-    const hd = h("div", "pp-h"); hd.innerHTML = selo(st.fase === "ativo" ? st.plano.id : st.escolha ? st.escolha.id : "equipe"); const tx = h("div"); tx.append(h("b", "", st.fase === "ativo" ? "Plano " + st.plano.nome : "Seu plano"), ...(st.escolha ? [h("small", "", "Plano " + st.escolha.nome + " escolhido")] : []), h("small", "", situacao(st))); const x = h("button", "pp-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; hd.append(tx, x);
-    const g = h("div", "pp-grid"), ct = ((await get("pd.plano")) || {}).cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? ca.plano || "equipe" : st.fase === "ativo" ? st.plano.id : st.escolha ? st.escolha.id : "", tag = st.fase === "ativo" || ca ? "Seu plano" : "Sua escolha"; // R9.92: no teste, plano nenhum é "seu"
-    let ano = false; const sg = h("div", "pp-seg"), precos = []; sg.setAttribute("role", "group"); sg.setAttribute("aria-label", "Mensal ou anual"); const preco = () => { for (const b of sg.children) b.setAttribute("aria-pressed", String((b.dataset.a === "1") === ano)); for (const [v, p] of precos) { v.replaceChildren(brl(ano ? p.ano / 12 : p.mes), h("small", "", " /mês"), h("em", "", ano ? brl(p.ano) + " por ano, em até 12x" : "ou " + brl(p.ano / 12) + " por mês no anual")); } };
-    for (const [a, t] of [["0", "Mensal"], ["1", "Anual, 2 meses grátis"]]) { const b = h("button", "", t); b.type = "button"; b.dataset.a = a; b.onclick = () => { ano = a === "1"; preco(); }; sg.append(b); }
-    for (const p of PLANOS) {
-      const c = h("div", "pp-card pp-k-" + p.id + (p.id === meu ? " eu" : "") + (p.dest ? " dest" : "") + (p.id === (meu || "equipe") ? " sel" : "")), t = h("div", "t"); t.innerHTML = selo(p.id); t.append(p.nome);
-      const no = p.id === meu && (ca || st.vitalicio), v = h("div", "v"); precos.push([v, p]); c.addEventListener("click", () => { for (const o of g.children) o.classList.toggle("sel", o === c); }); // no celular, só o plano tocado fica aberto
-      const ul = h("ul"); for (const i of p.tem) ul.appendChild(h("li", "", i));
-      const bt = no ? h("span", "pp-btn gh", "Seu plano") : h("button", "pp-btn", (ca ? "Mudar para o " : "Assinar o ") + p.nome);
-      if (!no) { bt.type = "button"; bt.hidden = !!st.vitalicio; bt.onclick = () => (!root.SMAssinatura ? root.open("gtos.html", "_blank") : ca ? trocarPlano(bt, p, fecha) : assinarNoCartao(bx, p, fecha, ano ? "ano" : "mes")); }
-      if (p.id === meu) c.appendChild(h("span", "tag", tag)); else if (p.dest) c.appendChild(h("span", "tag", "Melhor escolha"));
-      c.append(t, h("p", "", p.para), v, bt, h("b", "pp-mais", p.mais), ul); g.appendChild(c);
+    if (!root.SMAssinatura) { try { if (root.top !== root && root.top.SMAssinatura) return root.top.SMPlanos.painel(o); } catch (e) { /* outra origem */ } }
+    estilo(); const st = await status(), pl = (await get("pd.plano")) || {}, ct = pl.cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? planoDe(ca.plano) || planoDe("equipe") : st.fase === "ativo" ? st.plano : null;
+    const bg = h("div", "pp-bg"), bx = h("div", "pp-box"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true"); bx.setAttribute("aria-label", meu ? "Meu plano" : "Escolha o seu plano");
+    const fecha = () => { bg.remove(); removeEventListener("keydown", esc); }, esc = (e) => { if (e.key === "Escape") fecha(); }, denovo = () => { fecha(); painel(); };
+    const x = h("button", "pp-x", "×"), hd = h("div", "pp-h"), tx = h("div"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fecha;
+    tx.append(h("b", "", meu ? "Meu plano" : "Escolha o seu plano"), ...(meu ? [] : [h("small", "", situacao(st))])); hd.append(tx, x); bx.append(hd);
+    const d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
+    if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); av.style.margin = "0 0 14px"; bx.append(av); }
+    let ano = false; const precos = [], preco = () => { for (const [v, p] of precos) v.replaceChildren(brl(ano ? p.ano / 12 : p.mes), h("small", "", " /mês"), h("em", "", ano ? brl(p.ano) + " por ano, em até 12x" : "ou " + brl(p.ano / 12) + " por mês no anual")); };
+    const abre = (p) => (!root.SMAssinatura ? root.open("gtos.html", "_blank") : assinarNoCartao(bx, p, fecha, ano ? "ano" : "mes"));
+    const itens = (l) => { const u = h("ul"); for (const i of l) u.appendChild(h("li", "", i)); return u; };
+    const grade = (l) => {
+      const g = h("div", "pp-grid" + (l.length === 2 ? " dois" : l.length === 1 ? " um" : "")), dest = meu ? null : st.escolha ? st.escolha.id : "equipe";
+      for (const p of l) {
+        const forte = p.dest || l.length === 1, c = h("div", "pp-card pp-k-" + p.id + (forte ? " dest" : "") + (p.id === dest || l.length === 1 ? " pp-aberto" : "")), t = h("div", "t"), v = h("div", "v"), bt = h("button", "pp-btn" + (forte ? "" : " gh"), (meu ? "Mudar para o " : "Assinar o ") + p.nome), mais = h("details");
+        t.innerHTML = selo(p.id); t.append(p.nome); precos.push([v, p]); bt.type = "button"; bt.onclick = () => (ca ? trocarPlano(bt, p, fecha) : abre(p)); mais.append(h("summary", "", "Ver tudo"), itens(p.tem.slice(4)));
+        c.addEventListener("click", () => { for (const y of g.children) y.classList.toggle("pp-aberto", y === c); }); // no celular, só o plano tocado fica aberto
+        if (st.escolha && !meu && p.id === st.escolha.id) c.append(h("span", "tag", "Sua escolha")); else if (p.dest && !meu) c.append(h("span", "tag", "Melhor escolha"));
+        c.append(t, h("p", "", p.para), v, bt, h("b", "pp-mais", p.mais), itens(p.tem.slice(0, 4)), mais); g.append(c);
+      }
+      return g;
+    };
+    if (!meu) {
+      const sg = h("div", "pp-seg"); sg.setAttribute("role", "group"); sg.setAttribute("aria-label", "Mensal ou anual");
+      for (const [a, t] of [["0", "Mensal"], ["1", "Anual, 2 meses grátis"]]) { const b = h("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(a === "0")); b.onclick = () => { ano = a === "1"; for (const y of sg.children) y.setAttribute("aria-pressed", String(y === b)); preco(); }; sg.append(b); }
+      if (ct && ct.cancelada) bx.append(h("p", "pp-todos", "Assinatura cancelada. Nada mais será cobrado no cartão."));
+      bx.append(sg, grade(PLANOS)); if (st.fase !== "ativo") bx.append(h("p", "pp-todos", "O WhatsApp que responde sozinho não entra no teste grátis. Ele começa com o plano Clínica ou Completo pago."));
+    } else {
+      const n = PLANOS.indexOf(meu), cima = st.vitalicio ? [] : PLANOS.slice(n + 1), baixo = st.vitalicio ? [] : PLANOS.slice(0, n), eu = h("div", "pp-meu"), f = h("div"), anual = !ca && st.ciclo === "ano";
+      f.append(h("b", "", "Plano " + meu.nome), h("small", "", st.vitalicio ? "Vitalício, sem mensalidade." : ca ? (ca.atrasada ? "O cartão não passou. A cobrança de " + diaDe(ca.dia) + " ainda não foi paga." : (ca.pago ? "Renova sozinho em " : "Primeira cobrança em ") + diaDe(ca.dia) + ", " + brl(ca.valor) + " no cartão.") : anual ? "Ano pago até " + dataBR(st.ate) + ". Não renova sozinho." : "Renovação desligada. Você usa até " + dataBR(st.ate) + "."));
+      eu.innerHTML = selo(meu.id); eu.append(f); if (!ca && !st.vitalicio && (!anual || st.dias <= 30)) { const b = h("button", "pp-btn", anual ? "Renovar" : "Ligar a renovação"); b.type = "button"; b.onclick = () => { ano = anual; abre(meu); }; eu.append(b); } bx.append(eu);
+      if (cima.length) bx.append(h("p", "pp-sub", "Cresça quando quiser"), grade(cima));
+      if (baixo.length) { const g = grade(baixo), lk = h("button", "pp-lk", "Ver planos menores"); g.hidden = true; lk.type = "button"; lk.onclick = () => { g.hidden = false; lk.remove(); g.scrollIntoView({ block: "center" }); }; bx.append(lk, g); }
     }
-        const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
-    if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); hd.style.marginBottom = "0"; av.style.marginBottom = "14px"; hd.appendChild(av); hd.style.flexWrap = "wrap"; av.style.flexBasis = "100%"; av.style.marginTop = "0"; }
-    bx.append(hd, ...(ca || (ct && ct.cancelada) ? [blocoCartao(ca)] : []), ...(ca || st.vitalicio ? [] : [sg]), g, h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. Dúvidas: contato.prontudoc@gmail.com."));
-    preco(); bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus();
+    bx.append(h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. Dúvidas: contato.prontudoc@gmail.com."));
+    const fim = ca && blocoCancelar(ca, denovo); if (fim) bx.append(fim);
+    preco(); bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus(); if (fim && o && o.cancelar) fim.firstChild.click();
   }
   /** Agradecimento quando a assinatura entra (selo grande, confete curto). */
   async function celebrar() {
