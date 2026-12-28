@@ -2,6 +2,8 @@
 (function () {
   "use strict";
   var SB = "https://ysztktjvkdbskpsosfjp.supabase.co/rest/v1/rpc/", CH = "sb_publishable_ugt0DI2qNcGS5-FXU29JZA_gRAC1Qrx", $ = function (i) { return document.getElementById(i); }, h = location.hash.slice(1), demo = h === "demo", m = /^([0-9a-f]{24})\.([\w-]{22})$/.exec(h), D = null, op = 0, forma = "vista";
+  // R9.88: veio de "Seu tratamento": o Voltar leva de volta para lá
+  var qs = new URLSearchParams(location.search), cl = qs.get("c") || ""; if (qs.has("demo") || /^[a-z0-9-]{3,60}$/.test(cl)) { $("vt").href = "agendar.html?" + (qs.has("demo") ? "demo=1" : "c=" + cl) + "#area"; $("vt").hidden = false; }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function rpc(f, c) { return fetch(SB + f, { method: "POST", headers: { apikey: CH, "Content-Type": "application/json" }, body: JSON.stringify(c) }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }); }
   function brl(v) { return (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }

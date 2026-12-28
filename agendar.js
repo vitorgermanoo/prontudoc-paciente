@@ -5,7 +5,7 @@
   const q = new URLSearchParams(location.search), DEMO = q.has("demo"), DOSITE = q.has("site"), // R9.73: aberta por dentro do site da clínica, sem nada do Prontudoc
      app = document.getElementById("app");
   const el = (t, c, tx, at) => { const e = document.createElement(t); if (c) e.className = c; if (tx != null) e.textContent = tx; for (const k in at || {}) e.setAttribute(k, at[k]); return e; };
-  const TR = { cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", sair: "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4", boca: "M4 9.500C6.500 7.500 9 7 12 8c3-1 5.500-.500 8 1.500-1 5-4 7.500-8 7.500s-7-2.500-8-7.500ZM4 9.500c5 2 11 2 16 0", lista: "M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
+  const TR = { dente: "M7.500 3C5 3 3.500 5 3.500 7.500c0 2.300.9 3.600 1.400 5.800.6 2.700.7 7.700 2.400 7.700 1.800 0 1.400-5 2.700-5h4c1.300 0 .9 5 2.700 5 1.700 0 1.800-5 2.400-7.700.5-2.200 1.400-3.500 1.400-5.800C20.500 5 19 3 16.500 3 14.500 3 13.700 4 12 4s-2.500-1-4.500-1Z", orto: "M2.500 12h2M9 12h6M19.500 12h2M6 8.500h1.500A1.500 1.500 0 0 1 9 10v4a1.500 1.500 0 0 1-1.500 1.500H6A1.500 1.500 0 0 1 4.500 14v-4A1.500 1.500 0 0 1 6 8.500ZM16.500 8.500H18a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-1.500A1.500 1.500 0 0 1 15 14v-4a1.500 1.500 0 0 1 1.500-1.500Z", rosto: "M12 3c-4 0-6.500 3-6.500 7 0 5 3 10.500 6.500 10.500S18.500 15 18.500 10c0-4-2.500-7-6.500-7ZM9.500 15.200c1.500 1.300 3.500 1.300 5 0M8.800 9.800h1.700M13.500 9.800h1.700", cal: "M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z", chat: "M4 5h16v11H9l-5 4V5Z", pino: "M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", fone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3Z", rel: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", vol: "m15 5-7 7 7 7", ir: "m9 5 7 7-7 7", al: "M12 8v5M12 16.5h.01M12 3l9.5 17h-19L12 3Z", ok: "m6 12.5 4 4 8-9", sair: "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M4 12h11M11 8l4 4-4 4", lista: "M9 4h6v3H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8.5 12h7M8.5 16h5", plano: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z" };
   const svg = (k, n) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); for (const [a, v] of Object.entries({ viewBox: "0 0 24 24", width: n || 22, height: n || 22, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) s.setAttribute(a, v); p.setAttribute("d", TR[k]); s.appendChild(p); return s; };
   const bt = (tx, c, fn, ic) => { const b = el("button", "bt " + (c || ""), null, { type: "button" }); if (ic) b.append(svg(ic)); b.append(tx); b.onclick = fn; return b; };
   const lk = (tx, url, ic, c) => { const a = el("a", c || "bt", null, { href: url, target: "_blank", rel: "noopener noreferrer" }); if (c === "at") { const s = el("span"); s.append(svg(ic)); a.append(s, tx); } else { if (ic) a.append(svg(ic)); a.append(tx); } return a; };
@@ -42,8 +42,11 @@
   // paciente inventado da demonstração
   function areaDemo() {
     const cons = demoMinha ? [{ dia: demoMinha.dia, inicio: demoMinha.inicio, dent: "", muda: true }] : [];
-    return { t: "demo", prop: [{ emb: "" }], c: slug, nome: "Mariana", fone: true, consultas: cons, plano: { l: "pt", cor: P.cor || "#1E8E63", em: P.hoje, val: P.dias[P.dias.length - 1].dia, c: { n: P.clinica, d: "", e: P.endereco || "", t: P.telefone || "" }, tot: 3130, ds: 130, pago: 950,
-      f: [["Primeiro: aliviar a dor e tratar infecções", "", [["36", "Tratamento de canal", 850, 1, "E"]]], ["Saúde da gengiva", "", [["", "Limpeza", 180, 1, ""]]], ["Restaurações", "", [["26", "Restauração em resina (MO)", 250, 0, "R:MO"], ["15", "Restauração em resina (O)", 250, 0, "R:O"]]], ["Reabilitação", "", [["36", "Coroa de porcelana", 1600, 0, "C"]]]] } };
+    return { t: "demo", prop: [{ emb: "" }], c: slug, nome: "Mariana", fone: true, consultas: cons, plano: { l: "pt", cor: P.cor || "#1E8E63", em: P.hoje, val: P.dias[P.dias.length - 1].dia, c: { n: P.clinica, d: "", e: P.endereco || "", t: P.telefone || "" }, tot: 4930, ds: 130, pago: 950,
+      f: [["Primeiro: aliviar a dor e tratar infecções", "", [["36", "Tratamento de canal", 850, 1, "E"]]], ["Saúde da gengiva", "", [["", "Limpeza", 180, 1, ""]]], ["Restaurações", "", [["26", "Restauração em resina (MO)", 250, 0, "R:MO"], ["15", "Restauração em resina (O)", 250, 0, "R:O"]]], ["Reabilitação", "", [["36", "Coroa de porcelana", 1600, 0, "C"], ["46", "Implante dentário", 1800, 0, "I", "82000980"]]]] },
+      boca: { dec: false, hoje: { d: { 36: { s: { endo: 1 } }, 46: { v: 1 } }, e: { 36: { endo: 1 }, 46: { sem: true } } }, fica: { d: { 36: { s: { endo: 1, crown: true }, x: { cor: "po" } }, 26: { s: { rest: { kind: "R", faces: ["M", "O"] } } }, 15: { s: { rest: { kind: "R", faces: ["O"] } } }, 46: { s: { implant: true, crown: true }, x: { cor: "po" } } }, e: { 36: { endo: 1, cor: "po" }, 26: { rest: { kind: "R", faces: ["M", "O"] } }, 15: { rest: { kind: "R", faces: ["O"] } }, 46: { impl: true, cor: "po" } } } },
+      orto: P.hof ? null : { tipo: "fixo", fora: [], impl: [], mov: null, cons: [{ data: P.hoje, pres: "Troca do fio", sup: "0.016 NiTi", inf: "0.016 NiTi", el: "" }] },
+      hof: { tipo: { m: false, v: false }, ap: [{ data: P.hoje, r: "Testa", p: "Toxina botulínica", x: 150, y: 85, f: 1 }, { data: P.hoje, r: "Lábios", p: "Ácido hialurônico", x: 150, y: 205, f: 1 }] } };
   }
   function cores(hex) {
     if (RB) hex = "#4654B8"; if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#3E7096"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -139,7 +142,7 @@
     tela(topo(30, () => (S.novo ? entrar() : S.quero ? inicio() : area())), ...(S.novo ? tit("Primeira vez aqui?", "Não achamos uma ficha com esses dados. Deixe o seu celular e siga com a marcação.") : tit("Falta o seu celular", "É por ele que a clínica avisa você.")), f, S.novo ? bt("Já sou paciente: conferir os dados", "sutil", () => entrar()) : null);
   }
   /** Envia uma vez só: o botão trava enquanto espera, e o erro aparece perto dele. */
-  async function enviar(b, onde, fn) { const t = b.textContent; onde.querySelectorAll(".aviso.ruim.e").forEach((x) => x.remove()); b.disabled = true; b.textContent = "Só um instante…"; try { await fn(); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(e.message); } if (e.status === 409) { try { await abrir(); } catch (x) { /* mostra o erro mesmo assim */ } if (S.dia && b.isConnected) return dia(e.message); } const a = aviso(e.message, true); a.classList.add("e"); b.before(a); a.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.disabled = false; b.textContent = t; } }
+  async function enviar(b, onde, fn) { const t = [...b.childNodes]; onde.querySelectorAll(".aviso.ruim.e").forEach((x) => x.remove()); b.disabled = true; b.setAttribute("aria-busy", "true"); b.style.minHeight = b.offsetHeight + "px"; b.replaceChildren(el("i", "gira", null, { role: "status", "aria-label": "Só um instante" })); try { await fn(); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(e.message); } if (e.status === 409) { try { await abrir(); } catch (x) { /* mostra o erro mesmo assim */ } if (S.dia && b.isConnected) return dia(e.message); } const a = aviso(e.message, true); a.classList.add("e"); b.before(a); a.scrollIntoView({ block: "nearest", behavior: "smooth" }); b.disabled = false; b.replaceChildren(...t); } finally { b.removeAttribute("aria-busy"); } }
   function dados() {
     const x = el("div"), [lo, obs] = campo("Quer contar algo? (opcional)", { maxlength: 120, rows: 2 }, "textarea"), b = bt("Confirmar consulta", "p", () => enviar(b, x, async () => {
       S.obs = obs.value.trim(); const r = await pedir(Object.assign({ acao: "marcar", motivo: S.motivo, un: S.un || "", dent: S.dent || "", dia: S.dia, inicio: S.hora, obs: S.obs, telefone: S.tel || "", aceite: S.aceite, site: S.isca || "" }, S.novo || { t: T })); lembrar(r, S.un); pronto("Consulta marcada!", "A clínica já recebeu. Até lá!");
@@ -218,19 +221,18 @@
   }
   function propDe(r) {
     const cx = el("div"); if (!(r.prop || []).length) return cx;
-    abreProp(r.prop).then((k) => { if (!k) return; const c = el("div", "con orc"), quer = r.prop[0].resposta === "quero"; c.append(el("h3", "", quer ? "O plano que você escolheu" : "O seu orçamento está pronto"), el("p", "", quer ? "Veja de novo as etapas e o pagamento." : "Veja o resultado, as etapas e o valor."), lk(quer ? "Ver o plano" : "Ver o orçamento", "proposta.html#" + k, "ir", "bt p")); cx.append(c); }).catch(() => {});
+    abreProp(r.prop).then((k) => { if (!k) return; const c = el("div", "con orc"), quer = r.prop[0].resposta === "quero"; c.append(el("h3", "", quer ? "O plano que você escolheu" : "O seu orçamento está pronto"), el("p", "", quer ? "Veja de novo as etapas e o pagamento." : "Veja o resultado, as etapas e o valor."), lk(quer ? "Ver o plano" : "Ver o orçamento", "proposta.html" + (DEMO ? "?demo" : slug ? "?c=" + slug : "") + "#" + k, "ir", "bt p")); c.lastChild.removeAttribute("target"); cx.append(c); }).catch(() => {});
     return cx;
   }
   // ---- R9.86 · a página do tratamento: capa com o andamento, próxima consulta, orçamento, o caminho por etapas, valores e a clínica
-  /** Desenho do procedimento: o dente e o que se faz nele. [no nome, traços por cima, some o dente?] */
-  const PROC = [
-    [/canal|endod|pulp|retrat/i, ["M21 27l-2 19M32 27l2 19M21 27c3-3 8-3 11 0"]], [/exodont|extra[cç]/i, ["M53 40V14M46 21l7-7 7 7"]], [/implant/i, ["M26.500 13v0M17 14h19v9H17zM20 27h13M20.500 33h12M21.500 39h10M23 45h7M25 51h3M21 23l1 30M32 23l-1 30"], 1], [/coroa|pr[oó]tese|ponte|pino|n[uú]cleo|onlay|inlay|protocolo|ppr/i, ["M9 27h35", "M50 8l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"]],
-    [/claream/i, ["M53 20v0M53 7v5M53 28v5M40 20h5M61 20h2M44 11l3 3M62 29l-3-3M62 11l-3 3"]], [/faceta|lente|est[eé]tic/i, ["M14 16c7 5 18 5 25 0", "M52 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"]], [/limpez|profilax|raspag|gengiv|periodon|curetag|fl[uú]or|selant/i, ["M52 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z", "M57 30l1.500 3.500 3.500 1.500-3.500 1.500-1.500 3.500-1.500-3.500-3.500-1.500 3.500-1.500z"]],
-    [/aparelho|ortod|alinhador|conten[cç]/i, ["M3 28h47", "M20 22h13v12H20z"]], [/restaur|resina|ion[oô]mero|am[aá]lgama/i, ["M18 17c3 6 6 3 8.500 5s6 1 8-5"]], [/radiograf|tomograf|document|avalia|consulta/i, ["M57 41a10.500 10.500 0 1 1-21 0 10.500 10.500 0 0 1 21 0ZM54 48.500l7 7.500"]],
-  ];
-  function proc(nome) {
-    const N = "http://www.w3.org/2000/svg", c = el("i", "il", null, { "aria-hidden": "true" }), s = document.createElementNS(N, "svg"), [, l, sem] = PROC.find((x) => x[0].test(nome)) || [0, []]; s.setAttribute("viewBox", "0 0 64 64");
-    for (const d of sem ? l : [DENTE, ...l]) { const p = document.createElementNS(N, "path"); p.setAttribute("d", d); if (d === DENTE) p.setAttribute("class", "f1"); s.append(p); } c.append(s); return c;
+  const JS = {}, carrega = (a) => (JS[a] = JS[a] || new Promise((ok, no) => { const x = /css$/.test(a) ? el("link", "", null, { rel: "stylesheet", href: a }) : el("script", "", null, { src: a }); x.onload = ok; x.onerror = () => { delete JS[a]; x.remove(); no(new Error("Sem conexão agora.")); }; document.head.append(x); }));
+  // plano mandado antes da R9.88 não traz o código: o ícone sai do nome
+  const POR_NOME = [[/retrat/i, "85200093"], [/canal|endod/i, "85200140"], [/pulp/i, "85200042"], [/exodont|extra[cç]/i, "82000875"], [/coroa|onlay|inlay|n[uú]cleo|pino/i, "85400106"], [/protocolo/i, "85500160"], [/implant/i, "82000980"], [/ponte/i, "85400335"], [/ppr|remov[ií]vel/i, "85400386"], [/pr[oó]tese|dentadura/i, "pPT"], [/claream/i, "85100030"], [/faceta|lente/i, "85400181"], [/raspag/i, "pRSUP"], [/limpez|profilax/i, "84000198"], [/fl[uú]or/i, "84000090"], [/selant/i, "84000074"], [/gengiv/i, "82000921"], [/alinhador/i, "pOALI"], [/aparelho|ortod/i, "pOINS"], [/placa/i, "85400246"], [/enxert/i, "82000620"]];
+  /** O ícone do procedimento, o mesmo que a clínica vê. O desenho entra quando o arquivo dos ícones chega. */
+  function proc(y) {
+    const c = el("i", "il pi", null, { "aria-hidden": "true" }); carrega("icones.js").then(() => {
+      const I = window.SMIconesProc, r = (/ion[oô]mero/i.test(y[1]) ? { arq: "ionomero.svg" } : /restaur/i.test(y[1]) && { arq: "restauracao.svg" }) || I.de(y[5]) || I.de((POR_NOME.find((x) => x[0].test(y[1])) || [0, "81000030"])[1]); if (!r) return;
+      if (r.svg) c.innerHTML = r.svg; else { const m = el("span"); m.style.maskImage = m.style.webkitMaskImage = 'url("' + window.PD_FIGS[r.arq] + '")'; c.append(m); } }).catch(() => {}); return c;
   }
   function anel(ok, n) {
     const N = "http://www.w3.org/2000/svg", a = el("div", "anel", null, { role: "img", "aria-label": `${ok} de ${n} procedimentos feitos` }), s = document.createElementNS(N, "svg"), r = 34, L = 2 * Math.PI * r; s.setAttribute("viewBox", "0 0 80 80");
@@ -238,7 +240,7 @@
     const t = el("div"); t.append(el("b", "", Math.round((ok / n) * 100) + "%"), el("small", "", "feito")); a.append(s, t); return a;
   }
   function mostrarArea(r) {
-    S = { minha: S.minha }; history.replaceState(null, "", endereco() + "#area"); document.title = "Seu tratamento · " + P.clinica;
+    S = { minha: S.minha }; volta = null; history.replaceState(null, "", endereco() + "#area"); document.title = "Seu tratamento · " + P.clinica;
     const D = r.plano && (r.plano.f || []).length ? r.plano : null, its = D ? D.f.flatMap((x) => x[2]) : [], ok = its.filter((x) => x[3]).length, prox = its.find((x) => !x[3]);
     const top = el("header", "a-top"), sair = el("button", "a-sair", null, { type: "button", "aria-label": "Sair" }); sair.append(svg("sair", 20), el("span", "", "Sair")); top.append(marca("mini"), el("b", "", P.clinica), sair);
     sair.onclick = () => { guardaT(""); dono = null; try { sessionStorage.removeItem("pd-prop"); } catch (e) { /* navegação privada */ } if (P.semSite || RB) { history.replaceState(null, "", RB ? location.pathname : endereco()); if (RB) { slug = ""; P = null; } return entrar(); } history.replaceState(null, "", endereco()); inicio(); };
@@ -247,19 +249,19 @@
     const con = el("section", "a-k"); con.append(el("h2", "", r.consultas.length > 1 ? "Próximas consultas" : "Próxima consulta"));
     for (const c of r.consultas) { const k = el("div", "con"), l = el("div", "do"), m = { dia: c.dia, inicio: c.inicio, vale: true, un: c.un, area: true }, n = faltam(c.dia), ca = cartao(c.dia, c.inicio, [nomeUn(c.un), c.dent]); ca.append(el("span", "conta", n < 1 ? "É hoje!" : n < 2 ? "É amanhã!" : "Faltam " + n + " dias")); k.append(ca); if (c.muda) { l.append(bt("Mudar", "", () => { S.minha = m; S.mudar = true; S.un = S.minha.un || ""; S.dent = ""; S.dia = ""; dia(); }), bt("Desmarcar", "fora", () => { S.minha = m; desmarcar(); })); k.append(l); } con.append(k); }
     if (!r.consultas.length) con.append(el("p", "vz", "Nenhuma consulta marcada.")); if (marcar) con.append(marcar);
-    e.append(propDe(r), con); if (D) e.append(caminho(D)); if (D && D.tot > 0) d.append(valores(D));
-    const ci = el("section", "a-k a-ci"), li = el("div", "a-li"), cv = el("div"); cv.append(el("b", "", P.clinica)); if (P.endereco) cv.append(el("small", "", P.endereco)); li.append(marca("mini"), cv); ci.append(li); const at = el("div", "a-at");
-    if (zapDe()) { at.append(falar("at")); at.append(lk("Ligar", "tel:+" + zapDe(), "fone", "at")); at.lastChild.removeAttribute("target"); } if (P.endereco) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at")); if (at.firstChild) ci.append(at); d.append(ci);
+    e.append(propDe(r), atalhosDe(r), con); if (D) e.append(caminho(D)); if (D && D.tot > 0) d.append(valores(D));
+    const ci = el("section", "a-k a-ci"), cv = el("p", "a-en", P.endereco || ""); ci.append(el("h2", "", "Fale com a clínica")); if (P.endereco) ci.append(cv); const at = el("div", "a-at");
+    if (zapDe()) { at.append(falar("at")); at.append(lk("Ligar", "tel:+" + zapDe(), "fone", "at")); at.lastChild.removeAttribute("target"); } if (P.endereco) at.append(lk("Como chegar", "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(P.clinica + " " + P.endereco), "pino", "at")); if (at.firstChild) ci.append(at); if (at.firstChild || P.endereco) d.append(ci);
     const g = el("div", "a-gr"); g.append(e, d); tela(top, capa, g);
   }
   const din = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   /** As etapas do tratamento: a etapa em que ele está fica aberta; as outras abrem no toque. */
   function caminho(D) {
-    const c = el("section", "a-k a-cam"), cab = el("div", "a-cab"), a = lk("Ver na minha boca", "index.html#d=" + daBoca(D), "boca", "a-bo"); a.removeAttribute("target"); cab.append(el("h2", "", "O caminho do seu tratamento"), a); c.append(cab); let aberta = false;
+    const c = el("section", "a-k a-cam"), aqui = el("h2", "", "O caminho do seu tratamento"); c.append(aqui); let aberta = false;
     D.f.forEach(([nome, porque, its], n) => {
       const ok = its.filter((y) => y[3]).length, fim = ok === its.length, et = el("details", "a-et" + (fim ? " ft" : "")), s = el("summary"), m = el("i"), t = el("div"); if (!fim && !aberta) { et.open = aberta = true; et.classList.add("on"); }
       if (fim) m.append(svg("ok", 16)); else m.textContent = String(n + 1); t.append(el("b", "", nome), el("small", "", fim ? "Tudo feito" : ok ? `${ok} de ${its.length} feitos` : its.length === 1 ? "1 procedimento" : its.length + " procedimentos")); s.append(m, t, svg("ir", 18)); et.append(s);
-      const u = el("ul"); if (porque) et.append(el("p", "", porque)); for (const y of its) { const l = el("li", y[3] ? "ft" : ""), x = el("div"); x.append(el("b", "", y[1])); if (y[0]) x.append(el("small", "", "Dente " + y[0])); l.append(proc(y[1]), x, y[3] ? el("em", "", "Feito") : y[2] > 0 ? el("span", "", din(y[2])) : ""); u.append(l); } et.append(u); c.append(et);
+      const u = el("ul"); if (porque) et.append(el("p", "", porque)); for (const y of its) { const l = el("li", y[3] ? "ft" : ""), x = el("div"); x.append(el("b", "", y[1])); if (y[0]) x.append(el("small", "", "Dente " + y[0])); l.append(proc(y), x, y[3] ? el("em", "", "Feito") : y[2] > 0 ? el("span", "", din(y[2])) : ""); u.append(l); } et.append(u); c.append(et);
     });
     return c;
   }
@@ -267,7 +269,76 @@
     const v = el("section", "a-k a-val"), des = D.ds || 0, pago = D.pago || 0, falta = Math.max(0, D.tot - des - pago), li = (k, n) => { const l = el("div"); l.append(el("span", "", k), el("span", "", n)); v.append(l); }, b = el("div", "barra", null, { role: "progressbar", "aria-label": "Já pago", "aria-valuenow": Math.round(pago), "aria-valuemin": 0, "aria-valuemax": Math.round(D.tot - des) }), i = el("i");
     i.style.width = Math.min(100, (pago / Math.max(1, D.tot - des)) * 100) + "%"; b.append(i); v.append(el("h2", "", "Valores"), el("small", "", falta ? "Falta pagar" : "Tudo pago"), el("strong", "", din(falta || pago)), b); li("Total", din(D.tot)); if (des) li("Desconto", "− " + din(des)); if (pago) li("Já pago", din(pago)); v.append(el("p", "", "O pagamento é feito com a clínica.")); return v;
   }
-  const daBoca = (D) => { let s = ""; for (const y of new TextEncoder().encode(JSON.stringify(D))) s += String.fromCharCode(y); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  // ---- R9.88 · a boca, o aparelho e o rosto, cada um na sua página, sempre com o Voltar
+  const PARTES = {
+    boca: { t: "Ver na minha boca", s: "Agora e depois, em desenho ou 3D", i: "dente", h: "Sua boca", f: verBoca },
+    orto: { t: "Meu aparelho", s: "Os dentes se alinhando", i: "orto", h: "Seu aparelho", f: verOrto },
+    hof: { t: "Meu rosto", s: "Onde foi cada aplicação", i: "rosto", h: "Harmonização", f: verRosto },
+  };
+  function atalhosDe(r) {
+    const l = Object.keys(PARTES).filter((k) => r[k]), g = el("nav", "a-pt n" + l.length, null, { "aria-label": "Ver o seu tratamento" });
+    for (const k of l) { const p = PARTES[k], b = el("button", "k-" + k, null, { type: "button" }), t = el("div"); t.append(el("b", "", l.length > 1 && k === "boca" ? "Minha boca" : p.t), el("small", "", p.s)); b.append(svg(p.i, 26), t, svg("ir", 18)); b.onclick = () => abreParte(r, k); g.append(b); }
+    return l.length ? g : "";
+  }
+  let volta = null;
+  window.addEventListener("popstate", () => { if (volta) { const v = volta; volta = null; v(); } });
+  function abreParte(r, k) {
+    const y = scrollY, p = PARTES[k], c = el("header", "a-vo"), b = el("button", "a-volta", null, { type: "button" }), corpo = el("div", "a-pg"); b.append(svg("vol", 20), "Voltar"); b.onclick = () => history.back(); c.append(b, marca("mini"));
+    volta = () => { mostrarArea(r); scrollTo(0, y); }; history.pushState({ parte: k }, "", endereco() + "#area"); document.title = p.h + " · " + P.clinica; tela(c, el("h1", "a-h", p.h), corpo);
+    corpo.append(roda()); Promise.all([carrega("boca.css"), carrega("boca.js"), carrega("icones.js")]).then(() => { if (corpo.isConnected) { corpo.replaceChildren(); p.f(corpo, r); } }).catch((e) => { if (corpo.isConnected) corpo.replaceChildren(aviso(e.message, true), bt("Tentar de novo", "p", () => { history.back(); setTimeout(() => abreParte(r, k), 60); })); });
+  }
+  const roda = () => { const d = el("div", "espera"); d.append(el("span", "roda")); return d; };
+  function seg(nome, l, atual, fn) { const d = el("div", "sg", null, { role: "group", "aria-label": nome }); for (const [k, t] of l) { const b = el("button", "", t, { type: "button", "aria-pressed": String(k === atual) }); b.onclick = () => { for (const x of d.children) x.setAttribute("aria-pressed", String(x === b)); fn(k); }; d.append(b); } return d; }
+  const NOMED = ["incisivo central", "incisivo lateral", "canino", "primeiro pré-molar", "segundo pré-molar", "primeiro molar", "segundo molar", "dente do siso"], nomeD = (d) => { const q = +d[0], n = +d[1]; return (q > 4 && n > 3 ? ["primeiro molar", "segundo molar"][n - 4] : NOMED[n - 1]) + (q > 4 ? " de leite" : "") + [" de cima, lado direito", " de cima, lado esquerdo", " de baixo, lado esquerdo", " de baixo, lado direito"][(q - 1) % 4]; };
+  function verBoca(corpo, r) {
+    const B = r.boca, dec = !!B.dec, G = window.SMOdontoDesenho, its = r.plano ? r.plano.f.flatMap((x) => x[2]) : [], muda = its.some((y) => !y[3]); let k = "hoje", v3 = false, cena = null, abrindo = null, sel = "";
+    const cx = el("section", "a-k a-boca"), palco = el("div", "pc-palco"), plano = el("div", "pc-2d"), tres = el("div", "pc-3d"), lista = el("section", "a-k a-muda"), dn = (n) => (dec ? String(+String(n)[0] + 4) + String(n)[1] : String(n)); palco.append(plano, tres);
+    const desenha = () => {
+      const o = el("div", "pc-odo"), d = B[k].d; for (const [cl, linha] of [["sup", G.UPPER_ROW], ["inf", G.LOWER_ROW]]) {
+        const a = el("div", "pc-arc " + cl); for (const n0 of linha) { if (dec && +String(n0)[1] > 5) continue; const n = dn(n0), e = d[n] || {}, tem = its.some((y) => y[0] === n && (k === "fica" || y[3])), b = el(tem ? "button" : "span", "pc-dt" + (tem ? " tem" : "") + (n === sel ? " sel" : "")), f = el("span", "od-fig"), x = el("span", "pc-n", n); if (tem) { b.type = "button"; b.setAttribute("aria-label", "Dente " + n); b.onclick = () => { sel = sel === n ? "" : n; pinta(); }; }
+          f.innerHTML = e.v ? G.desenho(String(n0), null, false, null, true) : G.desenho(String(n0), e.s && Object.keys(e.s).length ? e.s : undefined, false, e.x); b.style.setProperty("--l", G.geomOf(String(n0), dec).w + 6); b.append(...(cl === "sup" ? [f, x] : [x, f])); a.append(b); } o.append(a); }
+      plano.replaceChildren(o);
+    };
+    const diz = () => {
+      const l = its.filter((y) => (k === "fica" ? !y[3] : y[3]) && (!sel || y[0] === sel)), u = el("ul"); lista.replaceChildren(el("h2", "", sel ? "Dente " + sel : k === "fica" ? "O que vai mudar" : "O que já foi feito")); if (sel) lista.append(el("p", "a-dn", nomeD(sel)));
+      const m = sel ? its.filter((y) => y[0] === sel) : l; if (!m.length) lista.append(el("p", "vz", k === "fica" ? "Está tudo pronto. Não falta nada." : "Nada foi feito ainda. Toque em Depois para ver como vai ficar."));
+      for (const y of m) { const i = el("li"), x = el("div"); x.append(el("b", "", y[1])); if (y[0] && !sel) x.append(el("small", "", "Dente " + y[0])); i.append(proc(y), x, el("em", y[3] ? "" : "fz", y[3] ? "Feito" : "A fazer")); u.append(i); } lista.append(u);
+    };
+    // no 3D: a boca abre um pouco para os dentes do fundo aparecerem, e três botões mostram de frente, os de cima e os de baixo
+    const vistas = () => {
+      const ab = tres.querySelector(".sc-ab"), abre = (v) => { if (ab) { ab.value = v; ab.oninput(); } }, vai = { frente: () => { mostra(); cena.vista(0, 0.1); abre(12); }, cima: () => { abre(0); mostra("Oclusal sup."); }, baixo: () => { abre(0); mostra("Oclusal inf."); } }, mostra = (t) => { const b = [...tres.querySelectorAll(".sc-mais .sc-b")].find((x) => x.textContent === (t || "Frente")); if (b) b.click(); };
+      const s = seg("Ver", [["frente", "De frente"], ["cima", "Em cima"], ["baixo", "Embaixo"]], "frente", (x) => vai[x]()); s.classList.add("a-vis"); palco.after(s); vai.frente();
+    };
+    const pinta = async () => {
+      if (sel && !its.some((y) => y[0] === sel && (k === "fica" || y[3]))) sel = ""; desenha(); diz(); palco.classList.toggle("v3", v3 && !!cena); palco.classList.toggle("abre", v3 && !cena); cx.classList.toggle("em3", v3); if (!v3) return;
+      try {
+        if (cena) return cena.odonto(B[k].e); if (abrindo) return; const k0 = k, op = { exemplo: true, vitrine: true, odonto: { est: B[k].e, dec, tocar: (n) => { sel = sel === String(n) ? "" : String(n); pinta(); } } }; op.pronta = await (abrindo = SMScan3D.adiantar(op)); if (!palco.isConnected) return; cena = SMScan3D.abrir(tres, [], {}, () => {}, op); if (k !== k0) cena.odonto(B[k].e); vistas();
+        requestAnimationFrame(() => requestAnimationFrame(() => { palco.classList.remove("abre"); palco.classList.toggle("v3", v3); }));
+      } catch (e) { v3 = false; abrindo = null; for (const b of modo.children) b.setAttribute("aria-pressed", String(b === modo.firstChild)); palco.classList.remove("abre", "v3"); palco.after(aviso("Este aparelho não mostra em 3D. Aqui está o desenho.")); }
+    };
+    const ct = el("div", "a-ctl"), modo = seg("Tipo de imagem", [["2d", "Desenho"], ["3d", "3D"]], "2d", (x) => { v3 = x === "3d"; pinta(); }); if (muda) k = "fica";
+    ct.append(seg("Momento", [["hoje", "Agora"], ["fica", "Depois"]], k, (x) => { k = x; pinta(); }), modo);
+    const leg = el("ul", "a-leg"); for (const [c, t] of [["#3B78E0", "Restauração"], ["#C8302A", "Canal"], ["#8FA3AD", "Coroa"], ["#5E6D77", "Implante"]]) { const i = el("li"), p = el("i"); p.style.background = c; i.append(p, t); leg.append(i); }
+    cx.append(ct, palco, leg); corpo.classList.add("duas"); corpo.append(cx, lista); lista.after(el("p", "a-nota", "Desenho ilustrativo, feito com o que a clínica lançou na sua ficha.")); pinta();
+  }
+  const br = (d) => (/^\d{4}-/.test(d) ? d.split("-").reverse().join("/") : "Sem data");
+  function linhas(t, l, vz) { const s = el("section", "a-k a-muda"), u = el("ul"); s.append(el("h2", "", t)); for (const [a, b, em] of l) { const i = el("li"), x = el("div"); x.append(el("b", "", a)); if (b) x.append(el("small", "", b)); i.append(x); if (em) i.append(el("em", em === "Feito" ? "" : "fz", em)); u.append(i); } s.append(l.length ? u : el("p", "vz", vz)); return s; }
+  function verOrto(corpo, r) {
+    const o = r.orto, cx = el("section", "a-k a-boca"), palco = el("div", "pc-palco v3"), tres = el("div", "pc-3d"); corpo.classList.add("duas"); cx.append(palco, el("p", "a-nota", "Simulação ilustrativa. O resultado depende de cada caso."));
+    corpo.append(cx, linhas("Consultas do aparelho", o.cons.map((c) => [br(c.data), [c.pres, c.sup && "Fio de cima: " + c.sup, c.inf && "Fio de baixo: " + c.inf, c.el && "Elástico: " + c.el].filter(Boolean).join(" · ")]), "Nenhuma consulta registrada ainda.")); palco.append(roda());
+    (async () => { if (o.tipo === "movel" && !o.mov) return palco.replaceChildren(el("p", "vz", "O aparelho ainda não foi desenhado.")); try { const op = { exemplo: true, vitrine: true, boca: { fora: o.fora, impl: o.impl, tipo: o.tipo, mov: o.mov } }; op.pronta = await SMScan3D.adiantar(op); if (!palco.isConnected) return; palco.replaceChildren(tres); const c = SMScan3D.abrir(tres, [], {}, () => {}, op); await c.simular({ fixo: "braq", movel: "movel" }[o.tipo] || "alin"); c.tocar(); } catch (e) { palco.replaceChildren(el("p", "vz", "Este aparelho não mostra em 3D.")); } })();
+  }
+  const COR = (p) => { p = (p || "").toLowerCase(); return /tox|botul/.test(p) ? 0 : /hial|preench/.test(p) ? 1 : /bio|col[aá]g|hidrox|pol[ií]/.test(p) ? 2 : /fio/.test(p) ? 3 : 4; };
+  function verRosto(corpo, r) {
+    const f = r.hof, dias = [...new Set(f.ap.map((a) => a.data))].sort().reverse(), cx = el("section", "a-k a-boca"), palco = el("div", "pc-palco rosto"), ct = el("div", "a-ctl"); let dd = dias[0], v = "depois", li = null;
+    const pinta = () => {
+      const l = f.ap.filter((a) => a.data === dd), m = new Map(); for (const a of l) m.set((a.r || "") + "|" + a.p, [a.r || "Sem região", a.p, a.f ? "Feito" : "A fazer"]); const n = linhas("Aplicações de " + br(dd), [...m.values()], ""); if (li) li.replaceWith(n); else corpo.append(n); li = n;
+      palco.replaceChildren(); const antes = v === "antes"; SMDesenhos.rostoHof(palco, { aplicacoes: f.ap.filter((a) => a.data <= dd).map((a) => ({ data: a.data, regiao: a.r, produto: a.p, x: a.x, y: a.y, feito: a.f })) }, () => {}, { antes, tipo: f.tipo, marcas: antes ? [] : l.filter((a) => a.x != null).map((a, id) => ({ x: a.x, y: a.y, id, p: COR(a.p), ok: !!a.f, t: "", nome: a.r })) });
+      const s = palco.querySelector("svg"); if (s) s.setAttribute("aria-label", "Desenho do rosto com os pontos da aplicação");
+    };
+    ct.append(seg("Ver o rosto", [["antes", "Antes"], ["depois", "Depois"]], v, (k) => { v = k; pinta(); })); if (dias.length > 1) ct.append(seg("Data", dias.slice(0, 3).map((d) => [d, br(d).slice(0, 5)]), dd, (d) => { dd = d; pinta(); }));
+    cx.append(ct, palco, el("p", "a-nota", "Rosto ilustrativo. Não é a sua foto.")); corpo.classList.add("duas"); corpo.append(cx); pinta();
+  }
   async function abrir() { if (S.minha && S.minha.area) { P = await pedir(); return; } const l = meus(), p = q.get("p") || l[l.length - 1] || ""; P = await pedir(null, S.minha ? S.minha.id : p); S.minha = P.minha && P.minha.vale ? P.minha : null; if (S.minha && !DEMO && !l.includes(S.minha.id)) guarda(l.concat(S.minha.id)); }
   async function recarregar() {
     if (S.minha && S.minha.area) S.minha = null;
