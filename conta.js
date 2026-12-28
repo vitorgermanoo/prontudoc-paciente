@@ -75,6 +75,8 @@
   /** Confere e-mail e senha sem guardar nada: a página de entrar vê de que lado é a conta antes. */
   const provar = async (email, senha) => comSessao(await api("/auth/v1/token?grant_type=password", { corpo: { email: emailDe(email), password: senha } }));
   /** CPF só com números, ou "" se não for um CPF de verdade. */
+  /** CNPJ válido, só com os 14 caracteres; aceita o novo, com letras. "" = não é. */
+  const cnpjDe = (v) => { const c = String(v || "").toUpperCase().replace(/[^0-9A-Z]/g, ""); return /^[0-9A-Z]{12}\d{2}$/.test(c) && !/^(.)\1+$/.test(c) && [12, 13].every((n) => { let s = 0; for (let i = 0; i < n; i++) s += (c.charCodeAt(i) - 48) * (((n - 1 - i) % 8) + 2); return (s % 11 < 2 ? 0 : 11 - (s % 11)) === Number(c[n]); }) ? c : ""; };
   const cpfDe = (v) => { const c = /@/.test(v) ? "" : String(v || "").replace(/\D/g, ""); return /^\d{11}$/.test(c) && !/^(\d)\1+$/.test(c) && [9, 10].every((n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i); return ((s * 10) % 11) % 10 === Number(c[n]); }) ? c : ""; };
   /** R9.68 · quem é da equipe entra com o CPF (ou o e-mail do cadastro) e a senha. Devolve as sessões que a senha abriu, sem guardar: [] = nenhuma; mais de uma = trabalha em mais de uma clínica. */
   async function provarEquipe(login, senha) {
@@ -188,5 +190,5 @@
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, cnpjDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);

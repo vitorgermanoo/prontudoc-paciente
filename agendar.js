@@ -52,7 +52,7 @@
     document.documentElement.style.setProperty("--c", `rgb(${c.join(",")})`);
   }
   const iniciais = (n) => String(n || "?").replace(/^(dra?|prof)\.? /i, "").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
-  function marca(cl) { const m = el("div", cl); if (/^data:image\/(png|webp|jpeg);base64,/.test(P.logo || "")) m.append(el("img", "", null, { src: P.logo, alt: P.clinica })); else m.append(el("b", "", iniciais(P.clinica))); return m; }
+  function marca(cl, k) { k = k || P; const m = el("div", cl); if (/^data:image\/(png|webp|jpeg);base64,/.test(k.logo || "")) m.append(el("img", "", null, { src: k.logo, alt: k.clinica })); else m.append(el("b", "", iniciais(k.clinica))); return m; }
   const aviso = (t, ruim) => { const a = el("div", "aviso" + (ruim ? " ruim" : ""), null, ruim ? { role: "alert" } : {}); a.append(svg("al", 20), el("span", "", t)); return a; };
   function tela(...x) { const p = el("section", "passo"); p.append(...x.filter(Boolean)); app.replaceChildren(p); scrollTo(0, 0); const h = p.querySelector("h1,h2"); if (h && uma++) { h.tabIndex = -1; h.style.outline = "none"; h.focus({ preventScroll: true }); } return p; }
   function topo(pct, voltar) { const t = el("div", "topo"), v = el("button", "vol", null, { type: "button", "aria-label": "Voltar" }), b = el("div", "barra", null, { role: "progressbar", "aria-label": "Andamento", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }), i = el("i"); v.append(svg("vol")); v.onclick = voltar; i.style.width = pct + "%"; b.append(i); t.append(v, b, marca("mini")); return t; }
@@ -192,13 +192,19 @@
       const vai = async (c) => { let r; try { r = await pedir(Object.assign({ acao: "entrar" }, S.eu, { c })); } catch (er) { if (er.status !== 404 || !S.quero || !P) throw er; S.novo = S.eu; return contato(); } if (r.clinicas) return escolher(r.clinicas, vai); await chegou(r); }; await vai(slug);
     }); };
     if (S.quero) return tela(P ? topo(15, inicio) : null, ...tit("Quem vai ser atendido?", "Com estes dados a clínica encontra a sua ficha."), msg ? aviso(msg, true) : null, f, el("p", "peq", "Seus dados viajam protegidos e o CPF não fica guardado aqui."), P && zapDe() ? falar("bt sutil") : null);
-    // R9.86: entrada de "Seu tratamento": a marca em cima, um cartão com os três dados, sem senha e sem convite
-    const en = el("div", "en"), al = el("div", "en-al"), cx = el("div", "en-cx"); if (P) al.append(marca("logo")); else { const m = el("div", "logo pd"); m.append(el("img", "", null, { src: "img/app-192.png", alt: "Prontudoc" })); al.append(m); }
-    al.append(el("h1", "", "Seu tratamento"), el("p", "", P ? P.clinica : "Tudo o que você está fazendo no dentista, num toque.")); cx.append(...[msg ? aviso(msg, true) : null, f, el("p", "peq", "Sem senha. Seus dados viajam protegidos e o CPF não fica guardado aqui.")].filter(Boolean));
-    en.append(al, cx); const bs = el("div", "en-pe"); if (P && !P.semSite) bs.append(bt("Voltar", "sutil", inicio)); if (P && zapDe()) bs.append(falar("bt sutil")); if (bs.firstChild) en.append(bs); tela(en);
+    // R9.87: entrada de "Seu tratamento": marca bem pequena no alto, o título e um cartão com os três dados, sem senha e sem convite
+    const en = el("div", "en"), al = el("div", "en-al"), cx = el("div", "en-cx"); al.append(el("h1", "", "Seu tratamento"), el("p", "", "Entre com os mesmos dados da sua ficha na clínica."));
+    const li = el("ul", "en-li"); for (const [i, t] of [["lista", "O seu plano, etapa por etapa"], ["cal", "As próximas consultas"], ["ok", "O que já foi feito e pago"]]) { const l = el("li"); l.append(svg(i, 20), t); li.append(l); } al.append(li); cx.append(...[msg ? aviso(msg, true) : null, f, el("p", "peq", "Sem senha. Seus dados viajam protegidos e o CPF não fica guardado aqui.")].filter(Boolean));
+    en.append(al, cx); const bs = el("div", "en-pe"); if (P && !P.semSite) bs.append(bt("Voltar", "sutil", inicio)); if (P && zapDe()) bs.append(falar("bt sutil")); if (bs.firstChild) en.append(bs); tela(assina(), en);
   }
-  // o mesmo paciente em mais de uma clínica do Prontudoc
-  function escolher(l, vai) { tela(...tit("Qual clínica?", "Você é paciente em mais de uma."), ...l.map((x) => { const b = el("button", "de", null, { type: "button" }), s = el("span", "", iniciais(x.nome)); b.append(s, x.nome); b.onclick = () => vai(x.c).catch((e) => entrar(e.message)); return b; })); }
+  /** Quem assina a página, bem pequeno no alto: a clínica do link ou o Prontudoc. */
+  function assina() { const m = el("div", "en-mk"); if (P) m.append(marca("mini"), el("b", "", P.clinica)); else m.append(el("img", "", null, { src: "img/app-192.png", alt: "" }), el("b", "", "Prontudoc")); return m; }
+  // o mesmo paciente em mais de uma clínica: só pergunta a quem entra pelo Prontudoc; pelo link da clínica já vai direto na dela
+  function escolher(l, vai) {
+    const en = el("div", "en um"), al = el("div", "en-al"), cx = el("div", "en-cx"); al.append(el("h1", "", "Qual clínica?"), el("p", "", "Escolha de qual clínica você quer ver o plano de tratamento."));
+    cx.append(...fila(l.map((x) => { const b = el("button", "de", null, { type: "button" }); b.append(marca("mini", { logo: x.logo, clinica: x.nome }), el("b", "", x.nome), svg("ir", 18)); b.onclick = async () => { b.disabled = true; try { await vai(x.c); } catch (e) { entrar(e.message); } }; return b; })));
+    en.append(al, cx); tela(assina(), en);
+  }
   async function chegou(r) { guardaT(r.t); if (r.pag) { slug = r.c; P = r.pag; cores(P.cor); } else if (r.c !== slug || !P) { slug = r.c; P = await pedir(); cores(P.cor); } if (!S.quero) return mostrarArea(r); S.oi = r.nome; if (S.hora) return dados(); /* a visita venceu no meio: volta para onde estava */ r.fone ? motivo() : contato(); }
   async function area() { if (!T) return entrar(); try { await chegou(await pedir({ acao: "entrar", t: T })); } catch (e) { if (e.status === 401) { guardaT(""); return entrar(); } entrar(e.message); } }
   const endereco = () => location.pathname + (DEMO ? location.search : "?c=" + slug + (DOSITE ? "&site=1" : "") + (RB ? "&pd=1" : ""));
