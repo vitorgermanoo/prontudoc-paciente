@@ -67,7 +67,7 @@
       if (k.includes("e")) r.equipe = (Array.isArray(s.equipe) ? s.equipe : []).slice(0, 20).map((p) => ({ id: texto(p && p.id, 40), on: !(p && p.on === false), nome: texto(p && p.nome, 80), cro: texto(p && p.cro, 40), esp: texto(p && p.esp, 90), f: fotoOk(p && p.f) })).filter((p) => p.nome);
       return r; }); };
     const nomes = new Set();
-    return { v: 1, estilo: { letra: um(e.letra, ["fina", "moderna", "leve"]), capa: um(e.capa, ["foto", "lado", "limpa", "cartao", "faixa"]), canto: um(e.canto, ["redondo", "suave", "reto"]), fundo: um(e.fundo, ["branco", "suave"]), cor: /^#[0-9a-f]{6}$/i.test(e.cor || "") ? e.cor : "" },
+    return { v: 1, ...(fotoOk(c.logo).startsWith("s:") ? { logo: c.logo } : {}), estilo: { letra: um(e.letra, ["fina", "moderna", "leve"]), capa: um(e.capa, ["foto", "lado", "limpa", "cartao", "faixa"]), canto: um(e.canto, ["redondo", "suave", "reto"]), fundo: um(e.fundo, ["branco", "suave"]), cor: /^#[0-9a-f]{6}$/i.test(e.cor || "") ? e.cor : "" },
       botao: texto(c.botao, 28), whats: texto(c.whats, 20).replace(/\D/g, "").slice(0, 13), insta: texto(c.insta, 200).replace(/^.*instagram\.com\//i, "").replace(/^@/, "").replace(/[^A-Za-z0-9._].*$/, "").slice(0, 30), horario: texto(c.horario, 160), rt: { nome: texto(rt.nome, 80), cro: texto(rt.cro, 40) },
       secoes: secoes(c.secoes, true), paginas: (Array.isArray(c.paginas) ? c.paginas : []).slice(0, LIM.paginas).map((p) => { let slug = norm(texto(p && p.nome, 30)).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "pagina"; const b = slug; for (let i = 2; nomes.has(slug); i++) slug = b + "-" + i; nomes.add(slug); return { id: /^[a-z0-9-]{1,20}$/.test((p && p.id) || "") ? p.id : novoId(), slug, nome: texto(p && p.nome, 30) || "Página", on: !(p && p.on === false), secoes: secoes(p && p.secoes, false) }; }) };
   }
@@ -104,7 +104,8 @@
 
     // topo
     const top = el("header", "sc-topo"), marca = el("a", "sc-marca", null, { href: "#", "aria-label": nome + ", início" }), nav = el("nav", "sc-nav", null, { "aria-label": "Menu do site" }), acoes = el("div", "sc-acoes");
-    if (/^data:image\/(png|webp|jpeg);base64,/.test(d.logo || "")) { const l = el("img", "", null, { alt: nome }); l.src = d.logo; marca.appendChild(l); } else marca.textContent = nome;
+    if (c.logo) marca.appendChild(foto(c.logo, nome)); // R9.84: logo só do site
+    else if (/^data:image\/(png|webp|jpeg);base64,/.test(d.logo || "")) { const l = el("img", "", null, { alt: nome }); l.src = d.logo; marca.appendChild(l); } else marca.textContent = nome;
     marca.onclick = (e) => { e.preventDefault(); o.ir(""); };
     const MENU = { sobre: "Sobre", tratamentos: "Tratamentos", equipe: "Equipe", galeria: "Fotos", contato: "Contato" };
     if (!pag) for (const s of L) if (MENU[s.tipo]) { const a = el("a", "", MENU[s.tipo], { href: "#" + s.id }); a.onclick = vai(s.id); nav.appendChild(a); }
