@@ -43,7 +43,8 @@
     if (/invalid.*email|email_address_invalid/.test(t + c)) return "Confira o e-mail digitado.";
     if (/signups? not allowed|signup_disabled/.test(t + c)) return "Novos cadastros estão desligados no momento.";
     if (/provider is not enabled|provider_disabled/.test(t + c)) return "Essa forma de entrar (Google ou Apple) ainda não foi ligada no servidor.";
-    return "Não foi possível agora. Confira a internet e tente de novo.";
+    // R9.92: o nosso servidor já responde em português (server/prontudoc: { erro }). Aqui a internet funcionou: não se culpa ela
+    return j && typeof j.erro === "string" && j.erro ? j.erro : "Não deu certo agora. Tente de novo em alguns minutos.";
   }
   async function api(caminho, { metodo = "POST", corpo, token, headers } = {}) {
     let r;
@@ -331,7 +332,8 @@
     const cobra = p.cartao && p.cartao.ativa ? new Date(p.cartao.dia + "T12:00:00").getTime() : 0; // R9.82: o dia do cartão; "ate" tem 3 dias de folga
     if (a && a.ate > agora) return { fase: "ativo", cobra, dias: Math.max(1, Math.ceil(((cobra || a.ate) - agora) / DIA)), plano: planoDe(a.id || p.id) || plano || PLANOS[0], ate: a.ate, ciclo: a.ciclo, vitalicio: !!a.vitalicio };
     const dias = Math.max(0, p.teste ? 0 : DIAS_GRATIS - Math.floor((agora - ini) / DIA), Math.ceil(((p.gratisAte || 0) - agora) / DIA)); // R9.49: ou o tempo grátis que o Prontudoc deu
-    return dias > 0 ? { fase: "teste", dias, plano, novo: !!p.teste } : { fase: "fim", dias: 0, plano, falta: p.teste === "falta" };
+    const escolha = planoDe(p.escolha); // R9.92: tocou em Assinar e ainda não pagou
+    return dias > 0 ? { fase: "teste", dias, plano, novo: !!p.teste, escolha } : { fase: "fim", dias: 0, plano, falta: p.teste === "falta", escolha };
   }
   // só para teste e demonstração: a assinatura de verdade vem do servidor (assinatura.js)
   async function assinar(id, ciclo) {
@@ -340,30 +342,36 @@
     try { await chrome.storage.local.set({ "pd.plano": novo }); } catch (e) { /* fora da extensão */ } return novo;
   }
   const dataBR = (t) => new Date(t).toLocaleDateString("pt-BR");
-  const frase = (st) => st.vitalicio ? `Plano ${st.plano.nome} vitalício, sem mensalidade` : st.fase === "ativo" ? `Plano ${st.plano.nome} ativo · renova em ${dataBR(st.cobra || st.ate)} (${st.dias === 1 ? "1 dia" : st.dias + " dias"})`
+  const frase = (st) => (st.escolha ? `Plano ${st.escolha.nome} escolhido. ` : "") + situacao(st);
+  const situacao = (st) => st.vitalicio ? `Plano ${st.plano.nome} vitalício, sem mensalidade` : st.fase === "ativo" ? `Plano ${st.plano.nome} ativo · renova em ${dataBR(st.cobra || st.ate)} (${st.dias === 1 ? "1 dia" : st.dias + " dias"})`
     : st.fase === "teste" && st.novo ? (st.dias === 1 ? "Teste grátis do plano Clínica: último dia" : `Teste grátis do plano Clínica: faltam ${st.dias} dias`) : st.falta ? "O teste grátis ainda não começou" : st.fase === "teste" ? (st.dias === 1 ? "Teste grátis: último dia, tudo liberado" : `Teste grátis: faltam ${st.dias} dias, tudo liberado`) : "O teste grátis terminou";
   const CSS = `.pp-selo{display:inline-grid;place-items:center;width:22px;height:22px;flex:none}
 .pp-selo{width:24px;height:24px}.pp-selo img{width:100%;height:100%;display:block;object-fit:contain}.pp-h .pp-selo{width:44px;height:44px}.pp-card .pp-selo{width:34px;height:34px}.pp-obox .pp-selo{padding:18px;box-sizing:border-box;border-radius:50%;background:#fff}
-.pp-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:99px;background:var(--surface-2,#f6f8f9)}.pp-seg button{min-width:0;height:38px;padding:0 6px;border:0;border-radius:99px;background:none;color:var(--text-2,#4c5a66);font:600 12.5px/1 var(--sans,inherit);cursor:pointer}.pp-seg button[aria-pressed=true]{background:var(--surface,#fff);color:var(--text,#16202a);box-shadow:0 1px 4px rgba(20,40,60,.14)}.pp-card .pp-ac{display:grid;grid-template-columns:1fr 1.7fr}.pp-card .pp-ac .pp-btn{padding:0 8px}.pp-card .pp-e{color:var(--danger,#b3261e)}.pp-btn[hidden],.pp-cards[hidden]{display:none}
+.pp-seg{display:grid;grid-template-columns:repeat(2,1fr);width:min(340px,100%);margin:0 auto 18px;box-sizing:border-box;gap:4px;padding:4px;border-radius:99px;background:var(--surface-2,#f6f8f9)}.pp-seg button{min-width:0;height:38px;padding:0 6px;border:0;border-radius:99px;background:none;color:var(--text-2,#4c5a66);font:600 12.5px/1 var(--sans,inherit);cursor:pointer}.pp-seg button[aria-pressed=true]{background:var(--surface,#fff);color:var(--text,#16202a);box-shadow:0 1px 4px rgba(20,40,60,.14)}.pp-card .pp-ac{display:grid;grid-template-columns:1fr 1.7fr}.pp-card .pp-ac .pp-btn{padding:0 8px}.pp-card .pp-e{color:var(--danger,#b3261e)}.pp-btn[hidden],.pp-cards[hidden]{display:none}
 .pp-selo.pp-big{width:104px;height:104px}
 .pp-chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 6px;border-radius:999px;border:1px solid var(--line,#dde3e6);background:var(--surface,#fff);color:var(--text,#16202a);font:600 12.5px/1 var(--sans,inherit);cursor:pointer;white-space:nowrap}
 .pp-chip.teste{padding-left:12px}.pp-chip.fim5{border-color:#E2B24A;background:#FFF8E6;color:#7A5410}
 .pp-chip.pp-c-equipe{border-color:color-mix(in srgb,#2BA6C9 55%,transparent)}
 .pp-bg{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,26,.42);display:grid;place-items:center;padding:16px;animation:ppIn .18s ease}
-.pp-box{width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface,#fff);color:var(--text,#16202a);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.25);padding:22px;font-family:var(--sans,inherit)}
+.pp-box{width:min(980px,100%);box-sizing:border-box;max-height:calc(100dvh - 32px);overflow:auto;background:var(--surface,#fff);color:var(--text,#16202a);border-radius:34px;box-shadow:0 40px 100px rgba(20,24,60,.28);padding:26px;font-family:var(--sans,inherit)}
 .pp-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}.pp-h b{font-size:19px}.pp-h small{display:block;color:var(--text-2,#4c5a66);font-size:13px;margin-top:3px}.pp-x{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line,#dde3e6);background:none;color:inherit;font-size:18px;cursor:pointer}
-.pp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.pp-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--line,#dde3e6);border-radius:16px;background:var(--surface,#fff)}
+.pp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pp-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:22px 20px 18px;border:1px solid var(--line,#dde3e6);border-radius:28px;background:var(--surface,#fff)}
 .pp-card.eu{border-color:var(--pd,#1492A8);box-shadow:0 0 0 2px color-mix(in srgb,var(--pd,#1492A8) 22%,transparent)}
-.pp-card .t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}.pp-card .v{font-size:20px;font-weight:800}.pp-card .v small{font-size:12px;font-weight:600;color:var(--text-2,#4c5a66)}
-.pp-card p{margin:0;font-size:12.5px;color:var(--text-2,#4c5a66);line-height:1.4}.pp-card ul{margin:2px 0 6px;padding-left:16px;font-size:12.5px;line-height:1.45;flex:1}
-.pp-mais{margin-top:4px;font-size:12.5px}
-.pp-card.dest{border-color:var(--pd,#1492A8);background:linear-gradient(180deg,color-mix(in srgb,var(--pd,#1492A8) 8%,var(--surface,#fff)),var(--surface,#fff) 55%)}
+.pp-card .t{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}.pp-card .v{margin:4px 0 6px;font-size:25px;font-weight:700;letter-spacing:-.02em}.pp-card .v em{display:block;min-height:17px;margin-top:4px;font:500 12.5px/1.35 var(--sans,inherit);letter-spacing:0;color:var(--text-2,#4c5a66)}.pp-card .v small{font-size:12px;font-weight:600;color:var(--text-2,#4c5a66)}
+.pp-card>p{margin:0;font-size:13.5px;color:var(--text-2,#4c5a66);line-height:1.4}.pp-card ul{margin:0;padding:0;list-style:none;font-size:13.5px;line-height:1.4;flex:1}.pp-card li,.pp-res li{position:relative;padding:5px 0 5px 24px}.pp-card li::before,.pp-res li::before{content:"";position:absolute;left:4px;top:9px;width:5px;height:9px;border:solid #7A5FD6;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pp-mais{margin-top:8px;font-size:13.5px;font-weight:600}
+.pp-card.dest{border-color:transparent;background:radial-gradient(80% 70% at 0% 0%,rgba(150,205,255,.5),transparent 70%),radial-gradient(70% 70% at 100% 0%,rgba(196,170,255,.48),transparent 70%),radial-gradient(80% 70% at 100% 100%,rgba(255,196,170,.45),transparent 70%),radial-gradient(70% 60% at 0% 100%,rgba(170,240,215,.4),transparent 70%),var(--surface,#fff)}.pp-card.dest.eu{border-color:var(--pd,#1492A8)}
 .pp-todos{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--surface-2,#f6f8f9);font-size:12.5px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-todos b{color:var(--text,#16202a)}
 .pp-card .tag{position:absolute;top:10px;right:10px;font:700 10.5px/1 var(--sans,inherit);padding:4px 8px;border-radius:99px;background:var(--pd,#1492A8);color:#fff}
-.pp-btn{height:40px;border-radius:12px;border:0;background:var(--pd,#1492A8);color:#fff;font:700 13.5px/1 var(--sans,inherit);cursor:pointer;text-decoration:none;display:grid;place-items:center}.pp-btn.gh{background:transparent;color:var(--text,#16202a);border:1px solid var(--line,#dde3e6)}
+.pp-btn{height:46px;border-radius:99px;border:0;background:var(--pd,#1492A8);color:#fff;font:700 13.5px/1 var(--sans,inherit);cursor:pointer;text-decoration:none;display:grid;place-items:center}.pp-btn.gh{background:transparent;color:var(--text,#16202a);border:1px solid var(--line,#dde3e6)}
 .pp-cartao{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:14px 16px;border-radius:18px;background:var(--surface-2,#f6f8f9)}.pp-cartao>div:first-child{flex:1 1 190px;min-width:0}.pp-cartao b{display:block;font-size:15px}.pp-cartao small{display:block;margin-top:3px;color:var(--text-2,#4c5a66);font-size:13px;line-height:1.4}.pp-cartao .pp-btn{padding:0 16px;white-space:nowrap}.pp-ac{display:flex;flex-wrap:wrap;gap:8px}
-.pp-as{display:grid;gap:14px;max-width:420px;margin:0 auto;padding-top:4px}.pp-as dl{display:grid;gap:10px;margin:0;padding:16px;border-radius:18px;background:var(--surface-2,#f6f8f9)}.pp-as dl div{display:flex;justify-content:space-between;gap:12px;font-size:15px}.pp-as dt{color:var(--text-2,#4c5a66)}.pp-as dd{margin:0;font-weight:700;text-align:right}.pp-as label{display:grid;gap:6px;font-size:13.5px}.pp-as input{box-sizing:border-box;width:100%;height:46px;padding:0 14px;border:1px solid var(--line,#dde3e6);border-radius:14px;background:var(--surface,#fff);color:inherit;font:500 16px/1.2 var(--sans,inherit)}.pp-as p{margin:0;font-size:13px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-as .pp-e:empty{display:none}.pp-as .pp-e{color:var(--danger,#b3261e)}.pp-as .pp-ac{display:grid;grid-template-columns:1fr 1.6fr}.pp-as .pp-btn{height:46px;padding:0 12px}
+.pp-pg{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);gap:26px;align-items:stretch}.pp-pg b,.pp-pg h2{font-weight:600}
+.pp-res{display:flex;flex-direction:column;gap:6px;padding:28px 26px;border-radius:28px;background:radial-gradient(80% 70% at 0% 0%,rgba(150,205,255,.5),transparent 70%),radial-gradient(70% 70% at 100% 0%,rgba(196,170,255,.48),transparent 70%),radial-gradient(80% 70% at 100% 100%,rgba(255,196,170,.45),transparent 70%),radial-gradient(70% 60% at 0% 100%,rgba(170,240,215,.4),transparent 70%),var(--surface-2,#f6f8f9)}.pp-res .pp-selo{width:46px;height:46px}.pp-res h2{margin:10px 0 0;font-size:26px;line-height:1.15;letter-spacing:-.02em}.pp-res p{margin:0;font-size:14px;line-height:1.45;color:var(--text-2,#4c5a66)}.pp-res ul{margin:14px 0 0;padding:0;list-style:none;font-size:14px;line-height:1.4}
+.pp-fz{display:flex;flex-direction:column;gap:10px;min-width:0}.pp-op{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;min-height:68px;padding:10px 16px;border:1px solid var(--line,#dde3e6);border-radius:22px;background:var(--surface,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer}.pp-op::before{content:"";flex:none;width:18px;height:18px;box-sizing:border-box;border:1.5px solid var(--text-3,#9aa5ad);border-radius:50%}.pp-op[aria-checked=true]{border-color:var(--pd,#1492A8);box-shadow:0 0 0 1px var(--pd,#1492A8)}.pp-op[aria-checked=true]::before{border:5.5px solid var(--pd,#1492A8)}
+.pp-op span{flex:1;min-width:0;font-size:15px;font-weight:600}.pp-op small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--text-2,#4c5a66)}.pp-op strong{font-size:16px;font-weight:700;text-align:right;white-space:nowrap}.pp-op strong small{font-weight:500}
+.pp-hoje{margin:4px 0 0;padding:12px 16px;border-radius:18px;background:var(--surface-2,#f6f8f9);font-size:14px;line-height:1.5}.pp-fz .pp-btn{height:54px;font-size:16px;font-weight:600}.pp-fz .pp-btn:disabled{opacity:.6}.pp-pe{margin:0;text-align:center;font-size:12.5px;line-height:1.5;color:var(--text-2,#4c5a66)}.pp-e{margin:0;font-size:13.5px;line-height:1.45;color:var(--danger,#b3261e)}.pp-e:empty{display:none}
+.pp-vol{display:grid;place-items:center;flex:none;width:36px;height:36px;padding:0;border:1px solid var(--line,#dde3e6);border-radius:50%;background:none;color:inherit;cursor:pointer}.pp-vol svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pp-nota{margin:12px 0 0;font-size:12px;color:var(--text-2,#4c5a66)}
 .pp-obg{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(20,146,168,.35),rgba(6,16,22,.72));animation:ppIn .25s ease}
 .pp-obox{position:relative;text-align:center;color:#fff;padding:30px 26px;max-width:420px;font-family:var(--sans,inherit)}
@@ -373,7 +381,7 @@
 .pp-conf{position:absolute;width:8px;height:14px;border-radius:2px;top:-10px;animation:ppCai 2.6s linear forwards}
 @keyframes ppIn{from{opacity:0}}@keyframes ppPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}@keyframes ppSobe{from{transform:translateY(12px);opacity:0}}
 @keyframes ppCai{to{transform:translateY(110vh) rotate(720deg);opacity:.2}}
-@media (max-width:640px){.pp-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.pp-bg{padding:10px}.pp-box{max-height:calc(100dvh - 20px);padding:18px;border-radius:30px}.pp-grid,.pp-pg{grid-template-columns:minmax(0,1fr);gap:12px}.pp-card{padding:16px;border-radius:24px}.pp-card>.t{padding-right:92px}.pp-card:not(.sel){cursor:pointer}.pp-card:not(.sel)>:is(ul,.pp-mais,.pp-btn,.pp-ac,.pp-troca){display:none}.pp-card:not(.sel) .v{margin:0;font-size:20px}.pp-res{padding:18px}.pp-res ul{display:none}.pp-res h2{margin:0;font-size:21px}.pp-res{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}.pp-res .pp-selo{grid-row:1/3}}
 `;
   function estilo() { if (typeof document === "undefined" || document.getElementById("ppCss")) return; const s = document.createElement("style"); s.id = "ppCss"; s.textContent = CSS; document.head.appendChild(s); }
   const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -397,33 +405,47 @@
     };
     return b;
   }
-  /** R9.84 · na mesma janela: todo mês no cartão, ou o ano inteiro (cartão em até 12 vezes ou Pix). O pagamento é na página do Asaas; o CPF ou CNPJ já vem do Perfil. */
+  /** R9.92 · o valor na hora, com o que o aparelho já sabe (teste, mês pago, desconto). O servidor confere por trás e é ele que manda no valor cobrado. */
+  function previa(p, pl, st, agora = Date.now()) {
+    const d = pl.desconto, x = d && Number(d.v) > 0 ? d : null, cent = (v) => Math.round(v * 100), menos = (v, m) => (!x ? v : Math.max(0, x.tipo === "pct" ? Math.round((cent(v) * (100 - x.v)) / 100) : cent(v) - cent(x.v) * m) / 100);
+    const a = pl.assinado, ate = Math.max(pl.gratisAte || 0, st.fase === "ativo" && a && !a.vitalicio ? a.ate : 0, st.fase === "teste" ? agora + st.dias * DIA : 0), hoje = !(ate > agora), dia = new Date(hoje ? agora : ate).toLocaleDateString("sv"), vale = x && (!x.ate || x.ate >= new Date(dia + "T12:00:00").getTime());
+    const base = pl.valor != null && st.plano && st.plano.id === p.id ? pl.valor : p.mes, valor = vale ? menos(base, 1) : base;
+    return { valor, dia, hoje, ano: x && !x.ate ? menos(base === p.mes ? p.ano : base * 10, 12) : base === p.mes ? p.ano : base * 10, ...(vale && x.ate ? { depois: base, descontoAte: new Date(x.ate).toLocaleDateString("sv") } : {}) };
+  }
+  /** Na mesma janela: o plano de um lado, como pagar do outro e um botão só. O pagamento é na página do Asaas. */
   async function assinarNoCartao(bx, p, fecha, forma = "mes") {
-    const S = root.SMAssinatura, f = h("form", "pp-as"), msg = h("p", "pp-e"), ac = h("div", "pp-ac"), volta = h("button", "pp-btn gh", "Voltar"), resto = [...bx.children].slice(1), bt = (t) => { const b = h("button", "pp-btn", t); b.type = "submit"; return b; };
-    f.noValidate = true; msg.setAttribute("role", "alert"); volta.type = "button"; volta.onclick = () => f.replaceWith(...resto); resto[0].before(f); resto.forEach((e) => e.remove());
-    const esp = h("p", "", "Buscando o valor"); ac.append(volta); f.append(h("b", "", "Assinar o " + p.nome), esp, ac); bx.scrollTop = 0;
-    let r; try { r = await S.cartao({ acao: "assinar", plano: p.id, forma }); } catch (e) { esp.textContent = (e && e.message) || "Sem internet agora. Tente de novo."; return; }
-    if (r.ativa || r.anual) { await S.sincronizar(true).catch(() => {}); fecha(); return painel(); }
-    if (!r.ligado) { // sem a chave do Asaas no servidor: o pedido vai para o painel do dono, sem abrir e-mail
-      const av = bt("Quero assinar"); esp.textContent = "As assinaturas abrem no lançamento. Toque em Quero assinar e a nossa equipe avisa você. O seu acesso continua igual."; ac.append(av);
-      f.onsubmit = async (e) => { e.preventDefault(); av.disabled = true; try { await S.recado("Quero assinar o plano " + p.nome + "."); esp.textContent = "Pedido enviado. A nossa equipe vai chamar você."; av.remove(); } catch (x) { av.disabled = false; esp.textContent = (x && x.message) || "Não deu certo agora. Tente de novo."; } }; return;
-    }
-    const seg = h("div", "pp-seg"), dl = h("dl"), nota = h("p"), linha = (t, v) => { const d = h("div"); d.append(h("dt", "", t), h("dd", "", v)); dl.append(d); }, mes = brl(r.valor) + " por mês"; seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Como pagar");
+    const S = root.SMAssinatura, pl = (await get("pd.plano")) || {}, st = await status(), resto = [...bx.children], tela = h("div"), hd = h("div", "pp-h"), pg = h("div", "pp-pg"), re = h("div", "pp-res"), f = h("form", "pp-fz"), ops = h("div", "pp-fz"), hj = h("p", "pp-hoje"), msg = h("p", "pp-e"), ir = h("button", "pp-btn", "Ir para o pagamento"), pe = h("p", "pp-pe");
+    let r = previa(p, pl, st), quer = false;
+    const vo = h("button", "pp-vol"), x = h("button", "pp-x", "×"), tt = h("div"); vo.type = x.type = "button"; vo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>'; vo.setAttribute("aria-label", "Voltar"); x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; vo.onclick = () => { tela.replaceWith(...resto); bx.scrollTop = 0; };
+    tt.append(h("b", "", "Assinar")); hd.append(vo, tt, x); re.innerHTML = selo(p.id); const ul = h("ul"); for (const i of p.tem.slice(0, 5)) ul.appendChild(h("li", "", i)); re.append(h("h2", "", "Plano " + p.nome), h("p", "", p.para), ul);
+    ops.setAttribute("role", "radiogroup"); ops.setAttribute("aria-label", "Como pagar"); f.noValidate = true; ir.type = "submit"; msg.setAttribute("role", "alert"); hj.setAttribute("aria-live", "polite");
+    const op = {}; for (const [k, t] of [["mes", "Mensal"], ["ano", "Anual no cartão"], ["pix", "Anual no Pix"]]) { const b = h("button", "pp-op"), l = h("span", "", t), v = h("strong"); b.type = "button"; b.setAttribute("role", "radio"); l.append(h("small")); b.append(l, v); b.onclick = () => { forma = k; pinta(); }; op[k] = b; ops.append(b); }
     const pinta = () => {
-      for (const b of seg.children) b.setAttribute("aria-pressed", String(b.dataset.f === forma)); dl.replaceChildren();
-      if (forma === "mes") { if (r.hoje) { linha("Hoje", brl(r.valor)); linha("Depois", mes); } else { linha("Hoje", brl(0)); linha("Em " + S.diaBR(r.dia), mes); } if (r.depois) linha("Depois de " + S.diaBR(r.descontoAte), brl(r.depois) + " por mês"); nota.textContent = "No cartão de crédito. Renova sozinho todo mês, até você cancelar em Meu plano. Sem multa."; }
-      else { linha("Um ano", brl(r.ano)); if (forma === "ano") linha("No cartão", "até 12x de " + brl(Math.ceil((r.ano * 100) / 12) / 100)); if (!r.hoje) linha("Começa em", S.diaBR(r.dia)); nota.textContent = "Pago hoje, uma vez só. Não renova sozinho."; }
-      const c = f.querySelector(".pp-cards"); if (c) c.hidden = forma === "pix";
+      const poe = (k, sub, v, dep) => { const b = op[k]; b.setAttribute("aria-checked", String(k === forma)); b.querySelector("span small").textContent = sub; b.querySelector("strong").replaceChildren(v, ...(dep ? [h("small", "", dep)] : [])); };
+      poe("mes", "No cartão. Cancele quando quiser.", brl(r.valor), "por mês"); poe("ano", "2 meses grátis", "12x " + brl(Math.ceil((r.ano * 100) / 12) / 100), brl(r.ano) + " no total"); poe("pix", "2 meses grátis", brl(r.ano), "uma vez");
+      const dia = r.dia.split("-").reverse().join("/");
+      hj.textContent = quer ? "As assinaturas abrem no lançamento. Toque em Quero assinar e a nossa equipe avisa você. O seu acesso continua igual." : forma !== "mes" ? (r.hoje ? "Você paga hoje e usa por um ano. Não renova sozinho." : "Você paga hoje. O ano começa em " + dia + ", quando acaba o que você já tem.") : r.hoje ? "Hoje: " + brl(r.valor) + ". Depois, todo mês, até você cancelar." : "Hoje: R$ 0. A primeira cobrança é em " + dia + ".";
+      if (!quer && forma === "mes" && r.depois) hj.append(" ", h("span", "", "Depois de " + r.descontoAte.split("-").reverse().join("/") + ": " + brl(r.depois) + " por mês."));
+      ir.textContent = quer ? "Quero assinar" : "Ir para o pagamento"; pe.textContent = quer ? "" : "Pagamento seguro pelo Asaas. O Prontudoc não vê o número do cartão."; ops.hidden = quer;
     };
-    for (const [k, t] of [["mes", "Todo mês"], ["ano", "Ano no cartão"], ["pix", "Ano no Pix"]]) { const b = h("button", "", t); b.type = "button"; b.dataset.f = k; b.onclick = () => { forma = k; pinta(); }; seg.append(b); }
-    const lb = h("label"), i = h("input"), ir = bt("Continuar"), cards = h("p", "pp-cards", "Visa, Mastercard, Elo, American Express, Hipercard, Diners e Discover."); i.inputMode = "numeric"; i.autocomplete = "off"; i.maxLength = 18; i.name = "cpf"; i.value = root.SMPerfil && root.SMPerfil.docFmt ? root.SMPerfil.docFmt(((await get("perfil")) || {}).doc || "").replace(/^\D+/, "") : ""; lb.append(h("span", "", "CPF ou CNPJ de quem paga"), i); ac.append(ir);
-    esp.replaceWith(seg, dl, lb, nota, cards, msg); pinta();
+    f.append(ops, hj, msg, ir, pe); pg.append(re, f); tela.append(hd, pg); bx.replaceChildren(tela); bx.scrollTop = 0; pinta(); vo.focus();
+    try { await chrome.storage.local.set({ "pd.plano": Object.assign({}, await get("pd.plano"), { escolha: p.id }) }); } catch (e) { /* fora da extensão */ }
+    const ja = async () => { await S.sincronizar(true).catch(() => {}); if (!bx.isConnected) return; fecha(); painel(); };
+    /** Troca o valor da tela pelo do servidor. true = mudou */
+    const doServidor = (y) => { const n = Object.assign({}, r, { valor: forma === "mes" || y.st === "dados" ? y.valor : r.valor, dia: y.dia, hoje: y.hoje, ano: y.ano || (forma !== "mes" ? y.valor : r.ano) }); if (y.st === "dados") { delete n.depois; delete n.descontoAte; if (y.depois) Object.assign(n, { depois: y.depois, descontoAte: y.descontoAte }); } const mudou = n.valor !== r.valor || n.ano !== r.ano || n.hoje !== r.hoje; r = n; pinta(); return mudou; };
+    S.cartao({ acao: "assinar", plano: p.id }).then((y) => { if (!tela.isConnected || ir.disabled || !f.contains(ir)) return; if (y.ativa || y.anual) return ja(); if (!y.ligado) { quer = true; return pinta(); } doServidor(y); }).catch(() => {});
     f.onsubmit = async (e) => {
-      e.preventDefault(); msg.textContent = ""; const doc = i.value.replace(/\D/g, ""); if (doc.length !== 14 && !root.SMConta.cpfDe(doc)) { msg.textContent = "Confira o CPF ou o CNPJ."; return i.focus(); } ir.disabled = true;
+      e.preventDefault(); if (ir.disabled) return; msg.textContent = ""; ir.disabled = true;
+      if (quer) { try { await S.recado("Quero assinar o plano " + p.nome + "."); hj.textContent = "Pedido enviado. A nossa equipe vai chamar você."; ir.remove(); } catch (y) { ir.disabled = false; msg.textContent = (y && y.message) || "Não deu certo agora. Tente de novo."; } return; }
+      // a aba abre já no toque: depois de esperar o servidor, o Safari bloqueia
+      const w = root.open("", "_blank"); ir.textContent = "Abrindo o pagamento"; for (const b of ops.children) b.disabled = true; const solta = () => { ir.disabled = false; for (const b of ops.children) b.disabled = false; };
       try {
-        const u = await root.SMConta.usuario(), md = (u && u.user_metadata) || {}, x = await S.cartao({ acao: "assinar", plano: p.id, forma, cpf: doc, nome: md.nome || md.full_name || md.name || "" }); if (x.st !== "ir") throw new Error(x.erro);
-        const pix = forma === "pix", vai = h("a", "pp-btn", pix ? "Pagar com Pix" : "Colocar o cartão"), av = h("p", "", pix ? "O código do Pix aparece na página segura do Asaas." : "Você digita o cartão na página segura do Asaas. O Prontudoc não vê o número."); av.setAttribute("role", "status"); vai.href = x.link; vai.target = "_blank"; vai.rel = "noopener"; seg.remove(); lb.replaceWith(av); msg.remove(); ir.replaceWith(vai); S.espera(f, av, vai, () => { fecha(); painel(); });
-      } catch (x) { ir.disabled = false; msg.textContent = (x && x.message) || "Não deu certo agora. Tente de novo."; }
+        const y = await S.cartao({ acao: "assinar", plano: p.id, forma, ir: true });
+        if (y.ativa || y.anual) { if (w) w.close(); return ja(); } if (!y.ligado) { if (w) w.close(); quer = true; solta(); return pinta(); } if (y.st !== "ir") throw new Error(y.erro);
+        if (doServidor(y)) { if (w) w.close(); solta(); msg.textContent = "O valor foi atualizado. Confira e toque de novo."; return; }
+        const vai = h("a", "pp-btn", "Ir para o pagamento"); vai.href = y.link; vai.target = "_blank"; vai.rel = "noopener"; ir.replaceWith(vai); ops.remove(); hj.textContent = "O pagamento abre em outra aba."; S.espera(f, hj, vai, () => { fecha(); painel(); });
+        if (w) { try { w.opener = null; w.location.replace(y.link); vai.onclick(); } catch (z) { w.close(); } }
+      } catch (y) { if (w) w.close(); solta(); pinta(); msg.textContent = (y && y.message) || "Não deu certo agora. Tente de novo."; }
     };
   }
   /** R9.84 · trocar de plano com a assinatura ativa: mostra o novo valor e o dia, e confirma ali mesmo. */
@@ -438,23 +460,27 @@
   }
   /** Janela "Seu plano": situação, os três planos com o que tem em cada um, e o botão para melhorar. */
   async function painel() {
+    // R9.92: a assinatura mora na Central; nas telas de dentro dela, a janela abre na própria Central
+    if (!root.SMAssinatura) { try { if (root.top !== root && root.top.SMAssinatura) return root.top.SMPlanos.painel(); } catch (e) { /* outra origem */ } }
     estilo(); const st = await status(), bg = h("div", "pp-bg"), bx = h("div", "pp-box"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true"); bx.setAttribute("aria-label", "Seu plano");
     const fecha = () => { bg.remove(); removeEventListener("keydown", esc); }, esc = (e) => { if (e.key === "Escape") fecha(); };
-    const hd = h("div", "pp-h"); hd.innerHTML = selo(st.novo && st.fase === "teste" ? "equipe" : st.plano ? st.plano.id : "solo"); const tx = h("div"); tx.append(h("b", "", st.fase === "ativo" ? "Plano " + st.plano.nome : "Seu plano"), h("small", "", frase(st))); const x = h("button", "pp-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; hd.append(tx, x);
-    const g = h("div", "pp-grid"), ct = ((await get("pd.plano")) || {}).cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? ca.plano || "equipe" : st.plano && st.plano.id;
+    const hd = h("div", "pp-h"); hd.innerHTML = selo(st.fase === "ativo" ? st.plano.id : st.escolha ? st.escolha.id : "equipe"); const tx = h("div"); tx.append(h("b", "", st.fase === "ativo" ? "Plano " + st.plano.nome : "Seu plano"), ...(st.escolha ? [h("small", "", "Plano " + st.escolha.nome + " escolhido")] : []), h("small", "", situacao(st))); const x = h("button", "pp-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; hd.append(tx, x);
+    const g = h("div", "pp-grid"), ct = ((await get("pd.plano")) || {}).cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? ca.plano || "equipe" : st.fase === "ativo" ? st.plano.id : st.escolha ? st.escolha.id : "", tag = st.fase === "ativo" || ca ? "Seu plano" : "Sua escolha"; // R9.92: no teste, plano nenhum é "seu"
+    let ano = false; const sg = h("div", "pp-seg"), precos = []; sg.setAttribute("role", "group"); sg.setAttribute("aria-label", "Mensal ou anual"); const preco = () => { for (const b of sg.children) b.setAttribute("aria-pressed", String((b.dataset.a === "1") === ano)); for (const [v, p] of precos) { v.replaceChildren(brl(ano ? p.ano / 12 : p.mes), h("small", "", " /mês"), h("em", "", ano ? brl(p.ano) + " por ano, em até 12x" : "ou " + brl(p.ano / 12) + " por mês no anual")); } };
+    for (const [a, t] of [["0", "Mensal"], ["1", "Anual, 2 meses grátis"]]) { const b = h("button", "", t); b.type = "button"; b.dataset.a = a; b.onclick = () => { ano = a === "1"; preco(); }; sg.append(b); }
     for (const p of PLANOS) {
-      const c = h("div", "pp-card pp-k-" + p.id + (p.id === meu ? " eu" : "") + (p.dest ? " dest" : "")), t = h("div", "t"); t.innerHTML = selo(p.id); t.append(p.nome);
-      const no = p.id === meu && (ca || st.vitalicio), v = h("div", "v", brl(p.mes)); v.append(h("small", "", " /mês · " + brl(p.ano / 12) + "/mês no anual"));
+      const c = h("div", "pp-card pp-k-" + p.id + (p.id === meu ? " eu" : "") + (p.dest ? " dest" : "") + (p.id === (meu || "equipe") ? " sel" : "")), t = h("div", "t"); t.innerHTML = selo(p.id); t.append(p.nome);
+      const no = p.id === meu && (ca || st.vitalicio), v = h("div", "v"); precos.push([v, p]); c.addEventListener("click", () => { for (const o of g.children) o.classList.toggle("sel", o === c); }); // no celular, só o plano tocado fica aberto
       const ul = h("ul"); for (const i of p.tem) ul.appendChild(h("li", "", i));
       const bt = no ? h("span", "pp-btn gh", "Seu plano") : h("button", "pp-btn", (ca ? "Mudar para o " : "Assinar o ") + p.nome);
-      if (!no) { bt.type = "button"; bt.hidden = !!st.vitalicio; bt.onclick = () => (ca ? trocarPlano(bt, p, fecha) : assinarNoCartao(bx, p, fecha)); }
-      if (p.id === meu) c.appendChild(h("span", "tag", "Seu plano")); else if (p.dest) c.appendChild(h("span", "tag", "Melhor escolha"));
+      if (!no) { bt.type = "button"; bt.hidden = !!st.vitalicio; bt.onclick = () => (!root.SMAssinatura ? root.open("gtos.html", "_blank") : ca ? trocarPlano(bt, p, fecha) : assinarNoCartao(bx, p, fecha, ano ? "ano" : "mes")); }
+      if (p.id === meu) c.appendChild(h("span", "tag", tag)); else if (p.dest) c.appendChild(h("span", "tag", "Melhor escolha"));
       c.append(t, h("p", "", p.para), v, bt, h("b", "pp-mais", p.mais), ul); g.appendChild(c);
     }
         const pl = (await get("pd.plano")) || {}, d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
     if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); hd.style.marginBottom = "0"; av.style.marginBottom = "14px"; hd.appendChild(av); hd.style.flexWrap = "wrap"; av.style.flexBasis = "100%"; av.style.marginTop = "0"; }
-    bx.append(hd, ...(ca || (ct && ct.cancelada) ? [blocoCartao(ca)] : []), g, h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. Dúvidas: contato.prontudoc@gmail.com."));
-    bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus();
+    bx.append(hd, ...(ca || (ct && ct.cancelada) ? [blocoCartao(ca)] : []), ...(ca || st.vitalicio ? [] : [sg]), g, h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. Dúvidas: contato.prontudoc@gmail.com."));
+    preco(); bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus();
   }
   /** Agradecimento quando a assinatura entra (selo grande, confete curto). */
   async function celebrar() {
@@ -469,7 +495,7 @@
   }
   const pronto = conferir().catch(() => {});
   try { chrome.storage.onChanged.addListener((c, a) => { if (a === "local" && (c["pd.plano"] || c["pd.teste.inicio"])) conferir().catch(() => {}); }); } catch (e) { /* fora da extensão */ }
-  root.SMPlanos = { atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, AVISO, COMPARA, tem, pronto, ESPECIALIDADES, espDe, quemFaz, podeFazer, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
+  root.SMPlanos = { previa, atalhos, espAtual, senha, DIAS_GRATIS, PLANOS, AVISO, COMPARA, tem, pronto, ESPECIALIDADES, espDe, quemFaz, podeFazer, areaDe, pacienteDe, atual, escolher, diasRestantes, planoDe, quemUsa, brl, status, assinar, frase, selo, chip, painel, celebrar, estilo };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 // Prontudoc R9.49 · contas do painel do dono, sem tela: situação de cada cliente, receita mensal, gastos do mês e divisão entre os sócios.

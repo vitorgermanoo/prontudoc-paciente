@@ -43,7 +43,8 @@
     if (/invalid.*email|email_address_invalid/.test(t + c)) return "Confira o e-mail digitado.";
     if (/signups? not allowed|signup_disabled/.test(t + c)) return "Novos cadastros estão desligados no momento.";
     if (/provider is not enabled|provider_disabled/.test(t + c)) return "Essa forma de entrar (Google ou Apple) ainda não foi ligada no servidor.";
-    return "Não foi possível agora. Confira a internet e tente de novo.";
+    // R9.92: o nosso servidor já responde em português (server/prontudoc: { erro }). Aqui a internet funcionou: não se culpa ela
+    return j && typeof j.erro === "string" && j.erro ? j.erro : "Não deu certo agora. Tente de novo em alguns minutos.";
   }
   async function api(caminho, { metodo = "POST", corpo, token, headers } = {}) {
     let r;
