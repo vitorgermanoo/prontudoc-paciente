@@ -28,6 +28,8 @@ h1,h2,h3,p{margin:0}h1{font-size:27px;font-weight:600;letter-spacing:-.03em;line
 .bt:has(>.ic:first-child){padding-left:10px}.bt:hover{background:var(--f2)}.bt:active,.icb:active,.ac:active{transform:scale(.97)}
 .bt.pri{background:var(--pri);color:#fff;box-shadow:none}.bt.pri:hover{background:#3a4a5e}.bt.ruim{color:#a92f48}.bt.larg{width:100%;margin-top:18px}
 .icb{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;color:var(--t2)}.icb:hover{background:var(--f2);color:var(--tx)}
+.topo-a{display:flex;align-items:center;gap:4px}.bt.sai{padding-right:15px}
+@media (min-width:1181px) and (max-width:1439px){.topo-b{gap:12px}.topo-b nav button{padding-right:11px;gap:6px}.topo-b nav [data-aba="config"] .co{display:none}.topo-b nav [data-aba="config"] .cu{display:inline}}.entrar .ou{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--t2)}.bt.goo{margin-top:12px}.bt.goo svg{width:18px;height:18px}
 .lnk{display:block;width:100%;min-height:36px;text-align:center;font-weight:600;font-size:13px;color:#335da8}
 /* cartões */
 .card{background:var(--card);border-radius:26px;box-shadow:var(--som),0 0 0 1px rgba(30,30,40,.05);padding:20px;margin-bottom:16px;min-width:0}.card.sem{padding:8px}

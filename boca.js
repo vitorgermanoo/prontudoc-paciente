@@ -1653,9 +1653,62 @@ self.PD_CONTA3D = "boca-conta.js";
     }
     return [...dias].sort((a, b) => b[0].localeCompare(a[0])).map(([dia, ls]) => ({ dia, linhas: [...ls.values()].map((l) => ({ ...l, pontos: l.itens.length, total: somaUn(l.itens) })) }));
   }
-  /** rostoHof(box, hof, aoEscolher, { antes, tipo, marcas, sel, aoMarca }): desenha o rosto; antes = true mostra sem os tratamentos.
+  // ------------------------------------------------------------ R9.99: músculos do rosto (desenho próprio), por cima do mesmo rosto: os pontos marcados ficam no lugar
+  // Cada um: nome, o que faz, região para lançar, de onde sai (A), onde se prende (B), curva da fibra no começo e no fim, quantas fibras. Só o lado direito do desenho: o outro é espelho.
+  // Anel (orbiculares): centro e raio de dentro, centro e raio de fora.
+  const MUSC = [
+    ["Platisma", "Desce os cantos da boca e estica a pele do pescoço.", "Pescoço", [[159, 263], [174, 259], [188, 250], [200, 238]], [[158, 326], [184, 324], [212, 320], [240, 316]], [0, 4], [-15, 8], 15, "p"],
+    ["Temporal", "Fecha a boca e puxa a mandíbula para trás.", "Têmporas", [[206, 92], [209, 75], [217, 68], [223, 84], [225, 108]], [[211, 150], [213, 151], [216, 151]], [-2, 4], [5, 0], 15],
+    ["Masseter", "Fecha a boca com força na mastigação.", "Masseter", [[200, 175], [212, 173], [226, 169]], [[191, 234], [202, 230], [216, 217]], [-1, 0], [3, 0], 13],
+    ["Mentual", "Levanta e franze o queixo.", "Mento (queixo)", [[152.500, 230], [156.500, 230]], [[151.500, 256], [159, 257], [166, 252]], [-1.500, 0], [4, -3], 8],
+    ["Depressor do lábio inferior", "Puxa o lábio inferior para baixo.", "Lábio inferior", [[163, 251], [171, 248], [179, 243]], [[154, 224], [161, 224], [169, 221]], [2, 1], [1, 0], 9],
+    ["Levantador do lábio superior", "Sobe o lábio superior e mostra os dentes.", "Lábio superior", [[172, 160], [180, 161.500], [189, 160]], [[162, 198], [167, 199], [171, 201]], [-1, 0], [1, 0], 9],
+    ["Levantador do lábio superior e da asa do nariz", "Sobe o lábio e abre a narina. Participa do sorriso gengival.", "Nariz", [[160, 137], [163.500, 139]], [[162.500, 176], [165, 188], [168, 199]], [0, 0], [3, 0], 7],
+    ["Zigomático menor", "Leva o lábio superior para cima e para fora.", "Malar / zigomático", [[191, 163], [196.500, 165]], [[170, 200.500], [174, 203]], [1, 1], [2, 2], 6],
+    ["Zigomático maior", "Puxa o canto da boca para cima no sorriso.", "Malar / zigomático", [[200, 166], [207.500, 171.500]], [[175, 204.500], [179.500, 209]], [1, 2], [2, 3], 8],
+    ["Orbicular da boca", "Fecha e projeta os lábios.", "Lábio superior", [150, 209.500, 27, 10.500], [150, 209, 36.500, 22], 0, 0, 7, "o"],
+    ["Risório", "Puxa o canto da boca para o lado.", "Comissura labial", [[207, 200], [208.500, 207], [205, 214]], [[179, 207.500], [179.500, 211.500]], [0, 3], [0, 3], 7],
+    ["Depressor do ângulo da boca", "Puxa o canto da boca para baixo.", "Comissura labial", [[171, 250], [182, 245.500], [193, 236]], [[175.500, 212], [180.500, 212.500]], [1, 0], [3, 1], 10],
+    ["Frontal", "Levanta as sobrancelhas e enruga a testa.", "Frontal (testa)", [[157, 47], [175, 42], [195, 48], [210, 66]], [[154, 113], [168, 113], [188, 107], [209, 112]], [-3, 0], [2, 0], 19],
+    ["Orbicular do olho", "Fecha as pálpebras e forma os pés de galinha.", "Periorbicular", [186, 137.800, 16.500, 7], [187, 139, 27, 23], 0, 0, 9, "o"],
+    ["Corrugador do supercílio", "Junta as sobrancelhas e marca a ruga vertical.", "Glabela", [[155, 121.500], [156.500, 114.500]], [[185, 112.500], [186, 104.500]], [0, -1], [-1, -4], 7],
+    ["Prócero", "Desce o meio das sobrancelhas e marca a ruga da raiz do nariz.", "Glabela", [[147.500, 143], [150, 144], [152.500, 143]], [[142.500, 105], [150, 102], [157.500, 105]], [1.500, 0], [-1.500, 0], 8, "c"],
+    ["Nasal", "Estreita a narina e enruga o dorso do nariz.", "Nariz", [[161, 177.500], [164, 173], [163.500, 168]], [[150, 165], [150, 157], [150, 150]], [2, -4], [3, -3], 8],
+  ];
+  const MCOR = { pele: "#F4ECE8", meio: "#CB8682", ponta: "#ECD5CF", fio: "#97494C", luz: "#F6DFDA", borda: "#A66062" };
+  function camadaMusculos(id, recorte, nx) { // nx: pescoço mais largo
+    const n1 = (v) => Math.round(v * 100) / 100, pt = (p) => n1(p[0]) + " " + n1(p[1]), NS = "http://www.w3.org/2000/svg", G = S("g", { class: "hm", "aria-hidden": "true" });
+    // ponto t (0 a 1) numa linha suave que passa pelos pontos dados
+    const em = (L, t) => { const n = L.length - 1, k = Math.min(n - 1, Math.floor(t * n)), u = t * n - k, a = L[Math.max(0, k - 1)], b = L[k], c = L[k + 1], d = L[Math.min(n, k + 2)]; return [0, 1].map((i) => 0.5 * (2 * b[i] + (c[i] - a[i]) * u + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * u * u + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * u * u * u)); };
+    const defs = S("defs"), clipe = S("clipPath", { id: id + "mk" }); clipe.appendChild(S("path", { d: recorte })); defs.appendChild(clipe);
+    const cp = S("clipPath", { id: id + "mp" }); cp.appendChild(S("path", { d: `M150 244 L${188 + nx} 236 C${188 + nx} 256 ${189 + nx} 272 ${196 + nx} 287 C${205 + nx} 299 228 307 264 314 L264 330 L150 330 Z` })); defs.appendChild(cp); G.appendChild(defs);
+    G.appendChild(S("path", { d: recorte, fill: MCOR.pele, opacity: 0.86 }));
+    const grad = (k, a, b, l) => { const g = document.createElementNS(NS, "linearGradient"); for (const [q, v] of Object.entries({ id: k, gradientUnits: "userSpaceOnUse", x1: n1(a[0]), y1: n1(a[1]), x2: n1(b[0]), y2: n1(b[1]) })) g.setAttribute(q, v); for (const [o, c, op] of l) g.appendChild(S("stop", { offset: o, "stop-color": c, "stop-opacity": op })); defs.appendChild(g); return "url(#" + k + ")"; };
+    MUSC.forEach((m, i) => {
+      const [nome, , , A, B, k0, k1, n, tp] = m, g = S("g", { class: "hm-m", "data-m": i }); g.appendChild(S("title")).textContent = nome; let corpo, fios = "", luz = "";
+      if (tp === "o") {
+        const elipse = ([x, y, a, b]) => `M${n1(x - a)} ${n1(y)}A${n1(a)} ${n1(b)} 0 1 1 ${n1(x + a)} ${n1(y)}A${n1(a)} ${n1(b)} 0 1 1 ${n1(x - a)} ${n1(y)}Z`, mm = (t) => A.map((v, j) => v + (B[j] - v) * t); corpo = elipse(A) + elipse(B);
+        for (let j = 1; j < n; j++) { fios += elipse(mm(j / n)); luz += elipse(mm((j - 0.5) / n)); }
+        const cg = document.createElementNS(NS, "radialGradient"); for (const [q, v] of Object.entries({ id: id + "mg" + i, gradientUnits: "userSpaceOnUse", cx: 0, cy: 0, r: 1, gradientTransform: `translate(${B[0]} ${B[1]}) scale(${B[2]} ${B[3]})` })) cg.setAttribute(q, v); for (const [o, c] of [[0.35, MCOR.ponta], [0.62, "#D79C97"], [0.85, MCOR.meio], [1, "#D9A19C"]]) cg.appendChild(S("stop", { offset: o, "stop-color": c })); defs.appendChild(cg);
+        g.append(S("path", { d: corpo, fill: `url(#${id}mg${i})`, "fill-rule": "evenodd", stroke: MCOR.borda, "stroke-opacity": 0.35, "stroke-width": 0.5 }), S("path", { d: fios, fill: "none", stroke: MCOR.fio, "stroke-opacity": 0.42, "stroke-width": 0.5, "stroke-dasharray": "19 .8 31 1.1 12 .7" }), S("path", { d: luz, fill: "none", stroke: MCOR.luz, "stroke-opacity": 0.5, "stroke-width": 0.55, "stroke-dasharray": "23 2.500 14 1.500" }));
+      } else {
+        const fibra = (t) => { const a = em(A, t), b = em(B, t), kx = k0[0] + (k1[0] - k0[0]) * t, ky = k0[1] + (k1[1] - k0[1]) * t; return [a, [(a[0] + b[0]) / 2 + kx * 2, (a[1] + b[1]) / 2 + ky * 2], b]; };
+        const L = (P, de, ate) => { let d = ""; for (let j = 0; j <= 8; j++) d += "L" + pt(em(P, de + (ate - de) * j / 8)); return d; }, f0 = fibra(0), f1 = fibra(1);
+        corpo = "M" + pt(f0[0]) + L(A, 0, 1) + "Q" + pt(f1[1]) + " " + pt(f1[2]) + L(B, 1, 0) + "Q" + pt(f0[1]) + " " + pt(f0[0]) + "Z";
+        for (let j = 1; j < n; j++) { const q = fibra(j / n); fios += "M" + pt(q[0]) + "Q" + pt(q[1]) + " " + pt(q[2]); } for (let j = 0; j < n; j++) { const q = fibra((j + 0.5) / n); luz += "M" + pt(q[0]) + "Q" + pt(q[1]) + " " + pt(q[2]); }
+        const a = em(A, 0.5), b = em(B, 0.5), P = MCOR.ponta, M = MCOR.meio, pl = tp === "p" ? 0.72 : 1;
+        g.append(S("path", { d: corpo, fill: grad(id + "mg" + i, a, b, [[0, P, pl], [0.2, M, pl], [0.76, M, pl], [1, P, tp === "p" ? 0 : pl]]), stroke: MCOR.borda, "stroke-opacity": tp === "p" ? 0.12 : 0.38, "stroke-width": 0.5, "stroke-linejoin": "round" }),
+          S("path", { d: fios, fill: "none", stroke: grad(id + "mf" + i, a, b, [[0, MCOR.fio, 0.12], [0.25, MCOR.fio, 0.55], [0.75, MCOR.fio, 0.5], [1, MCOR.fio, tp === "p" ? 0 : 0.12]]), "stroke-width": tp === "p" ? 0.6 : 0.5 }), S("path", { d: luz, fill: "none", stroke: grad(id + "ml" + i, a, b, [[0, MCOR.luz, 0.1], [0.4, MCOR.luz, 0.75], [0.7, MCOR.luz, 0.35], [1, MCOR.luz, 0]]), "stroke-width": 0.6 }));
+      }
+      const w = S("g", { "clip-path": `url(#${id}${tp === "p" ? "mp" : "mk"})` }); w.appendChild(g); G.appendChild(w);
+      if (!(tp === "o" && A[0] === 150) && tp !== "c") { const e = S("g", { transform: "translate(300 0) scale(-1 1)" }); e.appendChild(w.cloneNode(true)); G.appendChild(e); }
+    });
+    return G;
+  }
+  /** rostoHof(box, hof, aoEscolher, { antes, tipo, marcas, sel, aoMarca, musculos, aoMusculo }): desenha o rosto; antes = true mostra sem os tratamentos.
    *  tipo = { m, v } (tipoRosto): mulher ou homem, jovem ou 60+. aoEscolher(regiao, x, y): toque no rosto.
-   *  marcas = [{ x, y, t, p, id }] pontos da sessão (t: quantidade escrita dentro; p: 0 a 4, cor do produto); aoMarca(id): toque num ponto. */
+   *  marcas = [{ x, y, t, p, id }] pontos da sessão (t: quantidade escrita dentro; p: 0 a 4, cor do produto); aoMarca(id): toque num ponto.
+   *  R9.99: svg.musculos(liga) mostra ou esconde as inserções musculares no mesmo lugar; com elas, o toque chama aoMusculo({ nome, faz, regiao, x, y }) em vez de aoEscolher. */
   let nHof = 0;
   function rostoHof(box, hof, aoEscolher, opts) {
     opts = opts || {};
@@ -1707,11 +1760,12 @@ self.PD_CONTA3D = "boca-conta.js";
     for (const [d, op] of [["M116 78 C134 73 166 73 184 78", 0.6], ["M119 90 C137 85 163 85 181 90", 0.6], ["M124 101 C139 97 161 97 176 101", 0.45]]) ruga(1, d, op * (1 - e.frontal));
     for (const s of LADOS) ruga(s, `M${X(s, 155)} 110 C${X(s, 156.5)} 115 ${X(s, 156)} 119 ${X(s, 155)} 123`, 0.8 * (1 - e.glabela));
     luz("l", 150, 44, 46, 22, 0.8); // luz no alto da cabeça
+    const lugarM = svg.appendChild(S("g")), sobr = []; let camM = null;
     // sobrancelhas: uma forma só, arco suave (o começo não desce, para não dar cara de bravo); a cauda sobe com toxina nos olhos
     const sb = 2.5 * e.periorb, by = 1.8 * V0 + 1.5 * M0, gr = ti.m ? 1.6 : 0;
-    for (const s of LADOS) forma(ti.m
+    for (const s of LADOS) sobr.push(forma(ti.m
       ? `M${X(s, 166)} ${sc(114 + by)} C${X(s, 176)} ${sc(110.5 + by)} ${X(s, 190)} ${sc(108.5 + by)} ${X(s, 198)} ${sc(110 + by - sb)} C${X(s, 204)} ${sc(111.5 + by - sb)} ${X(s, 208)} ${sc(115 + by - sb)} ${X(s, 211)} ${sc(119.5 + by - sb)} C${X(s, 204)} ${sc(116.5 + by - sb)} ${X(s, 192)} ${sc(115 + by)} ${X(s, 184)} ${sc(116.5 + by)} C${X(s, 177)} ${sc(118 + by)} ${X(s, 171)} ${sc(119.5 + by)} ${X(s, 166)} ${sc(120 + by)} C${X(s, 164.5)} ${sc(118 + by)} ${X(s, 164.5)} ${sc(116 + by)} ${X(s, 166)} ${sc(114 + by)} Z`
-      : `M${X(s, 167)} ${sc(114.5 + by)} C${X(s, 176)} ${sc(110 + by)} ${X(s, 187)} ${sc(106 + by)} ${X(s, 196)} ${sc(107.5 + by - sb)} C${X(s, 203)} ${sc(109 + by - sb)} ${X(s, 208)} ${sc(113.5 + by - sb)} ${X(s, 212)} ${sc(119 + by - sb)} C${X(s, 206)} ${sc(114.8 + by - sb)} ${X(s, 200)} ${sc(112 + by - sb)} ${X(s, 194)} ${sc(111.8 + by - sb / 2)} C${X(s, 186)} ${sc(111.8 + by)} ${X(s, 177)} ${sc(115.8 + by)} ${X(s, 168)} ${sc(118.8 + by)} C${X(s, 166.4)} ${sc(118 + by)} ${X(s, 166)} ${sc(116 + by)} ${X(s, 167)} ${sc(114.5 + by)} Z`, SOB, { opacity: 0.8, transform: `rotate(${5 * s} ${X(s, 190)} 111)` }); // girada: o começo sobe, tira a cara de bravo
+      : `M${X(s, 167)} ${sc(114.5 + by)} C${X(s, 176)} ${sc(110 + by)} ${X(s, 187)} ${sc(106 + by)} ${X(s, 196)} ${sc(107.5 + by - sb)} C${X(s, 203)} ${sc(109 + by - sb)} ${X(s, 208)} ${sc(113.5 + by - sb)} ${X(s, 212)} ${sc(119 + by - sb)} C${X(s, 206)} ${sc(114.8 + by - sb)} ${X(s, 200)} ${sc(112 + by - sb)} ${X(s, 194)} ${sc(111.8 + by - sb / 2)} C${X(s, 186)} ${sc(111.8 + by)} ${X(s, 177)} ${sc(115.8 + by)} ${X(s, 168)} ${sc(118.8 + by)} C${X(s, 166.4)} ${sc(118 + by)} ${X(s, 166)} ${sc(116 + by)} ${X(s, 167)} ${sc(114.5 + by)} Z`, SOB, { opacity: 0.8, transform: `rotate(${5 * s} ${X(s, 190)} 111)` })); // girada: o começo sobe, tira a cara de bravo
     // olhos: pequenos e apagados, só o contorno (sem íris, pupila nem cílios): ali não se aplica nada, não devem chamar atenção
     for (const s of LADOS) {
       const cai = 1.2 * V0, y = (v) => sc(v + cai), L = "#8C9499";
@@ -1756,6 +1810,7 @@ self.PD_CONTA3D = "boca-conta.js";
     svg.addEventListener("click", (ev) => {
       const m = svg.getScreenCTM(); if (!m || (ev.target.closest && ev.target.closest(".hof-pt"))) return;
       const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(m.inverse()), nome = regiaoEm(q.x, q.y);
+      if (svg.dataset.musc) { const g = document.elementsFromPoint(ev.clientX, ev.clientY).map((x) => x.closest && x.closest(".hm-m")).find(Boolean), i = g ? g.dataset.m : ""; for (const x of camM.querySelectorAll(".hm-m")) x.style.opacity = !i || x.dataset.m === i ? "" : ".42"; if (opts.aoMusculo) opts.aoMusculo(i ? { nome: MUSC[i][0], faz: MUSC[i][1], regiao: MUSC[i][2], x: sc(q.x), y: sc(q.y) } : null); return; }
       if (nome && (face.isPointInFill(q) || nome === "Pescoço" || ev.target.classList.contains("dc-reg"))) aoEscolher(nome, sc(q.x), sc(q.y));
     });
     for (const p of opts.marcas || []) {
@@ -1766,7 +1821,12 @@ self.PD_CONTA3D = "boca-conta.js";
       t.addEventListener("click", vai); t.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); vai(); } });
       svg.appendChild(t);
     }
-    box.appendChild(svg);
+    svg.musculos = (liga, jaPronto) => {
+      if (liga && !camM) { camM = camadaMusculos(id, contorno(e, ti), 7 * M0); camM.style.opacity = "0"; camM.style.transition = "opacity .45s ease"; lugarM.appendChild(camM); for (const x of camM.querySelectorAll(".hm-m")) x.style.transition = "opacity .25s"; if (!jaPronto) camM.getBoundingClientRect(); }
+      if (camM) { camM.style.opacity = liga ? "1" : "0"; camM.style.pointerEvents = liga ? "" : "none"; for (const x of camM.querySelectorAll(".hm-m")) x.style.opacity = ""; }
+      for (const x of sobr) { x.style.transition = "opacity .45s"; x.style.opacity = liga ? ".3" : ""; } if (liga) svg.dataset.musc = "1"; else delete svg.dataset.musc;
+    };
+    box.appendChild(svg); if (opts.musculos) svg.musculos(true, true);
     return svg;
   }
 

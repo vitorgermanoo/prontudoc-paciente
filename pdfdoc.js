@@ -204,19 +204,19 @@
 
   /* ---------------- textos do documento (português, inglês, espanhol) ---------------- */
   const L = {
-    "pt-BR": { receita: "Receituário", controle: "Receituário de controle especial", via1: "1ª via · Farmácia", via2: "2ª via · Paciente", paciente: "Paciente", endereco: "Endereço",
+    "pt-BR": { receita: "Receituário", controle: "Receituário de controle especial", via1: "1ª via · Farmácia", via2: "2ª via · Paciente", paciente: "Paciente", endereco: "Endereço", nvia: "#ª via", com: { paciente: "Paciente", farmacia: "Farmácia", prontuario: "Prontuário" }, vale: (n) => `Vale ${n} dias a partir da data`, idade: "Idade", sexo: "Sexo", cpf: "CPF ou passaporte", orient: "Orientações",
       emitente: "Identificação do emitente", nome: "Nome", cro: "CRO", registro: "Registro", cidade: "Cidade", uf: "UF", telefone: "Telefone", carimbo: "Carimbo", assinatura: "Assinatura",
       comprador: "Identificação do comprador", fornecedor: "Identificação do fornecedor", ident: "Identidade", orgao: "Órgão emissor", farmaceutico: "Assinatura do farmacêutico", data: "Data", prioridade: "Prioridade",
       vias: { oral: "Uso oral", sublingual: "Uso sublingual", topico: "Uso tópico", bochecho: "Uso tópico · bochecho", im: "Uso intramuscular", nasal: "Uso nasal" },
       prof: { "Dr.": "Cirurgião-dentista", "Dra.": "Cirurgiã-dentista", "": "Cirurgião-dentista" },
       meses: ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"] },
-    "en-US": { receita: "Prescription", controle: "Controlled substance prescription", via1: "Copy 1 · Pharmacy", via2: "Copy 2 · Patient", paciente: "Patient", endereco: "Address",
+    "en-US": { receita: "Prescription", controle: "Controlled substance prescription", via1: "Copy 1 · Pharmacy", via2: "Copy 2 · Patient", paciente: "Patient", endereco: "Address", nvia: "Copy #", com: { paciente: "Patient", farmacia: "Pharmacy", prontuario: "Chart" }, vale: (n) => `Valid for ${n} days from the date`, idade: "Age", sexo: "Sex", cpf: "CPF or passport", orient: "Instructions",
       emitente: "Prescriber", nome: "Name", cro: "License", registro: "License", cidade: "City", uf: "State", telefone: "Phone", carimbo: "Stamp", assinatura: "Signature",
       comprador: "Buyer", fornecedor: "Dispenser", ident: "ID number", orgao: "Issued by", farmaceutico: "Pharmacist signature", data: "Date", prioridade: "Priority",
       vias: { oral: "Oral use", sublingual: "Sublingual use", topico: "Topical use", bochecho: "Topical use · mouth rinse", im: "Intramuscular use", nasal: "Nasal use" },
       prof: { "Dr.": "Dentist", "Dra.": "Dentist", "": "Dentist" },
       meses: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] },
-    "es-ES": { receita: "Receta", controle: "Receta de control especial", via1: "1.ª copia · Farmacia", via2: "2.ª copia · Paciente", paciente: "Paciente", endereco: "Dirección",
+    "es-ES": { receita: "Receta", controle: "Receta de control especial", via1: "1.ª copia · Farmacia", via2: "2.ª copia · Paciente", paciente: "Paciente", endereco: "Dirección", nvia: "#.ª copia", com: { paciente: "Paciente", farmacia: "Farmacia", prontuario: "Historia clínica" }, vale: (n) => `Vale ${n} días desde la fecha`, idade: "Edad", sexo: "Sexo", cpf: "CPF o pasaporte", orient: "Indicaciones",
       emitente: "Identificación del prescriptor", nome: "Nombre", cro: "Colegiado", registro: "N.º de colegiado", cidade: "Ciudad", uf: "Provincia", telefone: "Teléfono", carimbo: "Sello", assinatura: "Firma",
       comprador: "Identificación del comprador", fornecedor: "Identificación del dispensador", ident: "Documento", orgao: "Expedido por", farmaceutico: "Firma del farmacéutico", data: "Fecha", prioridade: "Prioridad",
       vias: { oral: "Uso oral", sublingual: "Uso sublingual", topico: "Uso tópico", bochecho: "Uso tópico · enjuague", im: "Uso intramuscular", nasal: "Uso nasal" },
@@ -323,6 +323,11 @@
     let y = y0, n = 0;
     grupos.forEach((g, gi) => {
       if (gi) y += 1.5 * s;
+      if (g.orient) { // R9.99: orientações da condição do próprio dentista, depois dos remédios
+        if (desenhar) TAG(f, ML, y, t.orient, T);
+        y += 5.2 + 5.6 * s; for (const ln of wrap(g.orient, "F1", posZ, CW)) { if (desenhar && ln.s) f.text(ML, y, ln.s, { size: posZ, color: T.texto }); y += lh; }
+        return;
+      }
       if (desenhar) TAG(f, ML, y, t.vias[g.via] || g.via, T);
       y += 5.2 + 5.6 * s;
       for (const it of g.itens) {
@@ -349,6 +354,7 @@
   }
   /**
    * Receita em 1 folha A4. d = { marca, nome, profissao, registro, cro:{sigla,numero,uf}, cidade, paciente, endereco, controle, itens:[{via,med,qtd,pos}], data, lang }
+   * R9.99: antibiotico (receituário comum com idade e sexo), via: { n, com } (uma folha por via), dias (validade), idade, sexo, cpf, orient.
    * Se o texto não couber, diminui letra e espaços (até 60%). Devolve { folha, escala }.
    */
   function receita(d) {
@@ -358,7 +364,10 @@
     // título (+ vias do controle especial)
     y += 9;
     f.text(ML, y, (d.controle ? t.controle : t.receita).toUpperCase(), { bold: true, size: 10.5, cs: 0.55, color: T.destTxt });
-    if (d.controle) {
+    if (d.via) {
+      const v = `${t.nvia.replace("#", d.via.n)} · ${t.com[d.via.com] || ""}`, w = tw(v, "F2", 8.5, 0) + 9; f.rect(XR - w, y - 4.6, w, 6.6, { r: 3.3, stroke: T.destTxt, lw: 0.4 }); f.text(XR - w + 4.5, y - 0.2, v, { bold: true, size: 8.5, color: T.texto });
+      if (d.dias) f.text(XR - w - 3, y - 0.2, t.vale(d.dias), { size: 8, color: T.suave, align: "R" });
+    } else if (d.controle) {
       let x = XR;
       for (const v of [t.via2, t.via1]) { const w = tw(v, "F1", 8, 0) + 10; x -= w; f.rect(x, y - 4.4, w, 6.2, { r: 3.1, stroke: T.linha, lw: 0.3 }); f.rect(x + 2.3, y - 2.6, 2.6, 2.6, { r: 0.5, stroke: T.suave, lw: 0.3 }); f.text(x + 6.6, y - 0.4, v, { size: 8, color: T.texto }); x -= 2.5; }
     }
@@ -377,7 +386,7 @@
       y += h + 3.5;
     }
     // paciente
-    const ph = d.controle ? 22 : 15.5;
+    const ph = d.controle ? (d.via ? 28 : 22) : d.antibiotico ? 22 : 15.5;
     f.rect(ML, y, CW, ph, { r: 3, fill: T.tinta });
     LABEL(f, ML + 5, y + 5.2, t.paciente, T, { color: T.destTxt });
     const pac = nomeBonito(d.paciente);
@@ -388,6 +397,10 @@
       if (end) f.text(ML + 5 + ew + 1.6, y + 18, end, { size: fit(end, "F1", 9, CW - ew - 12, 6.5), color: T.texto });
       else f.line(ML + 5 + ew + 1.6, y + 18.4, XR - 5, y + 18.4, { color: T.linha, lw: 0.3 });
     }
+    // dado que falta vira linha para escrever à mão
+    const campo = (x, x1, yy, k, v) => { const w = f.text(x, yy, k + ":", { size: 8.5, color: T.suave }) + 1.6, s = clean(v).trim(); if (s) f.text(x + w, yy, s, { size: fit(s, "F1", 9, x1 - x - w, 6.5), color: T.texto }); else f.line(x + w, yy + 0.4, x1, yy + 0.4, { color: T.linha, lw: 0.3 }); };
+    if (d.controle && d.via) campo(ML + 5, ML + CW * 0.6, y + 24, t.cpf, d.cpf);
+    if (d.antibiotico && !d.controle) { campo(ML + 5, ML + CW * 0.35, y + 18, t.idade, d.idade); campo(ML + CW * 0.4, ML + CW * 0.75, y + 18, t.sexo, d.sexo); }
     y += ph + 8;
     // pé: rodapé, comprador/fornecedor (controle) e assinatura + carimbo
     const yRod = rodape(f, d, T);
@@ -415,7 +428,7 @@
     } else ySig = yRod - 16;
     // corpo: cabe entre o paciente e a faixa da assinatura. 1º diminui letra e espaços até 72%; se ainda não couber, a faixa da
     // assinatura fica compacta e a letra pode descer mais (receita enorme). Nunca passa para uma segunda folha.
-    const grupos = agrupar(d.itens), cabe = (s, c) => corpoReceita(f, grupos, T, y, s, l, false) <= ySig - (c ? ALTO_SIG.compacto : ALTO_SIG.normal);
+    const grupos = agrupar(d.itens).concat(clean(d.orient).trim() ? [{ orient: clean(d.orient).trim() }] : []), cabe = (s, c) => corpoReceita(f, grupos, T, y, s, l, false) <= ySig - (c ? ALTO_SIG.compacto : ALTO_SIG.normal);
     let s = 1, compacto = false;
     while (s > 0.72 && !cabe(s, false)) s -= 0.04;
     if (!cabe(s, false)) { compacto = true; s = 1; while (s > 0.4 && !cabe(s, true)) s -= 0.03; }
@@ -480,8 +493,10 @@
     const tit = (s, z) => { if (y + 13 > lim) nova(); y += 2.6; par(s, z, z * 0.5, { bold: true }); };
     nova(); par(d.titulo, 14, 6.4, { bold: true }); y += 1; for (const s of d.linhas || []) par(s, 9.5, 4.7);
     for (const s of d.itens) { tit(s.t, 10.5); for (const p of s.p || []) { par(p, 9.5, 4.6); y += 0.8; } for (const x of s.l || []) par(x, 9.5, 4.6, { rec: 5, ponto: true }); for (const g of s.g || []) { tit(g.t, 9.5); for (const x of g.l) par(x, 9.5, 4.6, { rec: 5, ponto: true }); } }
-    if (y + 46 > lim) nova(); y += 8; f.text(ML, y, [clean(d.cidade).trim(), dataLonga(d.data, "pt-BR")].filter(Boolean).join(", ") + ".", { size: 9.5, color: T.texto }); y += 5;
-    [].concat(d.assina).forEach((q, i) => { const x = ML + i * 90; f.rect(x, y, 84, 26, { r: 3, stroke: T.linha, lw: 0.35, dash: [1.4, 1.1] }); f.text(x + 42, y + 14, "Coloque aqui o selo do gov.br", { size: 8, color: T.suave, align: "C" }); f.text(x, y + 31, clean(q), { bold: true, size: fit(clean(q), "F2", 9.5, 84, 6), color: T.texto }); });
+    // R9.99: assinado dentro do Prontudoc: no lugar dos selos, a folha de assinatura. d.folha = { blocos: [{ t, l }], fim: [linhas] }
+    if (d.folha) { nova(); par("Folha de assinatura", 14, 6.4, { bold: true }); y += 1; for (const b of d.folha.blocos) { tit(b.t, 10.5); for (const x of b.l) par(x, 9.5, 4.9); y += 2; } y += 3; for (const x of d.folha.fim) { par(x, 8.5, 4.2); y += 1.2; } }
+    else { if (y + 46 > lim) nova(); y += 8; f.text(ML, y, [clean(d.cidade).trim(), dataLonga(d.data, "pt-BR")].filter(Boolean).join(", ") + ".", { size: 9.5, color: T.texto }); y += 5; }
+    if (!d.folha) [].concat(d.assina).forEach((q, i) => { const x = ML + i * 90; f.rect(x, y, 84, 26, { r: 3, stroke: T.linha, lw: 0.35, dash: [1.4, 1.1] }); f.text(x + 42, y + 14, "Coloque aqui o selo do gov.br", { size: 8, color: T.suave, align: "C" }); f.text(x, y + 31, clean(q), { bold: true, size: fit(clean(q), "F2", 9.5, 84, 6), color: T.texto }); });
     fs.forEach((x, i) => x.text(PAGE.w / 2, PAGE.h - 19, "Código do documento: " + d.codigo + " · folha " + (i + 1) + " de " + fs.length, { size: 7.5, color: T.suave, align: "C" }));
     return fs;
   }

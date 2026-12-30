@@ -1,15 +1,16 @@
-// Prontudoc R9.74 · abre o site público de uma clínica. Endereços: /nome-da-clinica (pelo 404.html) e clinica.html?c=nome. Páginas extras: #/nome-da-pagina
+// Prontudoc R9.99 · abre o site público de uma clínica. Endereços: /nome-da-clinica (pelo 404.html) e clinica.html?c=nome. Páginas extras: #/nome-da-pagina
 (function () {
   "use strict";
   const S = window.PDSite, raiz = new URL("./", document.currentScript.src).href, SB = "https://ysztktjvkdbskpsosfjp.supabase.co", slug = new URLSearchParams(location.search).get("c") || location.pathname.replace(/\/+$/, "").split("/").pop();
   const cx = document.createElement("div"); document.body.prepend(cx); let D = null;
   const pagina = () => (/^#\/([a-z0-9-]{1,40})$/.exec(location.hash) || ["", ""])[1];
   const aviso = (t) => { document.title = "Página não encontrada"; const b = document.createElement("div"); b.className = "sc-aviso"; b.textContent = t; cx.replaceChildren(b); };
-  /** Marcar e área do paciente numa janela por cima do site: a pessoa não sai da página da clínica. */
+  /** Marcar abre numa janela por cima do site. "Veja seu tratamento" é uma página inteira, a desta clínica (agendar.html?c=nome#area). */
   function abrir(qual) {
-    const j = document.createElement("dialog"), t = document.createElement("div"), x = document.createElement("button"), f = document.createElement("iframe"); j.className = "sc-jan"; t.className = "sc-jan-t"; t.textContent = qual === "area" ? "Área do paciente" : "Marcar consulta"; f.title = t.textContent;
+    if (qual === "area") return location.assign(raiz + "agendar.html?c=" + encodeURIComponent(slug) + "#area");
+    const j = document.createElement("dialog"), t = document.createElement("div"), x = document.createElement("button"), f = document.createElement("iframe"); j.className = "sc-jan"; t.className = "sc-jan-t"; t.textContent = "Marcar consulta"; f.title = t.textContent;
     x.type = "button"; x.setAttribute("aria-label", "Fechar"); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'; x.onclick = () => j.close(); t.appendChild(x);
-    f.src = raiz + "agendar.html?c=" + encodeURIComponent(slug) + "&site=1" + (qual ? "#" + qual : ""); j.append(t, f); j.addEventListener("close", () => { j.remove(); document.documentElement.style.overflow = ""; if (qual !== "area") carrega().catch(() => {}); }); // marcou: os próximos horários mudam
+    f.src = raiz + "agendar.html?c=" + encodeURIComponent(slug) + "&site=1"; j.append(t, f); j.addEventListener("close", () => { j.remove(); document.documentElement.style.overflow = ""; carrega().catch(() => {}); }); // marcou: os próximos horários mudam
     document.body.appendChild(j); document.documentElement.style.overflow = "hidden"; j.showModal();
   }
   const ir = (p) => { const h = p ? "#/" + p : ""; if (location.hash !== h) history.pushState(null, "", h || location.pathname + location.search); desenha(); scrollTo(0, 0); };

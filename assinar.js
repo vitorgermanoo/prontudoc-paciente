@@ -1,5 +1,5 @@
 // Prontudoc R9.41 · o paciente assina pelo gov.br. Aqui ele lê o documento, vai ao site do governo e devolve o arquivo assinado, embaralhado com a chave
-// que veio no link, depois do "#" (o servidor não recebe a chave). Esta página nunca pede CPF nem senha: o login é só no site do governo.
+// que veio no link, depois do "#" (o servidor não recebe a chave). No caminho do gov.br, esta página não pede CPF nem senha: o login é só no site do governo.
 (() => {
   "use strict";
   const SB = "https://ysztktjvkdbskpsosfjp.supabase.co/rest/v1/rpc/", CHAVE = "sb_publishable_ugt0DI2qNcGS5-FXU29JZA_gRAC1Qrx"; // chave pública, a mesma da extensão
@@ -13,7 +13,7 @@
     if (!r.ok) throw new Error("Não deu certo agora. Tente de novo em alguns minutos."); return r.json();
   }
   let marca = null, D = null; try { D = JSON.parse(new TextDecoder().decode(de64(/[#&]s=([\w-]+)/.exec(location.hash)[1]))); if (!/^[\w-]{20,}$/.test(D.t) || de64(D.k).length !== 32) D = null; } catch (e) { D = null; }
-  if (/^#demo/.test(location.hash)) { D = { ...PDMarca.exemplo }; if (location.hash === "#demo=a") try { D.x = JSON.parse(sessionStorage.getItem("pd.texto.demo")) || D.x; } catch (e) { /* fica o orçamento */ } }
+  if (/^#(demo|aqui-demo)/.test(location.hash)) { D = { ...PDMarca.exemplo }; if (location.hash === "#aqui-demo") D.a = 1; if (location.hash === "#demo=a") try { D.x = JSON.parse(sessionStorage.getItem("pd.texto.demo")) || D.x; } catch (e) { /* fica o orçamento */ } }
   function cores(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || "")) hex = "#4A5560"; let c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -96,6 +96,8 @@
     inicio();
   }
   (async () => {
+    // R9.99: assinar aqui mesmo (D.a) e conferir pelo código (#conferir) ficam em assinar-aqui.js
+    if ((D && D.a) || (!D && location.hash === "#conferir")) return PDAqui({ D, rpc, el, fim, papel, cores, abre: async (doc) => { const u = de64(doc); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, await chave("decrypt"), u.slice(12)))); } });
     if (!D) return fim("Link incompleto", "Abra o link inteiro que o consultório mandou pelo WhatsApp."); cores(D.cor);
     if (D.demo) return pagina(new TextEncoder().encode("%PDF-1.4"), D.m, D.x);
     if (!(window.crypto && crypto.subtle)) return fim("Abra em outro navegador", "Este navegador não tem a proteção necessária. Abra o link no Chrome ou no Safari.");

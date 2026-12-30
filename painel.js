@@ -226,7 +226,7 @@
   // Especialidades do CFO usadas no consultório + clínico geral. "k": o que lança no odontograma (chaves do odontograma.js).
   const ESPECIALIDADES = [
     { id: "geral", nome: "Clínica geral", k: ["R", "GI", "SE", "C", "E", "T", "X", "F", "CAP", "CDV"] }, // tudo o básico; implante não
-    { id: "avaliador", nome: "Dentista avaliador", k: [] }, // R9.61: avalia e lança para todos; não é especialidade do CFO: não sai em documento nem no site
+    { id: "avaliador", nome: "Avaliador", k: [] }, // R9.61: avalia e lança para todos; não é especialidade do CFO: não sai em documento nem no site
     { id: "dentistica", nome: "Dentística", k: ["R", "GI", "SE", "F", "CAP", "CDV"] },
     { id: "protese", nome: "Prótese", k: ["C", "F"] }, // + placa de bruxismo, PPR e PT nos extras
     { id: "perio", nome: "Periodontia", k: ["GP", "GE", "ENX"] }, // + raspagem nos extras
@@ -294,7 +294,7 @@
   /** Especialidades de quem está usando: a pessoa da equipe (dentista) ou, no administrador, o texto do perfil. */
   async function espAtual() {
     const p = await quemUsa(); if (p) return p.funcao === "dent" ? (p.esp || []).slice() : [];
-    const t = semAc(((await get("perfil")) || {}).especialidade); if (!t) return [];
+    const pf = (await get("perfil")) || {}, t = semAc(pf.especialidade); if ((pf.esp || []).length) return pf.esp.slice(); if (!t) return []; // R9.99: as que ele marcou na primeira configuração
     return ESPECIALIDADES.filter((e) => { const w = semAc(e.nome).split(/[ (]/)[0]; return w.length > 3 && t.includes(w.slice(0, 6)); }).map((e) => e.id);
   }
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
@@ -311,7 +311,7 @@
     async gravar(tipo, lista) { try { if (lista) localStorage.setItem(atalhos.chave(tipo), lista.join(",")); else localStorage.removeItem(atalhos.chave(tipo)); await chrome.storage.local.set({ [atalhos.longe(tipo)]: lista || [] }); } catch (e) { /* sem storage */ } },
     async carregar() { try { for (const tipo of ["dente", "extra"]) { const k = atalhos.longe(tipo), v = (await chrome.storage.local.get(k))[k], c = atalhos.chave(tipo), aqui = lsGet(c); if (Array.isArray(v)) { if (v.length) localStorage.setItem(c, v.join(",")); else localStorage.removeItem(c); } else if (aqui) await chrome.storage.local.set({ [k]: aqui.split(",").filter(Boolean) }); } } catch (e) { /* sem storage */ } },
   };
-  const brl = (v) => "R$ " + (Number.isInteger(v) ? v.toLocaleString("pt-BR") : v.toFixed(2).replace(".", ","));
+  const brl = (v) => "R$ " + v.toLocaleString("pt-BR", Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // R9.10: senha de cada pessoa (qualquer texto, não só 4 números). Guardada como SHA-256 com sal ("s1:sal:hash"), nunca o texto;
   // senhas antigas de 4 números (texto puro) continuam valendo até a pessoa trocar.
   const hex = (b) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -414,42 +414,6 @@
     const base = pl.valor != null && st.plano && st.plano.id === p.id ? pl.valor : p.mes, valor = vale ? menos(base, 1) : base;
     return { valor, dia, hoje, ano: x && !x.ate ? menos(base === p.mes ? p.ano : base * 10, 12) : base === p.mes ? p.ano : base * 10, ...(vale && x.ate ? { depois: base, descontoAte: new Date(x.ate).toLocaleDateString("sv") } : {}) };
   }
-  /** Na mesma janela: o plano de um lado, como pagar do outro e um botão só. O pagamento é na página do Asaas. */
-  async function assinarNoCartao(bx, p, fecha, forma = "mes") {
-    const S = root.SMAssinatura, pl = (await get("pd.plano")) || {}, st = await status(), resto = [...bx.children], tela = h("div"), hd = h("div", "pp-h"), pg = h("div", "pp-pg"), re = h("div", "pp-res"), f = h("form", "pp-fz"), ops = h("div", "pp-fz"), hj = h("p", "pp-hoje"), msg = h("p", "pp-e"), ir = h("button", "pp-btn", "Ir para o pagamento"), pe = h("p", "pp-pe");
-    let r = previa(p, pl, st), quer = false;
-    const vo = h("button", "pp-vol"), x = h("button", "pp-x", "×"), tt = h("div"); vo.type = x.type = "button"; vo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg>'; vo.setAttribute("aria-label", "Voltar"); x.setAttribute("aria-label", "Fechar"); x.onclick = fecha; vo.onclick = () => { tela.replaceWith(...resto); bx.scrollTop = 0; };
-    tt.append(h("b", "", "Assinar")); hd.append(vo, tt, x); re.innerHTML = selo(p.id); const ul = h("ul"); for (const i of p.tem.slice(0, 5)) ul.appendChild(h("li", "", i)); re.append(h("h2", "", "Plano " + p.nome), h("p", "", p.para), ul);
-    ops.setAttribute("role", "radiogroup"); ops.setAttribute("aria-label", "Como pagar"); f.noValidate = true; ir.type = "submit"; msg.setAttribute("role", "alert"); hj.setAttribute("aria-live", "polite");
-    const op = {}; for (const [k, t] of [["mes", "Mensal"], ["ano", "Anual no cartão"], ["pix", "Anual no Pix"]]) { const b = h("button", "pp-op"), l = h("span", "", t), v = h("strong"); b.type = "button"; b.setAttribute("role", "radio"); l.append(h("small")); b.append(l, v); b.onclick = () => { forma = k; pinta(); }; op[k] = b; ops.append(b); }
-    const pinta = () => {
-      const poe = (k, sub, v, dep) => { const b = op[k]; b.setAttribute("aria-checked", String(k === forma)); b.querySelector("span small").textContent = sub; b.querySelector("strong").replaceChildren(v, ...(dep ? [h("small", "", dep)] : [])); };
-      poe("mes", "No cartão. Cancele quando quiser.", brl(r.valor), "por mês"); poe("ano", "2 meses grátis", "12x " + brl(Math.ceil((r.ano * 100) / 12) / 100), brl(r.ano) + " no total"); poe("pix", "2 meses grátis", brl(r.ano), "uma vez");
-      const dia = r.dia.split("-").reverse().join("/");
-      hj.textContent = quer ? "As assinaturas abrem no lançamento. Toque em Quero assinar e a nossa equipe avisa você. O seu acesso continua igual." : forma !== "mes" ? (r.hoje ? "Você paga hoje e usa por um ano. Não renova sozinho." : "Você paga hoje. O ano começa em " + dia + ", quando acaba o que você já tem.") : r.hoje ? "Hoje: " + brl(r.valor) + ". Depois, todo mês, até você cancelar." : "Hoje: R$ 0. A primeira cobrança é em " + dia + ".";
-      if (!quer && forma === "mes" && r.depois) hj.append(" ", h("span", "", "Depois de " + r.descontoAte.split("-").reverse().join("/") + ": " + brl(r.depois) + " por mês."));
-      ir.textContent = quer ? "Quero assinar" : "Ir para o pagamento"; pe.textContent = quer ? "" : "Pagamento seguro pelo Asaas. O Prontudoc não vê o número do cartão."; ops.hidden = quer;
-    };
-    f.append(ops, hj, msg, ir, pe); pg.append(re, f); tela.append(hd, pg); bx.replaceChildren(tela); bx.scrollTop = 0; pinta(); vo.focus();
-    try { await chrome.storage.local.set({ "pd.plano": Object.assign({}, await get("pd.plano"), { escolha: p.id }) }); } catch (e) { /* fora da extensão */ }
-    const ja = async () => { await S.sincronizar(true).catch(() => {}); if (!bx.isConnected) return; fecha(); painel(); };
-    /** Troca o valor da tela pelo do servidor. true = mudou */
-    const doServidor = (y) => { const n = Object.assign({}, r, { valor: forma === "mes" || y.st === "dados" ? y.valor : r.valor, dia: y.dia, hoje: y.hoje, ano: y.ano || (forma !== "mes" ? y.valor : r.ano) }); if (y.st === "dados") { delete n.depois; delete n.descontoAte; if (y.depois) Object.assign(n, { depois: y.depois, descontoAte: y.descontoAte }); } const mudou = n.valor !== r.valor || n.ano !== r.ano || n.hoje !== r.hoje; r = n; pinta(); return mudou; };
-    S.cartao({ acao: "assinar", plano: p.id }).then((y) => { if (!tela.isConnected || ir.disabled || !f.contains(ir)) return; if (y.ativa || y.anual) return ja(); if (!y.ligado) { quer = true; return pinta(); } doServidor(y); }).catch(() => {});
-    f.onsubmit = async (e) => {
-      e.preventDefault(); if (ir.disabled) return; msg.textContent = ""; ir.disabled = true;
-      if (quer) { try { await S.recado("Quero assinar o plano " + p.nome + "."); hj.textContent = "Pedido enviado. A nossa equipe vai chamar você."; ir.remove(); } catch (y) { ir.disabled = false; msg.textContent = (y && y.message) || "Não deu certo agora. Tente de novo."; } return; }
-      // a aba abre já no toque: depois de esperar o servidor, o Safari bloqueia
-      const w = root.open("", "_blank"); ir.textContent = "Abrindo o pagamento"; for (const b of ops.children) b.disabled = true; const solta = () => { ir.disabled = false; for (const b of ops.children) b.disabled = false; };
-      try {
-        const y = await S.cartao({ acao: "assinar", plano: p.id, forma, ir: true });
-        if (y.ativa || y.anual) { if (w) w.close(); return ja(); } if (!y.ligado) { if (w) w.close(); quer = true; solta(); return pinta(); } if (y.st !== "ir") throw new Error(y.erro);
-        if (doServidor(y)) { if (w) w.close(); solta(); msg.textContent = "O valor foi atualizado. Confira e toque de novo."; return; }
-        const vai = h("a", "pp-btn", "Ir para o pagamento"); vai.href = y.link; vai.target = "_blank"; vai.rel = "noopener"; ir.replaceWith(vai); ops.remove(); hj.textContent = "O pagamento abre em outra aba."; S.espera(f, hj, vai, () => { fecha(); painel(); });
-        if (w) { try { w.opener = null; w.location.replace(y.link); vai.onclick(); } catch (z) { w.close(); } }
-      } catch (y) { if (w) w.close(); solta(); pinta(); msg.textContent = (y && y.message) || "Não deu certo agora. Tente de novo."; }
-    };
-  }
   /** R9.84 · trocar de plano com a assinatura ativa: mostra o novo valor e o dia, e confirma ali mesmo. */
   async function trocarPlano(b, p, fecha) {
     const S = root.SMAssinatura, txt = b.textContent, no = b.parentNode; b.disabled = true; const erro = (e) => { b.disabled = false; b.textContent = txt; no.querySelectorAll(".pp-e").forEach((x) => x.remove()); const m = h("p", "pp-e", (e && e.message) || "Não deu certo agora. Tente de novo."); m.setAttribute("role", "alert"); b.after(m); };
@@ -464,6 +428,9 @@
   async function painel(o) {
     // R9.92: a assinatura mora na Central; nas telas de dentro dela, a janela abre na própria Central
     if (!root.SMAssinatura) { try { if (root.top !== root && root.top.SMAssinatura) return root.top.SMPlanos.painel(o); } catch (e) { /* outra origem */ } }
+    // R9.99: quem é da equipe não assina, não troca e não cancela. No aparelho da clínica, abre "Quem está usando?" para o administrador entrar (com a senha dele, se tiver)
+    const longe = localStorage.getItem("pd.vivo.papel") === "membro";
+    if (longe || (root.SMClin && (await root.SMClin.usuarioAtual()))) { if (root.SMClin) root.SMClin.toast("Quem cuida do plano é o administrador da clínica."); if (!longe && root.SMTrocaUsuario) root.SMTrocaUsuario(); return; }
     estilo(); const st = await status(), pl = (await get("pd.plano")) || {}, ct = pl.cartao, ca = ct && ct.ativa ? ct : null, meu = ca ? planoDe(ca.plano) || planoDe("equipe") : st.fase === "ativo" ? st.plano : null;
     const bg = h("div", "pp-bg"), bx = h("div", "pp-box"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true"); bx.setAttribute("aria-label", meu ? "Meu plano" : "Escolha o seu plano");
     const fecha = () => { bg.remove(); removeEventListener("keydown", esc); }, esc = (e) => { if (e.key === "Escape") fecha(); }, denovo = () => { fecha(); painel(); };
@@ -472,7 +439,7 @@
     const d = pl.desconto && (!pl.desconto.ate || pl.desconto.ate > Date.now()) ? pl.desconto : null; // R9.49
     if (d && !st.vitalicio) { const av = h("p", "pp-todos pp-desc"); av.append(h("b", "", "Você tem " + (d.tipo === "pct" ? String(d.v).replace(".", ",") + "%" : brl(d.v)) + " de desconto"), d.ate ? " até " + dataBR(d.ate) + "." : " no seu plano."); av.style.margin = "0 0 14px"; bx.append(av); }
     let ano = false; const precos = [], preco = () => { for (const [v, p] of precos) v.replaceChildren(brl(ano ? p.ano / 12 : p.mes), h("small", "", " /mês"), h("em", "", ano ? brl(p.ano) + " por ano, em até 12x" : "ou " + brl(p.ano / 12) + " por mês no anual")); };
-    const abre = (p) => (!root.SMAssinatura ? root.open("gtos.html", "_blank") : assinarNoCartao(bx, p, fecha, ano ? "ano" : "mes"));
+    const abre = (p) => (!root.SMAssinatura ? root.open("gtos.html", "_blank") : root.SMPagar.abrir(bx, p, fecha, ano ? "ano" : "mes")); // R9.99: src/shared/pagar-plano.js
     const itens = (l) => { const u = h("ul"); for (const i of l) u.appendChild(h("li", "", i)); return u; };
     const grade = (l) => {
       const g = h("div", "pp-grid" + (l.length === 2 ? " dois" : l.length === 1 ? " um" : "")), dest = meu ? null : st.escolha ? st.escolha.id : "equipe";
@@ -499,11 +466,13 @@
     }
     bx.append(h("p", "pp-nota", AVISO), h("p", "pp-nota", "Ver, imprimir e exportar os seus prontuários é sempre liberado, com ou sem plano. Dúvidas: contato.prontudoc@gmail.com."));
     const fim = ca && blocoCancelar(ca, denovo); if (fim) bx.append(fim);
-    preco(); bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg) fecha(); }; addEventListener("keydown", esc); document.body.appendChild(bg); x.focus(); if (fim && o && o.cancelar) fim.firstChild.click();
+    preco(); bg.appendChild(bx); bg.onclick = (e) => { if (e.target === bg && !bx.querySelector(".pgp-esp")) fecha(); }; /* esperando o pagamento, um toque fora não fecha */ addEventListener("keydown", esc); document.body.appendChild(bg); x.focus(); if (fim && o && o.cancelar) fim.firstChild.click();
+    if (o && o.pagar && !ca) root.SMPagar.abrir(bx, planoDe(o.pagar.plano), fecha, o.pagar.forma, o.pagar); // R9.99: voltou do Asaas
   }
   /** Agradecimento quando a assinatura entra (selo grande, confete curto). */
   async function celebrar() {
     estilo(); const st = await status(); if (st.fase !== "ativo") return;
+    if (document.querySelector(".pgp")) { const p = (await get("pd.plano")) || {}; delete p.celebrar; return chrome.storage.local.set({ "pd.plano": p }); } // R9.99: a tela de assinar já está dizendo que deu certo
     const bg = h("div", "pp-obg"), bx = h("div", "pp-obox"); bx.setAttribute("role", "dialog"); bx.setAttribute("aria-modal", "true");
     bx.innerHTML = selo(st.plano.id, "pp-big"); bx.append(h("h2", "", "Obrigado por confiar no Prontudoc!"), h("p", "", "O seu plano " + st.plano.nome + " está ativo. Bom trabalho e ótimos atendimentos."));
     const ok = h("button", "pp-btn", "Começar"); ok.type = "button"; bx.appendChild(ok);
@@ -1119,7 +1088,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
   /** Botões de escolha única; .valor() devolve o escolhido. */
   const escolha = (ops, v, ao) => { let at = v; const e = h("div.seg", { role: "radiogroup" }); const pinta = () => e.replaceChildren(...ops.map(([id, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(id === at), onclick: () => { at = id; pinta(); e.querySelector("[aria-checked=true]").focus(); if (ao) ao(at); } }, t))); pinta(); e.valor = () => at; return e; };
   /** "1.234,56" ou "1234.56" → 1234.56; NaN se não for número. */
-  const num = (t) => { t = String(t).replace(/[R$\s]/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); return t === "" ? NaN : Number(t); };
+  const num = (t) => { t = String(t).replace(/[R$\s]/g, ""); t = t.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."); return t === "" ? NaN : Number(t); }; // "1.500" é mil e quinhentos
   const pedeNum = (el, rot, min = 0.01, max = 9999999) => { const n = num(el.value); if (!(n >= min && n <= max)) { el.focus(); throw new Error(rot + ": confira o número."); } return Math.round(n * 100) / 100; };
   const pedeData = (el) => { if (!/^20\d\d-\d\d-\d\d$/.test(el.value)) { el.focus(); throw new Error("Escolha a data."); } return el.value; };
   const csv = (nome, linhas) => { const c = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }, a = h("a", { href: URL.createObjectURL(new Blob(["\ufeff" + linhas.map((l) => l.map(c).join(";")).join("\r\n")], { type: "text/csv" })), download: nome + ".csv" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); };
@@ -1359,7 +1328,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
   function fCupom() {
     janela("Novo cupom", (cp) => {
       const cod = inp("", { maxlength: 24, placeholder: "SORRISO30", autocapitalize: "characters", autocomplete: "off" }), v = inp("30", { inputmode: "numeric" }), m = sel([["1", "1 mês"], ["2", "2 meses"], ["3", "3 meses"], ["6", "6 meses"], ["12", "1 ano"], ["0", "Sem prazo"]], "3"), lim = inp("", { inputmode: "numeric", placeholder: "Sem limite" }), val = inp("", { type: "date", min: hoje }), cv = campo("Quantos dias", v), cm = campo("Por quanto tempo", m), pinta = () => { const g = tp.valor() === "gratis"; cv.firstChild.textContent = g ? "Quantos dias" : "Desconto (%)"; cm.hidden = g; }, tp = escolha([["gratis", "Dias grátis"], ["pct", "Desconto"]], "gratis", pinta); pinta();
-      cp.append(campo("Código", cod, "Só letras, números e traço."), tp, h("div.par", cv, cm), h("div.par", campo("Quantas clínicas podem usar", lim), campo("Vale até (opcional)", val)));
+      cp.append(campo("Código", cod, "Só letras, números e traço."), tp, h("div.par", cv, cm), h("p.nota", "O uso conta quando a clínica paga ou começa o teste. No anual, o desconto vale só pelos meses escolhidos."), h("div.par", campo("Quantas clínicas podem usar", lim), campo("Vale até (opcional)", val)));
       return { rot: "Criar cupom", fn: async () => { const c = semAc(cod.value).toUpperCase().trim(), g = tp.valor() === "gratis"; if (!/^[A-Z0-9-]{3,24}$/.test(c)) { cod.focus(); throw new Error("O código precisa ter de 3 a 24 letras ou números, sem espaço."); } if (D.cupons.some((k) => k.codigo === c)) { cod.focus(); throw new Error("Já existe um cupom com esse código."); } const o = { codigo: c, tipo: tp.valor(), valor: Math.trunc(pedeNum(v, g ? "Dias" : "Desconto", 1, g ? 365 : 100)), meses: g || m.value === "0" ? null : Number(m.value), limite: lim.value.trim() ? Math.trunc(pedeNum(lim, "Limite", 1, 100000)) : null, validade: val.value ? pedeData(val) : null }; if (exemplo) D.cupons.unshift(Object.assign({ usos: 0, ativo: true }, o)); else await rest("dono_cupons", "POST", o, { Prefer: "return=minimal" }); recado("Cupom criado."); await recarregar(); } };
     });
   }
@@ -1380,7 +1349,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
       cartao("Contas da empresa", null, campo("Imposto sobre o que entra (%)", imp, "Confirme com o contador."), campo("Reserva da empresa (%)", res, "Parte do lucro que fica guardada antes de dividir."), campo("Meta de clínicas pagando", meta), bt("Salvar", null, async () => { try { await salvarCfg(Object.assign({}, D.cfg, { imposto: pct(imp, "Imposto"), reserva: pct(res, "Reserva"), meta: meta.value.trim() ? Math.trunc(pedeNum(meta, "Meta", 0, 100000)) : 0 })); } catch (e) { recado(e.message, true); } }, "pri"))),
       cartao("Indicação", null, h("div.par", campo("Dias grátis para a clínica nova", iN), campo("Dias grátis para quem indicou", iQ, "Entram quando a clínica nova fizer o primeiro pagamento.")), bt("Salvar", null, async () => { try { await salvarCfg(Object.assign({}, D.cfg, { indicacao: { indicado: Math.trunc(pedeNum(iN, "Dias", 0, 365)), quem: Math.trunc(pedeNum(iQ, "Dias", 0, 365)) } })); } catch (e) { recado(e.message, true); } }, "pri")),
       cartao("Planos e preços", null, h("div.planos", PL.PLANOS.map((p) => h("div", h("b", p.nome), h("span", brl(p.mes) + " por mês"), h("span", brl(p.ano) + " por ano"), h("small", p.espTx)))), h("p.nota", "São os preços que aparecem no Prontudoc. Para mudar, peça uma nova versão. Para uma clínica só, use “Mudar o plano” na ficha dela.")),
-      cartao("Esta conta", null, h("div.eb", bt("Abrir o Prontudoc", "vai", abrirPront), !exemplo && bt("Trocar a senha", null, fSenha), bt(exemplo ? "Sair do exemplo" : "Sair", "sair", sair, "ruim")), h("p.nota", "Vocês dois usam o mesmo login. Se alguém descobrir a senha, troque aqui."))];
+      cartao("Esta conta", null, h("div.eb", bt("Abrir o Prontudoc", "vai", abrirPront), !exemplo && !peloGoogle && bt("Trocar a senha", null, fSenha), bt(exemplo ? "Sair do exemplo" : "Sair", "sair", sair, "ruim")), h("p.nota", peloGoogle ? "Você entrou com o Google. Também dá para entrar com o login e a senha do painel." : "Vocês dois usam o mesmo login. Se alguém descobrir a senha, troque aqui."))];
   }
   const senhaOk = (s) => s.length >= 8 && /[a-z]/i.test(s) && /\d/.test(s), SENHA_RUIM = "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
   function fSenha() { janela("Trocar a senha", (cp) => { const s = inp("", { type: "password", autocomplete: "new-password", maxlength: 72 }); cp.append(campo("Nova senha", s, "Pelo menos 8 caracteres, com letras e números.")); return { rot: "Trocar", fn: async () => { if (!senhaOk(s.value)) { s.focus(); throw new Error(SENHA_RUIM); } await K.novaSenha(s.value); recado("Senha trocada."); } }; }); }
@@ -1398,13 +1367,17 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
   }
   function desenhar() {
     if (!D) return; const nov = X.juntarErros(D.erros).filter((e) => e.estado === "novo").length, at = ABAS.find((a) => a[0] === aba) || ABAS[0], foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.aba;
-    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov)), id === "clientes" && semFalar().length > 0 && h("em", { "aria-label": semFalar().length + " pedidos de contato" }, String(semFalar().length))))), icBt("Atualizar", "atual", atualizar)), !exemplo ? "" : h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
+    app.className = "app"; app.replaceChildren(h("header.topo-b", marca(), h("nav", { "aria-label": "Partes do painel" }, ABAS.map(([id, t, i, cor]) => h("button", { type: "button", "data-aba": id, "aria-current": id === at[0] ? "page" : null, onclick: () => ir(id) }, ic(i, cor), h("span.co", t), h("span.cu", t === "Visão geral" ? "Geral" : t === "Configurações" ? "Ajustes" : t === "Divulgação" ? "Divulgar" : t), id === "erros" && nov > 0 && h("em", { "aria-label": nov + " novos" }, String(nov)), id === "clientes" && semFalar().length > 0 && h("em", { "aria-label": semFalar().length + " pedidos de contato" }, String(semFalar().length))))), h("div.topo-a", icBt("Atualizar", "atual", atualizar), bt("Sair", "sair", sair, "sai"))), !exemplo ? "" : h("p.faixa", "Exemplo com dados inventados. ", h("button", { type: "button", onclick: sair }, "Entrar de verdade")), h("main", at[4]()));
     barra(at[0], nov); if (foco) { const b = app.querySelector(`[data-aba="${foco}"]`); if (b) b.focus(); }
   }
+  /** R9.99: a segunda forma de entrar. Quem decide se a conta do Google abre o painel é o banco (dono_admins), nunca esta tela. */
+  let peloGoogle = false; const G = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.600 20.500H42V20H24v8h11.300C33.700 32.700 29.200 36 24 36c-6.600 0-12-5.400-12-12s5.400-12 12-12c3 0 5.800 1.100 7.900 3l5.700-5.700C34 6.100 29.300 4 24 4 12.900 4 4 12.900 4 24s8.900 20 20 20 20-8.900 20-20c0-1.300-.1-2.400-.4-3.500z"/><path fill="#FF3D00" d="m6.300 14.700 6.600 4.800C14.700 15.100 19 12 24 12c3 0 5.800 1.100 7.900 3l5.700-5.700C34 6.100 29.300 4 24 4 16.300 4 9.700 8.300 6.300 14.700z"/><path fill="#4CAF50" d="M24 44c5.200 0 9.900-2 13.400-5.200l-6.200-5.200C29.200 35.100 26.700 36 24 36c-5.200 0-9.600-3.300-11.300-8l-6.500 5C9.500 39.600 16.200 44 24 44z"/><path fill="#1976D2" d="M43.600 20.500H42V20H24v8h11.300c-.8 2.200-2.200 4.200-4.100 5.600l6.200 5.200C37 39.200 44 34 44 24c0-1.300-.1-2.400-.4-3.500z"/></svg>`;
+  async function comGoogle() { const s = await K.google(EXT ? chrome.runtime.getURL("dono.html") : location.origin + location.pathname); if (s) { await K.guardar(s); await abrir(); } }
   function telaEntrar(msg) {
     if (barraCel) barra(null);
     const l = inp("", { autocomplete: "username", autocapitalize: "none", spellcheck: "false" }), s = inp("", { type: "password", autocomplete: "current-password" }), er = h("p.erro", { role: "alert" }, msg || ""), b = h("button.bt.pri.larg", { type: "submit" }, "Entrar");
-    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(true), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: async () => { const v = l.value.trim(); if (!v) { er.textContent = "Digite o login acima e toque de novo."; return l.focus(); } try { if (K.ehDono(v)) await K.esqueci(v); telaCodigo(v); } catch (x) { er.textContent = x.message; } } }, "Esqueci a senha")); app.className = "app fora"; app.replaceChildren(f); l.focus();
+    const g = h("button.bt.larg.goo", { type: "button", onclick: async () => { er.textContent = ""; g.disabled = true; try { await comGoogle(); } catch (x) { er.textContent = x.message; } g.disabled = false; } }); g.innerHTML = G + "<span>Entrar com o Google</span>";
+    const f = h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; b.disabled = true; try { await K.entrar(l.value, s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(true), campo("Login", l), campo("Senha", s), er, b, h("button.lnk", { type: "button", onclick: async () => { const v = l.value.trim(); if (!v) { er.textContent = "Digite o login acima e toque de novo."; return l.focus(); } try { if (K.ehDono(v)) await K.esqueci(v); telaCodigo(v); } catch (x) { er.textContent = x.message; } } }, "Esqueci a senha"), h("p.ou", "ou"), g, h("button.lnk", { type: "button", onclick: () => { location.href = EXT ? "gtos.html" : "./"; } }, "Voltar ao Prontudoc")); app.className = "app fora"; app.replaceChildren(f); l.focus();
   }
   /** R9.74: o código que chega no e-mail abre a tela de criar a senha. */
   function telaCodigo(login) {
@@ -1417,8 +1390,8 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
     app.className = "app fora"; app.replaceChildren(h("form.card.entrar", { onsubmit: async (e) => { e.preventDefault(); er.textContent = ""; if (!senhaOk(s.value)) { er.textContent = SENHA_RUIM; return s.focus(); } b.disabled = true; try { await K.novaSenha(s.value); await abrir(); } catch (x) { er.textContent = x.message; b.disabled = false; } } }, marca(), campo("Crie a senha do painel", s, "Pelo menos 8 caracteres, com letras e números. Vocês dois usam a mesma."), er, b)); s.focus();
   }
   async function abrir() {
-    if (!exemplo && !(await K.usuario())) return telaEntrar();
-    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { await K.sair(); return telaEntrar("Login ou senha incorretos."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
+    const eu = exemplo ? null : await K.usuario(); if (!exemplo && !eu) return telaEntrar(); peloGoogle = !!eu && eu.email !== K.DONO.email;
+    try { await carregar(); } catch (e) { if (e.status === 401 || e.status === 403 || /negado|dono_/.test(JSON.stringify(e.dados || ""))) { const google = peloGoogle; await K.sair(); return telaEntrar(google ? "Esta conta do Google não abre o painel." : "Login ou senha incorretos."); } app.className = "app fora"; return app.replaceChildren(h("div.card.entrar", marca(), h("p", e.message), bt("Tentar de novo", "atual", abrir, "pri"))); }
     const a = location.hash.slice(1); if (ABAS.some((x) => x[0] === a)) aba = a; desenhar();
   }
   addEventListener("hashchange", () => { const a = location.hash.slice(1); if (D && a !== aba && ABAS.some((x) => x[0] === a)) { aba = a; desenhar(); } });
@@ -1427,7 +1400,7 @@ html[data-modo=toque] .sd-op{padding:12px 12px}
   (async () => {
     const r = await K.lerRetorno(location.href).catch(() => null); if (r) history.replaceState(null, "", location.pathname);
     if (r && r.erro) return telaEntrar("Este link venceu ou já foi usado. Peça outro.");
-    if (r && r.ok && /recovery|invite/.test(r.tipo)) return telaSenha();
+    if (r && r.ok && /recovery|invite/.test(r.tipo)) return telaSenha(); if (!r && q.has("google") && !(await K.usuario())) { telaEntrar(); try { await comGoogle(); } catch (x) { telaEntrar(x.message); } return; }
     abrir();
   })();
 })();
