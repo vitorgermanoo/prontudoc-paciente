@@ -1,7 +1,7 @@
 /* Prontudoc R9.79 · páginas que o paciente abre pelo link: proposta e cuidados. Sempre claras. */
 @font-face{font-family:Montserrat;src:url(img/montserrat-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:Newsreader;src:url(img/newsreader-latin-300.woff2) format("woff2");font-weight:300;font-display:swap}
-:root{color-scheme:light;--c:#1D1D1F;--cx:var(--c);--f1:#eff5ff;--f2:#f6f1ff;--f3:#fff4ee;--tx:#1d1d1f;--t2:#5f6066;--ln:rgba(30,30,40,.1);--cd:rgba(255,255,255,.78)}
+:root{color-scheme:light;--c:#1D1D1F;--cx:var(--c);--f1:#ecf4ff;--f2:#f5eeff;--f3:#fff2ec;--tx:#1d1d1f;--t2:#5f6066;--ln:rgba(30,30,40,.1);--cd:rgba(255,255,255,.78)}
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}
 body{min-height:100dvh;color:var(--tx);font:500 16px/1.55 Montserrat,system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#fbfbfd}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(70vmax 46vmax at 0 0,var(--f1),transparent 70%),radial-gradient(60vmax 46vmax at 105% 12%,var(--f2),transparent 70%),radial-gradient(60vmax 40vmax at 100% 100%,var(--f3),transparent 70%),radial-gradient(60vmax 44vmax at 0 100%,var(--f2),transparent 70%)}
