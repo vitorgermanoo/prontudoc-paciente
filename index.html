@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CabBTtqn9K1naqu2CdkbcFX2Zfne0snlNoUoH0gypKk=' 'sha256-22V3AlL5NztyaSOJRHv+Fmi3CPY05vfg5qiuFy1Obrg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R6FbF9vj2dfxdMZfJGgNaFCq79XhFoWwqHaUjuQVuXY=' 'sha256-22V3AlL5NztyaSOJRHv+Fmi3CPY05vfg5qiuFy1Obrg='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -65,7 +65,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--t2)}
 // usado pela Central (gtos.js) e pelos testes em Node. Entrada = itens como a Central os guarda ({k: tipo, t: dente, a: arcada, f: faces, g: lista de dentes, boneGraft}).
 //   - arcada superior em cima (18…11 | 21…28), inferior embaixo (48…41 | 31…38), como numa radiografia panorâmica (lado direito do paciente à esquerda de quem olha); raiz para fora, coroa para dentro
 //   - restauração: as faces pintadas na coroa (O/I borda, M/D laterais, V riscado, L/P pontilhado); coroa: coroa em destaque; canais: 1 (anterior), 2 (pré-molar) ou 3 (molar) em branco forte
-//   - implante: parafuso com roscas no lugar da raiz; exodontia: X (raiz residual: X só na raiz); decíduo: dente menor na posição do permanente
+//   - implante: parafuso com roscas no lugar da raiz; exodontia: X sobre o dente (raiz residual: X só na raiz; com implante: X só na coroa); decíduo: dente menor na posição do permanente
 //   - protocolo, PT e PPR: faixa sobre a arcada; raspagem, clareamento, consulta etc.: lista abaixo
 (function (root, factory) {
   const api = factory();
@@ -485,7 +485,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--t2)}
   }
   function desenho(d, st, falta, ex, vazio) { // falta: ainda a fazer (vermelho); feito fica azul. ex: {cor, fac, sel} (R8.97)
     ex = ex || {};
-    const sig = (vazio ? "V" : "") + (falta ? "F" : "") + (st ? [st.rest ? st.rest.kind + st.rest.faces.join("") : "", st.endo, st.retreat, st.pulp, st.crown, st.implant, st.exo].join("|") : "") + "|" + (ex.cor || "") + (ex.fac || "") + (ex.sel ? "s" : "") + (ex.enx ? "g" : "");
+    const sig = (vazio ? "V" : "") + (falta ? "F" : "") + (st ? [st.rest ? st.rest.kind + st.rest.faces.join("") : "", st.endo, st.retreat, st.pulp, st.crown, st.implant, st.exo, st.prot].join("|") : "") + "|" + (ex.cor || "") + (ex.fac || "") + (ex.sel ? "s" : "") + (ex.enx ? "g" : "");
     const key = d + "#" + sig; if (FIG.has(key)) return FIG.get(key);
     let svg = "";
     try {
@@ -514,9 +514,13 @@ label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--t2)}
       if (ex.sel && !(st && (st.crown || st.exo))) P.push('<path class="sel" d="M ' + f1(-h * 0.55) + " " + f1(-ch * 0.16) + " l " + f1(h * 0.27) + " -9 l " + f1(h * 0.28) + " 9 l " + f1(h * 0.28) + " -9 l " + f1(h * 0.27) + ' 9"/>');
       let corpo = P.join("");
       if (vazio) corpo = `<path class="vz" d="${g.crown}"/>`; else
+      // R10.2: arcada com protocolo não tem dente: é a prótese inteira (gengiva e coroa juntas) presa nos implantes; do segundo molar para trás fica só o rebordo
+      if (st && st.prot) corpo = (st.implant ? `<g transform="translate(0 -16)">${parafuso(ch, false)}</g>` : "") + `<rect class="pr-reb" x="${f1(-h - 3)}" y="${f1(-ch - 32)}" width="${f1(w + 6)}" height="16"/>` + (g.n > 6 ? "" : `<rect class="pr-gen" x="${f1(-h - 3)}" y="${f1(-ch - 14)}" width="${f1(w + 6)}" height="${f1(ch * 0.62)}"/><path class="cr pr cor-po" d="${g.crown}"/>`); else
       // R9.07: raiz residual = só a raiz (a coroa some), com a borda quebrada no colo e um X pequeno
       if (st && st.exo === "XR" && !st.implant) corpo = '<g class="rz">' + g.rootPaths.map((x) => '<path d="' + x + '"/>').join("") + "</g>" + `<path class="rr-br" d="M ${f1(-h * 0.8)} ${f1(-ch + 2)} l ${f1(h * 0.4)} -9 l ${f1(h * 0.4)} 7 l ${f1(h * 0.4)} -8 l ${f1(h * 0.4)} 8"/>` + `<g class="ex rr"><path d="M -9 ${f1(-ch - 34)} L 9 ${f1(-ch - 16)}"/><path d="M 9 ${f1(-ch - 34)} L -9 ${f1(-ch - 16)}"/></g>`;
-      else if (st && st.exo) corpo = '<g class="exo' + (st.implant ? " ci" : "") + '">' + corpo + '</g><g class="ex' + (st.implant ? " ci" : "") + '">' + `<path d="M ${f1(-h - 6)} ${f1(-ch - 40)} L ${f1(h + 6)} ${f1(14)}"/><path d="M ${f1(h + 6)} ${f1(-ch - 40)} L ${f1(-h - 6)} ${f1(14)}"/></g>`;
+      // R10.2: extração não apaga mais o dente. Com implante depois, o X fica só na coroa (é o dente que sai) e o parafuso aparece inteiro, com a raiz antiga em pontinhos em volta
+      else if (st && st.exo && st.implant) corpo = '<g class="im-sai">' + g.rootPaths.map((x) => '<path d="' + x + '"/>').join("") + "</g>" + corpo + `<g class="ex"><path d="M ${f1(-h * 0.62)} ${f1(-ch * 0.86)} L ${f1(h * 0.62)} ${f1(-ch * 0.14)}"/><path d="M ${f1(h * 0.62)} ${f1(-ch * 0.86)} L ${f1(-h * 0.62)} ${f1(-ch * 0.14)}"/></g>`;
+      else if (st && st.exo) corpo += `<g class="ex"><path d="M ${f1(-h - 6)} ${f1(-ch - 40)} L ${f1(h + 6)} ${f1(14)}"/><path d="M ${f1(h + 6)} ${f1(-ch - 40)} L ${f1(-h - 6)} ${f1(14)}"/></g>`;
       const vb = sup ? x0 + " " + (-ALT + 6) + " " + larg + " " + ALT : x0 + " -6 " + larg + " " + ALT;
       svg = '<svg class="' + (falta ? "falta" : "feito") + '" viewBox="' + vb + '" width="' + Math.round(larg * ESC * tam) + '" data-l="' + Math.round(larg * tam) + '" height="' + Math.round(ALT * ESC * tam) + '" aria-hidden="true" focusable="false">' + (sup ? corpo : '<g transform="scale(1,-1)">' + corpo + "</g>") + "</svg>";
     } catch (e) { console.warn("Prontudoc · desenho do dente " + d + ":", e && e.message); svg = ""; }

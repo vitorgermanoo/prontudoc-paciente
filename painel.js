@@ -168,6 +168,7 @@
   /** O mesmo, com uma sessão que ainda não foi guardada (tela de entrar). */
   const restCom = (s, caminho, opts) => api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s && s.access_token }));
   /** R9.45: função do servidor com a sessão da conta. */
+  const servidor = (rota, corpo, token) => api("/functions/v1/" + rota, { corpo, token }); // sem a sessão guardada (R10.2)
   async function funcao(rota, corpo) { const s = await sessao(); if (!s) throw new Error("Entre na sua conta Prontudoc."); return api("/functions/v1/" + rota, { corpo, token: s.access_token }); }
   // R9.55 · excluir a conta (LGPD). O código vai para o e-mail da própria conta; o servidor só apaga quem acabou de entrar por ele (SQL 17).
   let prova = null; // entrada feita pelo código: vale para tentar de novo se a internet cair no meio
@@ -191,7 +192,7 @@
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, cnpjDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, servidor, criarConta, entrar, sair, sessao, usuario, cpfDe, cnpjDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);
 
 // Prontudoc · planos e especialidades (R9.07).
@@ -233,7 +234,7 @@
     { id: "endo", nome: "Endodontia", k: ["E", "T", "R", "CAP", "CDV"] },
     { id: "implanto", nome: "Implantodontia", k: ["I", "X", "ENX"] },
     { id: "cirurgia", nome: "Cirurgia (bucomaxilo)", k: ["X", "ENX"] },
-    { id: "orto", nome: "Ortodontia", k: [] }, // lança na aba Ortodontia
+    { id: "orto", nome: "Ortodontia", k: ["X"] }, // R10.2: extração pelo odontograma; o resto lança na aba Ortodontia
     { id: "odontoped", nome: "Odontopediatria", k: ["R", "GI", "SE", "E", "X", "CAP"] },
     { id: "hof", nome: "Harmonização orofacial", k: [] }, // lança na aba HOF
     { id: "estomato", nome: "Estomatologia", k: ["X"] },
@@ -260,7 +261,7 @@
   }
   // R9.86: quem pode fazer cada procedimento, para a Agenda só mostrar os dentistas habilitados. A categoria da tabela decide; o nome acrescenta quem também faz.
   const FAZ = { cirurgia: ["cirurgia"], dentistica: ["dentistica"], estetica: ["dentistica"], endodontia: ["endo"], implantodontia: ["implanto"], odontopediatria: ["odontoped"], ortodontia: ["orto"], periodontia: ["perio"], protese: ["protese"], "dtm e dor orofacial": ["dtm"], "harmonizacao orofacial": ["hof"], hof: ["hof"], sedacao: ["cirurgia", "pne"] };
-  const TAMBEM = [[/implant/, ["implanto"]], [/coroa|protese|trabalho protetic|protocolo|ponte|onlay|inlay|pino|nucleo|endocrown/, ["protese"]], [/enxerto|regenera|fibrina|seio maxilar|alveoloplastia|preservacao de alveolo/, ["cirurgia", "implanto", "perio"]], [/gengiv|raspagem|recobrimento|frenec|aumento de coroa/, ["perio"]], [/frenec|ulec|exodont|biops/, ["cirurgia"]], [/exodontia.*deciduo|dentes? deciduo/, ["odontoped"]],
+  const TAMBEM = [[/implant/, ["implanto"]], [/coroa|protese|trabalho protetic|protocolo|ponte|onlay|inlay|pino|nucleo|endocrown/, ["protese"]], [/enxerto|regenera|fibrina|seio maxilar|alveoloplastia|preservacao de alveolo/, ["cirurgia", "implanto", "perio"]], [/gengiv|raspagem|recobrimento|frenec|aumento de coroa/, ["perio"]], [/frenec|ulec|biops/, ["cirurgia"]], [/exodont/, ["cirurgia", "implanto"]], [/exodontia.*deciduo|dentes? deciduo/, ["odontoped"]],
     [/faceta|lente|restaura|clareamento|diastema/, ["dentistica"]], [/faceta|lente/, ["protese"]], [/endodont|canal|pulp|apic/, ["endo"]], [/biops/, ["estomato"]], [/ronco|apneia/, ["sono"]], [/placa.*(bruxismo|estabiliz)|oclusal|temporomandib/, ["dtm", "protese"]], [/braquete|ancoragem|tracionamento/, ["orto"]], [/toxina|hialuronico|bichectomia/, ["hof"]]];
   /** null = qualquer dentista faz (consulta, prevenção, urgência, radiografia). Senão, as especialidades habilitadas. */
   function quemFaz(i) {
@@ -287,7 +288,7 @@
   // R9.12: atalhos do lançamento (o que fica na tela principal do odontograma): cada pessoa escolhe e ordena os dela (chave com o id de quem usa);
   // sem escolha, o padrão vem da especialidade. "dente" = procedimentos no dente; "extra" = sem dente (raspagem, PPR e PT ficam para todos).
   const ATALHOS = {
-    dente: { base: ["R", "C", "E", "T", "I", "X", "F"], esp: { endo: ["E", "T", "R", "CAP"], implanto: ["I", "X", "ENX"], odontoped: ["R", "GI", "SE", "X", "CAP"], protese: ["C", "F", "I"], dentistica: ["R", "F", "GI", "CDV"], perio: ["GP", "GE", "R"], cirurgia: ["X", "I", "ENX"] } },
+    dente: { base: ["R", "C", "E", "T", "I", "X", "F"], esp: { endo: ["E", "T", "R", "CAP"], implanto: ["I", "X", "ENX"], odontoped: ["R", "GI", "SE", "X", "CAP"], protese: ["C", "F", "I"], orto: ["X"], dentistica: ["R", "F", "GI", "CDV"], perio: ["GP", "GE", "R"], cirurgia: ["X", "I", "ENX"] } },
     extra: { base: ["RASP", "PPR", "PT", "CLAR", "FL"], esp: { orto: ["ORTO"], protese: ["PB", "PR"], implanto: ["PR"], perio: ["GP", "GE"], dtm: ["PB"], geral: ["PB"] } },
   };
   const semAc = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");

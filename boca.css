@@ -19,7 +19,8 @@
 .od-fig .fc.gi>*{fill:#9AB7BE;stroke:#5E7C84}
 .od-fig .im-co{fill:#AEB9C1;stroke:#5E6D77;stroke-width:1.2px;vector-effect:non-scaling-stroke}
 .od-fig .im-ro{stroke:#5E6D77;stroke-width:1.4px;vector-effect:non-scaling-stroke;stroke-linecap:round}
-.od-fig .exo{opacity:.35}
+.od-fig .pr-reb{fill:#EBC9C3}.od-fig .pr-gen{fill:#E59AA2}
+.od-fig .im-sai{fill:none;stroke:#C9B796;stroke-width:1.2px;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .od-fig .ex path{stroke:#D9483F;stroke-width:2.6px;vector-effect:non-scaling-stroke;stroke-linecap:round}
 :root:not([data-theme="light"]) .od-fig .ln path{stroke:#AFC0C5}
 :root:not([data-theme="light"]) .od-fig .cr{fill:#E9EEF0;stroke:#7D9097}
@@ -32,7 +33,7 @@
 .od-fig .fct.fr{fill:#CFE3FA;stroke:#5B8FD6;opacity:.9}
 .od-fig .fct.fp{fill:#F7F4EE;stroke:#B9A57E}
 .od-fig .sel{fill:none;stroke:#2FA36B;stroke-width:2.2px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
-.od-fig .exo.ci{opacity:.9}.od-fig .ex.ci path{stroke:#E58A84;stroke-width:1.6px;opacity:.75}
+
 .od-fig .enx-gr circle,.im-enx-gr circle{fill:#E9D9B4;stroke:#B08D57;stroke-width:1.4px}
 .od-fig .rr-br{fill:none;stroke:#C9B796;stroke-width:1.6px;vector-effect:non-scaling-stroke;stroke-linejoin:round;opacity:.7}
 .od-fig .ex.rr path{stroke-width:2.2px}

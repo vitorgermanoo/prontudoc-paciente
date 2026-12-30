@@ -168,6 +168,7 @@
   /** O mesmo, com uma sessão que ainda não foi guardada (tela de entrar). */
   const restCom = (s, caminho, opts) => api("/rest/v1/" + caminho, Object.assign({ metodo: "GET" }, opts || {}, { token: s && s.access_token }));
   /** R9.45: função do servidor com a sessão da conta. */
+  const servidor = (rota, corpo, token) => api("/functions/v1/" + rota, { corpo, token }); // sem a sessão guardada (R10.2)
   async function funcao(rota, corpo) { const s = await sessao(); if (!s) throw new Error("Entre na sua conta Prontudoc."); return api("/functions/v1/" + rota, { corpo, token: s.access_token }); }
   // R9.55 · excluir a conta (LGPD). O código vai para o e-mail da própria conta; o servidor só apaga quem acabou de entrar por ele (SQL 17).
   let prova = null; // entrada feita pelo código: vale para tentar de novo se a internet cair no meio
@@ -191,5 +192,5 @@
     await tirarArquivos(prova.token, u.id); await tirarArquivos(prova.token, u.id, "whatsapp"); await tirarArquivos(prova.token, u.id, "sites"); // R9.60: fotos e arquivos das conversas; R9.73: fotos do site
     await api("/rest/v1/rpc/conta_excluir", { corpo: { p_palavra: palavra }, token: prova.token }); prova = null; await gravar(null);
   }
-  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, criarConta, entrar, sair, sessao, usuario, cpfDe, cnpjDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
+  root.SMConta = { SITE, lado, tipoDe, provar, marcar, guardar: gravar, voltaPara, pedirCodigo, pedirContato, excluirConta, CFG, DONO, ehDono, rest, funcao, servidor, criarConta, entrar, sair, sessao, usuario, cpfDe, cnpjDe, provarEquipe, fechar, senhaForte, daEquipe, rotulo, restCom, reenviar, esqueci, porCodigo, novaSenha, salvarDados, TERMOS, aceitarTermos, lerRetorno, google, apple, provedores, msgErro };
 })(typeof window !== "undefined" ? window : globalThis);

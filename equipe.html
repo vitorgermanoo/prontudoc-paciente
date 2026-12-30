@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://ysztktjvkdbskpsosfjp.supabase.co; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Convite da clínica · Prontudoc</title>
+<link rel="icon" type="image/png" sizes="192x192" href="img/app-192.png"><link rel="icon" type="image/png" sizes="512x512" href="img/app-512.png"><link rel="apple-touch-icon" href="img/app-apple.png?v=2">
+<!-- Prontudoc R10.2 · a pessoa da equipe abre o convite, preenche os dados e cria a senha. O código vem depois do "#", vale 7 dias e uma vez só. #demo mostra a página com dados inventados. -->
+<link rel="stylesheet" href="agendar.css">
+<style>
+:root{--c:#1F2630}
+.fundo{background:radial-gradient(60vmax 50vmax at 100% 0,rgba(143,188,255,.2),transparent 70%),radial-gradient(60vmax 50vmax at 0 30%,rgba(188,157,255,.16),transparent 70%),radial-gradient(70vmax 50vmax at 80% 100%,rgba(143,224,195,.18),transparent 70%),radial-gradient(60vmax 40vmax at 0 100%,rgba(255,190,160,.14),transparent 70%),#fff}
+.mk{display:flex;align-items:center;gap:9px;margin-bottom:30px;font-weight:650;letter-spacing:-.02em}.mk img{width:30px;height:30px}
+.tit.g{font-size:clamp(26px,7vw,34px);font-weight:650;letter-spacing:-.03em}.tit:focus{outline:0}.sub+.bt{margin-top:26px}
+.du{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.du.tr{grid-template-columns:96px minmax(0,1fr)}@media (max-width:430px){.du:not(.tr){grid-template-columns:minmax(0,1fr)}}
+.f small{font-weight:500;color:var(--t2)}
+.gp{border:0;padding:0;margin:0 0 18px;min-width:0}.gp legend{padding:0;font-weight:600;font-size:14px;margin-bottom:8px}.gp div{display:flex;flex-wrap:wrap;gap:8px}
+.gp button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #c9d4d7;background:#fff;font-weight:600;font-size:14.5px;transition:background-color .2s,color .2s}.gp button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.sn{position:relative}.sn input{padding-right:92px!important}.sn button{position:absolute;right:6px;bottom:6px;height:42px;padding:0 14px;border:0;border-radius:12px;background:transparent;font-weight:600;font-size:14px;color:var(--t2)}
+.rq{display:grid;gap:6px;margin:0 0 18px;padding:0;list-style:none;font-size:14px;color:var(--t2)}.rq li::before{content:"";display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:50%;background:#c9d4d7;transition:background-color .2s}.rq li.ok{color:var(--tx)}.rq li.ok::before{background:#3fa37f}
+.sig{padding:14px 16px;border-radius:18px;border:1px solid var(--ln);background:rgba(255,255,255,.72);font-size:14.5px;margin-bottom:18px}.er{color:var(--erro);font-size:14.5px;font-weight:600;margin-bottom:12px}.er:empty{display:none}
+</style>
+</head>
+<body>
+<div class="fundo" aria-hidden="true"></div>
+<main class="app"><div class="mk"><img src="img/prontudoc-simbolo.svg" alt="">Prontudoc</div><div id="tela" aria-live="polite"><div class="espera"><i class="roda"></i>Abrindo o convite…</div></div></main>
+<footer class="pe"><a class="pe-b" href="legal.html#privacidade" target="_blank" rel="noopener">Privacidade</a><small>Prontudoc</small></footer>
+<script src="equipe.js"></script>
+</body>
+</html>

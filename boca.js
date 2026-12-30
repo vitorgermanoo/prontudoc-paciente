@@ -3,7 +3,7 @@ self.PD_CONTA3D = "boca-conta.js";
 // usado pela Central (gtos.js) e pelos testes em Node. Entrada = itens como a Central os guarda ({k: tipo, t: dente, a: arcada, f: faces, g: lista de dentes, boneGraft}).
 //   - arcada superior em cima (18…11 | 21…28), inferior embaixo (48…41 | 31…38), como numa radiografia panorâmica (lado direito do paciente à esquerda de quem olha); raiz para fora, coroa para dentro
 //   - restauração: as faces pintadas na coroa (O/I borda, M/D laterais, V riscado, L/P pontilhado); coroa: coroa em destaque; canais: 1 (anterior), 2 (pré-molar) ou 3 (molar) em branco forte
-//   - implante: parafuso com roscas no lugar da raiz; exodontia: X (raiz residual: X só na raiz); decíduo: dente menor na posição do permanente
+//   - implante: parafuso com roscas no lugar da raiz; exodontia: X sobre o dente (raiz residual: X só na raiz; com implante: X só na coroa); decíduo: dente menor na posição do permanente
 //   - protocolo, PT e PPR: faixa sobre a arcada; raspagem, clareamento, consulta etc.: lista abaixo
 (function (root, factory) {
   const api = factory();
@@ -423,7 +423,7 @@ self.PD_CONTA3D = "boca-conta.js";
   }
   function desenho(d, st, falta, ex, vazio) { // falta: ainda a fazer (vermelho); feito fica azul. ex: {cor, fac, sel} (R8.97)
     ex = ex || {};
-    const sig = (vazio ? "V" : "") + (falta ? "F" : "") + (st ? [st.rest ? st.rest.kind + st.rest.faces.join("") : "", st.endo, st.retreat, st.pulp, st.crown, st.implant, st.exo].join("|") : "") + "|" + (ex.cor || "") + (ex.fac || "") + (ex.sel ? "s" : "") + (ex.enx ? "g" : "");
+    const sig = (vazio ? "V" : "") + (falta ? "F" : "") + (st ? [st.rest ? st.rest.kind + st.rest.faces.join("") : "", st.endo, st.retreat, st.pulp, st.crown, st.implant, st.exo, st.prot].join("|") : "") + "|" + (ex.cor || "") + (ex.fac || "") + (ex.sel ? "s" : "") + (ex.enx ? "g" : "");
     const key = d + "#" + sig; if (FIG.has(key)) return FIG.get(key);
     let svg = "";
     try {
@@ -452,9 +452,13 @@ self.PD_CONTA3D = "boca-conta.js";
       if (ex.sel && !(st && (st.crown || st.exo))) P.push('<path class="sel" d="M ' + f1(-h * 0.55) + " " + f1(-ch * 0.16) + " l " + f1(h * 0.27) + " -9 l " + f1(h * 0.28) + " 9 l " + f1(h * 0.28) + " -9 l " + f1(h * 0.27) + ' 9"/>');
       let corpo = P.join("");
       if (vazio) corpo = `<path class="vz" d="${g.crown}"/>`; else
+      // R10.2: arcada com protocolo não tem dente: é a prótese inteira (gengiva e coroa juntas) presa nos implantes; do segundo molar para trás fica só o rebordo
+      if (st && st.prot) corpo = (st.implant ? `<g transform="translate(0 -16)">${parafuso(ch, false)}</g>` : "") + `<rect class="pr-reb" x="${f1(-h - 3)}" y="${f1(-ch - 32)}" width="${f1(w + 6)}" height="16"/>` + (g.n > 6 ? "" : `<rect class="pr-gen" x="${f1(-h - 3)}" y="${f1(-ch - 14)}" width="${f1(w + 6)}" height="${f1(ch * 0.62)}"/><path class="cr pr cor-po" d="${g.crown}"/>`); else
       // R9.07: raiz residual = só a raiz (a coroa some), com a borda quebrada no colo e um X pequeno
       if (st && st.exo === "XR" && !st.implant) corpo = '<g class="rz">' + g.rootPaths.map((x) => '<path d="' + x + '"/>').join("") + "</g>" + `<path class="rr-br" d="M ${f1(-h * 0.8)} ${f1(-ch + 2)} l ${f1(h * 0.4)} -9 l ${f1(h * 0.4)} 7 l ${f1(h * 0.4)} -8 l ${f1(h * 0.4)} 8"/>` + `<g class="ex rr"><path d="M -9 ${f1(-ch - 34)} L 9 ${f1(-ch - 16)}"/><path d="M 9 ${f1(-ch - 34)} L -9 ${f1(-ch - 16)}"/></g>`;
-      else if (st && st.exo) corpo = '<g class="exo' + (st.implant ? " ci" : "") + '">' + corpo + '</g><g class="ex' + (st.implant ? " ci" : "") + '">' + `<path d="M ${f1(-h - 6)} ${f1(-ch - 40)} L ${f1(h + 6)} ${f1(14)}"/><path d="M ${f1(h + 6)} ${f1(-ch - 40)} L ${f1(-h - 6)} ${f1(14)}"/></g>`;
+      // R10.2: extração não apaga mais o dente. Com implante depois, o X fica só na coroa (é o dente que sai) e o parafuso aparece inteiro, com a raiz antiga em pontinhos em volta
+      else if (st && st.exo && st.implant) corpo = '<g class="im-sai">' + g.rootPaths.map((x) => '<path d="' + x + '"/>').join("") + "</g>" + corpo + `<g class="ex"><path d="M ${f1(-h * 0.62)} ${f1(-ch * 0.86)} L ${f1(h * 0.62)} ${f1(-ch * 0.14)}"/><path d="M ${f1(h * 0.62)} ${f1(-ch * 0.86)} L ${f1(-h * 0.62)} ${f1(-ch * 0.14)}"/></g>`;
+      else if (st && st.exo) corpo += `<g class="ex"><path d="M ${f1(-h - 6)} ${f1(-ch - 40)} L ${f1(h + 6)} ${f1(14)}"/><path d="M ${f1(h + 6)} ${f1(-ch - 40)} L ${f1(-h - 6)} ${f1(14)}"/></g>`;
       const vb = sup ? x0 + " " + (-ALT + 6) + " " + larg + " " + ALT : x0 + " -6 " + larg + " " + ALT;
       svg = '<svg class="' + (falta ? "falta" : "feito") + '" viewBox="' + vb + '" width="' + Math.round(larg * ESC * tam) + '" data-l="' + Math.round(larg * tam) + '" height="' + Math.round(ALT * ESC * tam) + '" aria-hidden="true" focusable="false">' + (sup ? corpo : '<g transform="scale(1,-1)">' + corpo + "</g>") + "</svg>";
     } catch (e) { console.warn("Prontudoc · desenho do dente " + d + ":", e && e.message); svg = ""; }
@@ -1398,8 +1402,10 @@ self.PD_CONTA3D = "boca-conta.js";
         for (const d of Object.keys(m.adams)) { if (ausente(d)) continue; const q = pontoFrente(d), y = q.y + (q.sup ? 6 : -6); camadaAc.appendChild(S("path", { d: `M ${f(q.x - q.vw / 2)} ${f(y)} Q ${f(q.x)} ${f(y + (q.sup ? 6 : -6))} ${f(q.x + q.vw / 2)} ${f(y)}`, class: "dc-hawley" })); }
       }
       for (const d of IMP) if (L[d] && !ausente(d)) { // implante feito: o parafuso aparece por cima da gengiva
-        const q = pontoFrente(d), k = q.sup ? -1 : 1, y = q.y + k * q.ch * 0.62, g = S("g", { class: "dc-imp-f", transform: `translate(${f(q.x)} ${f(y)}) scale(${f(Math.max(0.7, q.kx))} ${-k})` });
-        g.append(S("path", { d: "M -8 0 L 8 0 L 6 -30 Q 0 -40 -6 -30 Z" }), S("path", { d: "M -9 -7 L 9 -10 M -8.500 -14 L 8.500 -17 M -8 -21 L 8 -24 M -7 -28 L 6.500 -30.500", class: "r" })); camadaAc.appendChild(g);
+        const q = pontoFrente(d), k = q.sup ? -1 : 1, y = q.y + k * q.ch * 0.5, w = Math.min(15, Math.max(9, q.vw * 0.3)), g = S("g", { class: "dc-imp-f", transform: `translate(${f(q.x)} ${f(y)}) scale(1 ${(-k * Math.min(1, ((q.sup ? y : A.h - y) - 3) / 62)).toFixed(2)})` }); // a ponta para antes do número
+        // R10.2: a gengiva abre uma janela com o osso, o parafuso inteiro e o pilar que entra na coroa: dá para ver que o dente é um implante
+        g.append(S("path", { d: `M ${f(-w - 6)} 2 L ${f(-w - 6)} -44 Q ${f(-w - 6)} -62 0 -62 Q ${f(w + 6)} -62 ${f(w + 6)} -44 L ${f(w + 6)} 2 Z`, class: "j" }), S("path", { d: `M ${f(-w * 0.55)} 9 L ${f(w * 0.55)} 9 L ${f(w * 0.8)} -3 L ${f(-w * 0.8)} -3 Z`, class: "p" }), S("path", { d: `M ${f(-w * 0.8)} -3 L ${f(w * 0.8)} -3 L ${f(w * 0.56)} -48 Q 0 -60 ${f(-w * 0.56)} -48 Z` }));
+        let r = ""; for (let z = 0; z < 6; z++) { const h = -9 - z * 7.4, l = w * (0.96 - z * 0.05); r += `M ${f(-l)} ${f(h)} L ${f(l)} ${f(h - 3.4)} `; } g.append(S("path", { d: r, class: "r" })); camadaAc.appendChild(g);
       }
       for (const d of SAI) if (L[d] && !ausente(d)) { const q = pontoFrente(d), a = 11 * q.kx; camadaAc.appendChild(S("path", { d: `M ${f(q.x - a)} ${f(q.y - 13)} L ${f(q.x + a)} ${f(q.y + 13)} M ${f(q.x + a)} ${f(q.y - 13)} L ${f(q.x - a)} ${f(q.y + 13)}`, class: "dc-sai" })); } // extração no plano
       for (const d of [...SUP, ...INF]) { // setas: mesial/distal na horizontal; vestibular ⊙ e lingual ⊗
@@ -1440,7 +1446,7 @@ self.PD_CONTA3D = "boca-conta.js";
         if (fora) g.appendChild(S("path", { d: o, class: "dc-vazio" })); else foto(g, "cima", d);
         if (!fora && a === "banda" && fixo) g.appendChild(S("path", { d: o, class: "dc-banda" }));
         if (!fora && st.tipo === "alinh") g.appendChild(S("path", { d: o, class: "dc-alinh" }));
-        if (!fora && IMP.has(d)) { const b = S("g", { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})` }), r = Math.min(...med(d)) * 0.3; b.append(S("circle", { cx: 0, cy: 0, r, class: "im-pino" }), S("path", { d: "M -4 0 L 4 0 M 0 -4 L 0 4", class: "im-hex" })); g.appendChild(b); }
+        if (!fora && IMP.has(d)) { const b = S("g", { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})` }), r = Math.min(...med(d)) * 0.3, h = r * 0.62; b.append(S("circle", { cx: 0, cy: 0, r: (r * 1.28).toFixed(1), class: "im-anel" }), S("circle", { cx: 0, cy: 0, r, class: "im-pino" }), S("path", { d: "M " + [0, 1, 2, 3, 4, 5].map((n) => (h * Math.cos(n * Math.PI / 3)).toFixed(1) + " " + (h * Math.sin(n * Math.PI / 3)).toFixed(1)).join(" L ") + " Z", class: "im-hex" })); g.appendChild(b); }
         if (!fora && SAI.has(d)) g.appendChild(S("path", { d: `M ${(p.x - 13).toFixed(1)} ${(p.y - 13).toFixed(1)} l 26 26 M ${(p.x + 13).toFixed(1)} ${(p.y - 13).toFixed(1)} l -26 26`, class: "dc-sai" }));
         numCima(g, d, fora ? " fora" : ""); dente(d, g, rotulo(d)); dentes.appendChild(g);
         const ac = fixo && temAc(d);
@@ -1481,14 +1487,15 @@ self.PD_CONTA3D = "boca-conta.js";
   /** R8.98 · Implantodontia: as duas arcadas vistas de cima; implante = parafuso no lugar do dente, enxerto = área marcada,
    *  protocolo = barra de titânio ligando os pinos e a prótese por cima. st = { implantes: {d: {...}}, enxerto: {d: true}, protocolo: { sup, inf } } */
   function bocaImplante(box, st, aoTocar, op) {
-    const aus = new Set(((op && op.ausentes) || []).map(String));
+    const aus = new Set(((op && op.ausentes) || []).map(String)), sai = new Set(((op && op.sai) || []).map(String));
     const VB = VB_C, svg = S("svg", { class: "dc-svg im-svg", viewBox: VB.join(" "), role: "group", "aria-label": "Arcadas vistas de cima: toque no dente" });
     svg.innerHTML = "<defs>" + DEFS + "</defs>";
     svg.appendChild(S("rect", { x: VB[0], y: VB[1], width: VB[2], height: VB[3], rx: 22, class: "dc-fundo" }));
     const imp = st.implantes || {}, enx = st.enxerto || {}, prot = st.protocolo || {};
     svg.appendChild(gengiva("cima"));
-    for (const [lista, k] of [[SUP, "sup"], [INF, "inf"]]) { // protocolo: barra de titânio pelos pinos e a prótese (dentes de 6 a 6) por cima
+    for (const [lista, k] of [[SUP, "sup"], [INF, "inf"]]) { // protocolo: a prótese inteira (base cor de gengiva com os dentes de 6 a 6) presa nos pinos
       if (!prot[k]) continue; const pins = lista.filter((d) => imp[d]);
+      svg.appendChild(S("polyline", { points: lista.filter((d) => Number(d[1]) <= 6).map((d) => P[d].x.toFixed(1) + "," + P[d].y.toFixed(1)).join(" "), class: "im-base" }));
       if (pins.length > 1) svg.appendChild(S("polyline", { points: pins.map((d) => P[d].x.toFixed(1) + "," + P[d].y.toFixed(1)).join(" "), class: "im-barra" }));
     }
     rotulos(svg);
@@ -1497,9 +1504,10 @@ self.PD_CONTA3D = "boca-conta.js";
       const g = S("g", { class: "dc-dente im-d" + (imp[d] ? " imp" + (imp[d].feito ? " ok" : "") : "") + (enx[d] ? " enx" : "") + (protArc && !noProt ? " fora" : "") + (aus.has(d) && !imp[d] && !(st.ponte || {})[d] ? " aus" : "") + ((st.ponte || {})[d] ? " ponte" : ""), tabindex: 0, role: "button", "aria-label": "Dente " + d + (imp[d] ? " · implante" : "") + (enx[d] ? " · enxerto" : "") }), at = { transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.ang.toFixed(1)})` }, o = ARTE.cima.d[d].o, b = S("g", at);
       if (enx[d]) { const x = S("g", at); x.appendChild(S("ellipse", { cx: 0, cy: 0, rx: f[0] / 2 + 7, ry: f[1] / 2 + 8, class: "im-enx" })); g.appendChild(x); }
       if (imp[d] && !noProt) { g.appendChild(S("path", { d: o, class: "dc-toque" })); b.appendChild(S("circle", { cx: 0, cy: 0, r: Math.min(f[0], f[1]) * 0.34, class: "im-pino" })); b.appendChild(S("path", { d: "M -4 0 L 4 0 M 0 -4 L 0 4", class: "im-hex" })); }
-      else if (protArc && !noProt) g.appendChild(S("path", { d: o, class: "dc-vazio" }));
+      else if (protArc && !noProt) g.appendChild(S("path", { d: o, class: "dc-toque" }));
       else { foto(g, "cima", d); if (noProt) g.classList.add("prot"); }
       if (imp[d] && noProt) b.appendChild(S("circle", { cx: 0, cy: 0, r: 5, class: "im-pino pq" }));
+      if (sai.has(d) && !protArc) b.appendChild(S("path", { d: "M -13 -13 l 26 26 M 13 -13 l -26 26", class: "dc-sai" }));
       g.appendChild(b); numCima(g, d);
       g.addEventListener("click", () => aoTocar(d)); g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aoTocar(d); } });
       svg.appendChild(g);
@@ -1511,32 +1519,51 @@ self.PD_CONTA3D = "boca-conta.js";
   function bocaImplanteFrente(box, st, aoTocar, op) {
     const G = root.SMOdontoDesenho || root.SMOdonto; op = op || {};
     if (!G || !G.geomOf) return bocaImplante(box, st, aoTocar, op);
-    const tras = !!op.tras, aus = new Set((op.ausentes || []).map(String)), imp = st.implantes || {}, enx = st.enxerto || {}, prot = st.protocolo || {}; const pte = st.ponte || {};
+    const tras = !!op.tras, sai = new Set((op.sai || []).map(String)), aus = new Set((op.ausentes || []).map(String)), imp = st.implantes || {}, enx = st.enxerto || {}, prot = st.protocolo || {}; const pte = st.ponte || {};
     const K = 0.6, GAP = 3, ALT = 226 * K, f1 = (n) => Math.round(n * 10) / 10, geo = (d) => G.geomOf(d, false);
     const larg = (l) => l.reduce((a, d) => a + geo(d).w * K + GAP, 0), W = Math.ceil(Math.max(larg(SUP), larg(INF)) + 28), H = Math.ceil(ALT * 2 + 64), MID = H / 2;
     const svg = S("svg", { class: "dc-svg im-svg im-frente", viewBox: `0 0 ${W} ${H}`, role: "group", "aria-label": (tras ? "Arcadas vistas por trás" : "Arcadas vistas de frente") + ": toque no dente" });
     svg.appendChild(S("rect", { x: 0, y: 0, width: W, height: H, rx: 22, class: "dc-fundo" }));
     svg.appendChild(S("rect", { x: 10, y: 26, width: W - 20, height: MID - 26 - 40 * K, rx: 14, class: "im-osso" }));
     svg.appendChild(S("rect", { x: 10, y: MID + 40 * K, width: W - 20, height: MID - 26 - 40 * K, rx: 14, class: "im-osso" }));
+    // R10.2 · protocolo: nenhum dente natural. Implantes no osso (os das pontas inclinados), mini pilares, barra e a prótese numa peça só, com a gengiva dela
+    function protocoloFrente(svg, lista, sup, y0, x0) {
+      const pos = []; let x = x0; for (const d of lista) { const w = geo(d).w * K; pos.push({ d, cx: x + w / 2, w }); x += w + GAP; }
+      const arc6 = pos.filter((p) => Number(p.d[1]) <= 6), ch = Math.max(...arc6.map((p) => geo(p.d).ch)), u = (n) => f1(n / K), g = S("g", { transform: `translate(0 ${f1(y0)}) scale(${K} ${sup ? K : -K})`, class: "im-pt" }), P = [], pin = pos.filter((p) => imp[p.d]);
+      const x1 = u(arc6[0].cx - arc6[0].w / 2 - 3), x2 = u(arc6[arc6.length - 1].cx + arc6[arc6.length - 1].w / 2 + 3), topo = -ch - 34, len = 96, wi = 20;
+      pin.forEach((p, i) => { const ang = pin.length > 3 && (i === 0 || i === pin.length - 1) ? (i === 0 ? -1 : 1) * 17 : 0, Q = [];
+        if (enx[p.d]) Q.push('<g class="im-enx-gr">' + GR.map(([gx, gy, r]) => `<circle cx="${gx}" cy="${f1(-len + 4 + gy)}" r="${r}"/>`).join("") + "</g>");
+        Q.push(`<path class="im-co" d="M ${-wi / 2} 0 L ${wi / 2} 0 L ${wi / 2 - 3} ${-len + 16} Q 0 ${-len - 6} ${-wi / 2 + 3} ${-len + 16} Z"/>`); for (let y = -10; y > -len + 14; y -= 12) Q.push(`<path class="im-ro" d="M ${-wi / 2 - 3} ${y} L ${wi / 2 + 3} ${y - 5}"/>`);
+        P.push(`<g class="${imp[p.d].feito ? "im-ok" : ""}" transform="translate(${u(p.cx)} ${topo}) rotate(${ang})">${Q.join("")}</g>`); });
+      P.push(`<rect class="im-reb" x="${u(pos[0].cx - pos[0].w / 2)}" y="${topo - 6}" width="${u(pos[15].cx + pos[15].w / 2 - pos[0].cx + pos[0].w / 2)}" height="18" rx="9"/>`);
+      for (const p of pin) P.push(`<rect class="im-co" x="${f1(p.cx / K - 7)}" y="${topo + 4}" width="14" height="18" rx="3"/>`);
+      if (pin.length > 1) P.push(`<rect class="im-br" x="${f1(pin[0].cx / K - 12)}" y="${topo + 14}" width="${f1((pin[pin.length - 1].cx - pin[0].cx) / K + 24)}" height="8" rx="4"/>`);
+      P.push(`<rect class="im-gen" x="${x1}" y="${f1(-ch - 10)}" width="${f1(x2 - x1)}" height="${f1(ch * 0.62)}" rx="16"/>`);
+      for (const p of arc6) P.push(`<path class="cr" transform="translate(${u(p.cx)} 0)" d="${geo(p.d).crown}"/>`);
+      g.innerHTML = P.join(""); svg.appendChild(g);
+      for (const p of pos) { const b = S("g", { class: "dc-dente im-d im-df pt" + (imp[p.d] ? " imp" + (imp[p.d].feito ? " ok" : "") : " aus"), tabindex: 0, role: "button", "aria-label": "Posição " + p.d + (imp[p.d] ? ", implante do protocolo" : ", sem dente") });
+        b.appendChild(S("rect", { x: f1(p.cx - p.w / 2 - 1), y: f1(sup ? 4 : y0), width: f1(p.w + 2), height: f1(sup ? y0 - 4 : H - y0 - 4), rx: 6, class: "dc-toque" })); b.appendChild(S("text", { x: f1(p.cx), y: sup ? 18 : H - 8, "text-anchor": "middle", class: "dc-num" })).textContent = p.d;
+        b.addEventListener("click", () => aoTocar(p.d)); b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aoTocar(p.d); } }); svg.appendChild(b); }
+    }
     const GR = [[0, 0, 7], [-11, 4, 5.5], [11, 4, 5.5], [-6, -9, 5], [7, -9, 5], [-15, -8, 4], [15, -7, 4], [0, 12, 5], [-9, 15, 3.6], [9, 14, 3.8]];
     for (const [l0, sup] of [[SUP, true], [INF, false]]) {
       const lista = tras ? [...l0].reverse() : l0, arc = sup ? "sup" : "inf";
       let x = (W - larg(lista)) / 2 + GAP / 2; const y0 = sup ? MID - 5 : MID + 5;
-      const pinos = [];
+      if (prot[arc]) { protocoloFrente(svg, lista, sup, y0, x); continue; }
       for (const d of lista) {
-        const g = geo(d), w = g.w * K, cx = x + w / 2, n = Number(d[1]), ch = g.ch; x += w + GAP;
-        const noProt = prot[arc] && n <= 6, pontico = pte[d] && aus.has(d) && !imp[d], fora = !pontico && ((prot[arc] && !noProt && !imp[d]) || (aus.has(d) && !imp[d]));
+        const g = geo(d), w = g.w * K, cx = x + w / 2, ch = g.ch; x += w + GAP;
+        const pontico = pte[d] && aus.has(d) && !imp[d], fora = !pontico && aus.has(d) && !imp[d];
         const P = [`<rect class="dc-toque" x="${f1(-g.w / 2 - 2)}" y="${f1(-ALT / K + 4)}" width="${f1(g.w + 4)}" height="${f1(ALT / K)}" rx="10"/>`];
         if (imp[d]) {
           const top = -ch + 2, len = 118, wi = 22;
           if (enx[d]) P.push('<g class="im-enx-gr">' + GR.map(([gx, gy, r]) => `<circle cx="${gx}" cy="${f1(top - len + 4 + gy)}" r="${r}"/>`).join("") + "</g>");
           P.push(`<path class="im-co" d="M ${-wi / 2} ${top} L ${wi / 2} ${top} L ${wi / 2 - 3} ${top - len + 16} Q 0 ${top - len - 6} ${-wi / 2 + 3} ${top - len + 16} Z"/>`);
           for (let y = top - 10; y > top - len + 14; y -= 12) P.push(`<path class="im-ro" d="M ${-wi / 2 - 3} ${y} L ${wi / 2 + 3} ${y - 5}"/>`);
-          pinos.push(cx);
         } else if (!fora && !pontico) P.push('<g class="rz">' + g.rootPaths.map((r) => `<path d="${r}"/>`).join("") + "</g>");
         else if (enx[d]) P.push('<g class="im-enx-gr">' + GR.map(([gx, gy, r]) => `<circle cx="${gx}" cy="${f1(-ch - 60 + gy)}" r="${r}"/>`).join("") + "</g>");
-        if (!fora) P.push(`<path class="cr${noProt ? " pr" : ""}${imp[d] && !noProt ? " pr" : ""}" d="${g.crown}"/>`);
+        if (!fora) P.push(`<path class="cr${imp[d] ? " pr" : ""}" d="${g.crown}"/>`);
         else P.push(`<rect class="im-reb" x="${f1(-g.w / 2 + 1)}" y="${f1(-ch - 16)}" width="${f1(g.w - 2)}" height="34" rx="16"/>`); // R9.09: dente que falta = rebordo de gengiva, sem coroa fantasma
+        if (sai.has(d)) { const [h, a, z] = imp[d] ? [g.w * 0.31, ch * 0.86, -ch * 0.14] : [g.w / 2 + 6, ch + 40, 14]; P.push(`<g class="ex"><path d="M ${f1(-h)} ${f1(-a)} L ${f1(h)} ${f1(z)}"/><path d="M ${f1(h)} ${f1(-a)} L ${f1(-h)} ${f1(z)}"/></g>`); } // R10.2: vai sair
         const b = S("g", { class: "dc-dente im-d im-df" + (imp[d] ? " imp" + (imp[d].feito ? " ok" : "") : "") + (enx[d] ? " enx" : "") + (fora ? " aus" : "") + (pte[d] ? " ponte" : ""), tabindex: 0, role: "button", "aria-label": "Dente " + d + (imp[d] ? ", implante" : "") + (enx[d] ? ", enxerto" : "") + (fora ? ", ausente" : "") });
         const t = S("g", { transform: `translate(${f1(cx)} ${f1(y0)}) scale(${tras ? -K : K} ${sup ? K : -K})` }); t.innerHTML = P.join(""); b.appendChild(t);
         b.appendChild(S("text", { x: f1(cx), y: sup ? 18 : H - 8, "text-anchor": "middle", class: "dc-num" })).textContent = d;
@@ -1545,7 +1572,6 @@ self.PD_CONTA3D = "boca-conta.js";
       }
       const pts = []; { let xx = (W - larg(lista)) / 2 + GAP / 2; for (const d of lista) { const w = geo(d).w * K; if (pte[d]) pts.push(xx + w / 2); xx += w + GAP; } }
       if (pts.length > 1) svg.appendChild(S("path", { d: `M ${f1(Math.min(...pts))} ${f1(sup ? y0 - 30 * K : y0 + 30 * K)} L ${f1(Math.max(...pts))} ${f1(sup ? y0 - 30 * K : y0 + 30 * K)}`, class: "im-ponte" }));
-      if (prot[arc] && pinos.length > 1) svg.appendChild(S("path", { d: `M ${f1(Math.min(...pinos))} ${f1(sup ? y0 - 42 * K : y0 + 42 * K)} L ${f1(Math.max(...pinos))} ${f1(sup ? y0 - 42 * K : y0 + 42 * K)}`, class: "im-barra" }));
     }
     box.appendChild(svg); return svg;
   }
@@ -2204,7 +2230,7 @@ self.PD_CONTA3D = "boca-conta.js";
   const SVGNS = "http://www.w3.org/2000/svg", E = (tg, at) => { const e = document.createElementNS(SVGNS, tg); for (const k in at) e.setAttribute(k, at[k]); return e; };
   const mm = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  const ICS = { girar: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>', tela: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', medir: '<path d="M3 16.5 16.5 3 21 7.5 7.5 21zM7 12.5l2 2M10 9.5l2.6 2.6M13 6.500l2 2"/>', lupa: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/>', perto: '<path d="M12 5v14M5 12h14"/>', longe: '<path d="M5 12h14"/>', mais: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', foto: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>' };
+  const ICS = { trava: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', solta: '<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/>', girar: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>', tela: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', medir: '<path d="M3 16.5 16.5 3 21 7.5 7.5 21zM7 12.5l2 2M10 9.5l2.6 2.6M13 6.500l2 2"/>', lupa: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21M10.500 7.800v5.400M7.800 10.500h5.400"/>', perto: '<path d="M12 5v14M5 12h14"/>', longe: '<path d="M5 12h14"/>', mais: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', foto: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>' };
   // desenho dos três aparelhos nos botões
   const APS = { braq: ["Fixo", '<rect x="8" y="8" width="8" height="8" rx="2"/><path d="M2 12h6M16 12h6M12 8v8"/>'], alin: ["Invisível", '<path d="M4 7c0 9 3 12 8 12s8-3 8-12c0-1.600-2.500-1.600-2.700 0-.3 5-1.700 7.500-5.300 7.500S7 12 6.700 7C6.500 5.400 4 5.400 4 7z"/>'], rem: ["Móvel", '<path d="M5 17c0-7 3-11 7-11s7 4 7 11c-4-2-10-2-14 0zM5 17l-2-3M19 17l2-3"/>'] };
   const lerBonito = () => { try { return localStorage.getItem("pd.scan.bonito") !== "nao"; } catch (e) { return true; } };
@@ -2447,7 +2473,7 @@ self.PD_CONTA3D = "boca-conta.js";
     function medidaPerto(cx, cy) { const r = palco.getBoundingClientRect(); let k = -1, dm = 24; st.medidas.forEach((d, i) => { if (!visivel(d.arc)) return; const q = proj(d.a.map((v, j) => (v + d.b[j]) / 2), r.width, r.height, d.arc), e = Math.hypot(q[0] - (cx - r.left), q[1] - 12 - (cy - r.top)); if (e < dm) { dm = e; k = i; } }); return k; }
     const fixa = (v) => v.map((x) => Math.round(x * 1000) / 1000);
     // R9.19: aparelho fixo: arrastar cola o bráquete em outro lugar; um toque tira; tocar no dente sem bráquete põe
-    const colando = () => sim && ap === "braq" && !modo && !opt.vitrine;
+    const travado = () => !!(st.sim && st.sim.trava), colando = () => sim && ap === "braq" && !modo && !opt.vitrine && !travado(); // R10.2: travado = só gira e aproxima
     function braqPerto(cx, cy) { const r = palco.getBoundingClientRect(); let q = null, dm = 24; for (const m of ms) if (m.ver && m.B) for (const d of m.B.r.dentes) { if (d.sem || !temBr(d, bracos())) continue; const f = naFace(d, bracos(), m.B.sg); if (!virado({ p: f.p, n: f.ez, arc: m.arc })) continue; const e = O.noTempo(andam(m.B).find((x) => x.id === d.id), t / maxEt), z = proj(O.aplica(e, f.p), r.width, r.height, m.arc), k = Math.hypot(z[0] - (cx - r.left), z[1] - (cy - r.top)); if (k < dm) { dm = k; q = { m, d }; } } return q; }
     function poeBr(m, d, v) { const b = Object.assign({}, st.sim && st.sim.braq); b[d.n] = v; if (BO.aoBraq) BO.aoBraq(String(d.n), !!v); st.sim = Object.assign({}, st.sim, { braq: b }); m.B.puxa = null; m.B.novoBr = true; }
     function colaEm(cx, cy, so) { // põe o bráquete onde o dedo está
@@ -2518,6 +2544,9 @@ self.PD_CONTA3D = "boca-conta.js";
       bGiro.setAttribute("aria-pressed", "true"); let t0 = performance.now();
       const passo = (now) => { yaw += (now - t0) * 0.0006; t0 = now; desenha(); giro = requestAnimationFrame(passo); }; giro = requestAnimationFrame(passo);
     });
+    if (O && !OD && !opt.vitrine) { // R10.2: trava o movimento: o dedo não tira nem arrasta bráquete, ponto ou medida
+      const bT = acao("solta", "Travar o movimento", () => { salvaSim({ trava: !travado() }); modo = ""; pend = -1; med = null; pintaT(); pintaSim(); pinta(); desenha(); }), pintaT = () => { const v = travado(); bT.setAttribute("aria-pressed", String(v)); bT.title = v ? "Destravar o movimento" : "Travar o movimento"; bT.setAttribute("aria-label", bT.title); bT.querySelector("svg").innerHTML = ICS[v ? "trava" : "solta"]; }; pintaT();
+    }
     if (wrap.requestFullscreen) acao("tela", "Tela cheia", () => (document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen()).catch(() => null));
     if (opt.foto) acao("foto", "Guardar esta imagem nos anexos", () => {
       desenha(); // o WebGL só garante a imagem logo depois de desenhar
@@ -2538,8 +2567,8 @@ self.PD_CONTA3D = "boca-conta.js";
     for (const [k, y, p, so] of VISTAS) { if (so && ms.length > 1 && !ms.some((m) => m.arc === so)) continue; if (so && ms.length < 2) continue; bt(k, () => { paraGiro(); yaw = y; pitch = p; mostra(so); desenha(); }, verg); }
     if (ms.length < 2) { bt("Cima", () => { yaw = 0; pitch = -Math.PI / 2; desenha(); }, verg); bt("Baixo", () => { yaw = Math.PI; pitch = Math.PI / 2; desenha(); }, verg); }
     const fer = {}, FER = opt.ferramentas || [["braq", "Bráquete"], ["mov", "Movimento"], ["med", "Medir"], ["tirar", "Tirar"]];
-    const pinta = () => { toqueCv(); for (const k in fer) fer[k].setAttribute("aria-pressed", String(modo === k)); dica.textContent = modo === "braq" ? "Toque no dente para pôr o bráquete." : modo === "mov" ? "Toque num bráquete e depois para onde o dente vai." : modo === "med" ? "Toque em dois pontos para medir a distância (mm)." : modo === "tirar" ? "Toque no bráquete ou na medida para tirar." : modo === "div" ? "Toque onde um dente termina e o outro começa." : colando() ? "Arraste o bráquete para colar onde quiser. Um toque tira." : dica0; };
-    const muda = (k) => { modo = modo === k ? "" : k; pend = -1; med = null; if (modo && t && sim) { cancelAnimationFrame(anim); mudaT(0); } pintaSim(); pinta(); desenha(); };
+    const pinta = () => { toqueCv(); for (const k in fer) fer[k].setAttribute("aria-pressed", String(modo === k)); dica.textContent = travado() ? "Movimento travado. Toque no cadeado para destravar." : modo === "braq" ? "Toque no dente para pôr o bráquete." : modo === "mov" ? "Toque num bráquete e depois para onde o dente vai." : modo === "med" ? "Toque em dois pontos para medir a distância (mm)." : modo === "tirar" ? "Toque no bráquete ou na medida para tirar." : modo === "div" ? "Toque onde um dente termina e o outro começa." : colando() ? "Arraste o bráquete para colar onde quiser. Um toque tira." : dica0; };
+    const muda = (k) => { if (travado()) { dica.textContent = "Movimento travado. Toque no cadeado para destravar."; return; } modo = modo === k ? "" : k; pend = -1; med = null; if (modo && t && sim) { cancelAnimationFrame(anim); mudaT(0); } pintaSim(); pinta(); desenha(); };
     for (const [k, tx] of FER) fer[k] = k === "med" ? acao("medir", "Medir", () => muda("med")) : bt(k === "tirar" ? "Tirar medida ou marca" : k === "braq" ? "Marcar ponto" : k === "mov" ? "Desenhar movimento" : tx, () => { painel.hidden = true; bMais.setAttribute("aria-pressed", "false"); muda(k); }, bar);
     if (fer.med) acts.prepend(fer.med);
     const bMais = acao("mais", "Mais opções", () => { painel.hidden = !painel.hidden; bMais.setAttribute("aria-pressed", String(!painel.hidden)); });
