@@ -22,7 +22,9 @@
   }
   async function carrega() {
     const r = await fetch(SB + "/functions/v1/prontudoc/clinica?c=" + encodeURIComponent(slug)), j = await r.json().catch(() => null); if (r.status === 404) return aviso("Esta página não existe ou saiu do ar."); if (!r.ok || !j) throw new Error("servidor"); D = j; const y = scrollY; desenha(); scrollTo(0, y);
-    if (/^data:image\/(png|webp|jpeg);base64,/.test(D.logo || "") && !document.querySelector('link[rel="icon"]')) { const i = document.createElement("link"); i.rel = "icon"; i.href = D.logo; document.head.appendChild(i); }
+    if (/^data:image\/(png|webp|jpeg);base64,/.test(D.logo || "") && !document.querySelector('link[rel="icon"]')) { const i = document.createElement("link"); i.rel = "icon"; i.href = D.logo; document.head.appendChild(i);
+      const im = new Image(); im.onload = () => { const c = document.createElement("canvas"), x = c.getContext("2d"), k = Math.min(150 / im.width, 150 / im.height), w = im.width * k, h = im.height * k, a = document.createElement("link"); c.width = c.height = 180; x.fillStyle = "#fff"; x.fillRect(0, 0, 180, 180); x.drawImage(im, 90 - w / 2, 90 - h / 2, w, h); a.rel = "apple-touch-icon"; a.href = c.toDataURL("image/png"); document.head.appendChild(a); }; im.src = D.logo; // R10.4: na tela inicial do iPhone, o logo da clínica em fundo branco
+    }
   }
   addEventListener("popstate", () => { if (D) { desenha(); scrollTo(0, 0); } });
   if (!/^[a-z0-9-]{3,40}$/.test(slug || "")) return aviso("Esta página não existe.");

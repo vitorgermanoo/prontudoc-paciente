@@ -1,12 +1,14 @@
 // Prontudoc R9.50 · abre o Prontudoc por link. As telas vêm num pacote só (app-codigo.bin) e ficam guardadas: depois da primeira vez abre até sem internet.
 // As imagens são buscadas uma a uma, só quando aparecem, de dentro dos pacotes app-imagens-N.png (só o nome é de imagem: o GitHub compacta os .bin e aí o pedaço pedido vinha errado em alguns navegadores, como o Opera do tablet).
-const VERSAO = "1.5.247-0171bf81", RAIZ = new URL("./", self.location).href, APP = RAIZ + "app/", COD = "pd-codigo-" + VERSAO, IMG = "pd-imagens-dc68b67256";
+const VERSAO = "1.5.248-d0a8ba19", RAIZ = new URL("./", self.location).href, APP = RAIZ + "app/", COD = "pd-codigo-" + VERSAO, IMG = "pd-imagens-feed2ecc89";
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' data: blob: https://ysztktjvkdbskpsosfjp.supabase.co wss://ysztktjvkdbskpsosfjp.supabase.co https://generativelanguage.googleapis.com https://api.openai.com https://openrouter.ai https://commons.wikimedia.org https://upload.wikimedia.org; frame-src 'self' data: blob: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
 const cabeca = (tipo, html) => Object.assign({ "Content-Type": tipo, "X-Content-Type-Options": "nosniff" }, html ? { "Content-Security-Policy": CSP, "Referrer-Policy": "no-referrer" } : {});
 async function instalar() {
   const r = await fetch(RAIZ + "app-codigo.bin?v=" + VERSAO, { cache: "no-store" }); if (!r.ok) throw new Error("pacote " + r.status);
-  const b = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), n = new DataView(b).getUint32(0), ind = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), c = await caches.open(COD);
-  await Promise.all(ind.map(([p, tipo, de, tam]) => c.put(APP + p, new Response(b.slice(4 + n + de, 4 + n + de + tam), { headers: cabeca(tipo, tipo.startsWith("text/html")) }))));
+  const b = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), n = new DataView(b).getUint32(0), ind = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), c = await caches.open(COD), onde = new Map(ind.map((x) => [x[0], x])), parte = (x) => new Uint8Array(b, 4 + n + x[2], x[3]);
+  // R10.4: "juntos" (de = -1) são vários .js num arquivo só; cada um no seu try, para o erro de um não parar os outros
+  const corpo = (x) => (x[2] < 0 ? new Blob(x[3].flatMap((f) => ["try{", parte(onde.get(f)), "\n}catch(e){setTimeout(()=>{throw e})}\n"])) : parte(x));
+  await Promise.all(ind.map((x) => c.put(APP + x[0], new Response(corpo(x), { headers: cabeca(x[1], x[1].startsWith("text/html")) }))));
 }
 self.addEventListener("install", (e) => e.waitUntil(instalar()));
 self.addEventListener("message", (e) => { if (e.data === "entrar") self.skipWaiting(); });
