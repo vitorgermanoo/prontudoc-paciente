@@ -3,7 +3,7 @@
 html.pb-on{--pb-f:#fff;--pb-tx:#17181C;--pb-t2:#5A5F69;--pb-on:rgba(116,118,136,.14);--pb-an:rgba(20,24,34,.08);--pb-s:0 1px 2px rgba(20,24,34,.06),0 16px 36px -14px rgba(20,24,34,.34);
   --pb-solta:max(10px,calc(env(safe-area-inset-bottom,0px) - 12px));
   --pb-rb:radial-gradient(75% 75% at 12% 8%,#8FBCFF,transparent),radial-gradient(75% 75% at 96% 14%,#BC9DFF,transparent),radial-gradient(85% 85% at 90% 100%,#FFB48C,transparent),radial-gradient(75% 75% at 6% 100%,#8FE0C3,transparent),#E6E8FB}
-html.pb-on[data-theme="dark"]{--pb-f:#2A2B31;--pb-tx:#F3F4F6;--pb-t2:#B4B7C0;--pb-on:rgba(255,255,255,.13);--pb-an:rgba(255,255,255,.12);--pb-s:0 16px 36px -14px rgba(0,0,0,.8)}
+html.pb-on[data-theme="dark"]{--pb-f:#3E3F44;--pb-tx:#F3F4F6;--pb-t2:#B4B7C0;--pb-on:rgba(255,255,255,.13);--pb-an:rgba(255,255,255,.12);--pb-s:0 16px 36px -14px rgba(0,0,0,.8)}
 /* R9.86: vidro de verdade, quase sem branco. A beirada pega a luz (com um fio de cor) */
 html.pb-on.pb-vidro{--pb-f:linear-gradient(172deg,rgba(255,255,255,.36),rgba(255,255,255,.1) 46%,rgba(255,255,255,.24));--pb-on:linear-gradient(172deg,rgba(116,120,150,.1),rgba(116,120,150,.24));
   --pb-an:conic-gradient(from 300deg,#fff,rgba(143,188,255,.75) 12%,rgba(255,255,255,.25) 26%,rgba(188,157,255,.55) 38%,#fff 50%,rgba(255,180,140,.6) 62%,rgba(255,255,255,.25) 76%,rgba(143,224,195,.55) 88%,#fff);
@@ -13,7 +13,7 @@ html.pb-on.pb-vidro[data-theme="dark"]{--pb-f:linear-gradient(172deg,rgba(84,87,
 /* R9.87: um desfoque só, pequeno e sem máscara; o botão do meio, que já é colorido, só desfoca quando abre */
 html.pb-vidro .pb-ba{-webkit-backdrop-filter:blur(6px) saturate(1.5);backdrop-filter:blur(6px) saturate(1.5)}
 html.pb-vidro .pb-g.aberta{--pb-f:linear-gradient(170deg,rgba(255,255,255,.78),rgba(255,255,255,.62));-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5)}html.pb-vidro[data-theme="dark"] .pb-g.aberta{--pb-f:linear-gradient(170deg,rgba(70,72,82,.8),rgba(34,35,41,.72))}
-@media (prefers-reduced-transparency:reduce){html.pb-on.pb-vidro{--pb-f:#fff}html.pb-vidro :is(.pb-ba,.pb-g.aberta){-webkit-backdrop-filter:none;backdrop-filter:none}html.pb-on.pb-vidro[data-theme="dark"]{--pb-f:#2A2B31}}
+@media (prefers-reduced-transparency:reduce){html.pb-on.pb-vidro{--pb-f:#fff}html.pb-vidro :is(.pb-ba,.pb-g.aberta){-webkit-backdrop-filter:none;backdrop-filter:none}html.pb-on.pb-vidro[data-theme="dark"]{--pb-f:#3E3F44}}
 
 html.pb-on .pb-raiz:not([data-vazia]){display:block;position:fixed;inset:0;z-index:var(--pb-z,20);pointer-events:none;font-family:"PD Montserrat",var(--sans,system-ui),-apple-system,sans-serif;color:var(--pb-tx);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .pb-raiz button{appearance:none;margin:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:none}.pb-raiz :focus-visible{outline:2px solid currentColor;outline-offset:-3px}

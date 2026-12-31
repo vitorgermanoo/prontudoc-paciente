@@ -310,7 +310,9 @@
     // R9.55: a escolha também fica em "proc.atalhos.<tipo>.<quem>", que vai para os outros aparelhos; o localStorage é só a cópia rápida deste
     longe: (tipo) => "proc.atalhos." + tipo + "." + (lsGet("pd.usuario") || "dono"),
     async gravar(tipo, lista) { try { if (lista) localStorage.setItem(atalhos.chave(tipo), lista.join(",")); else localStorage.removeItem(atalhos.chave(tipo)); await chrome.storage.local.set({ [atalhos.longe(tipo)]: lista || [] }); } catch (e) { /* sem storage */ } },
-    async carregar() { try { for (const tipo of ["dente", "extra"]) { const k = atalhos.longe(tipo), v = (await chrome.storage.local.get(k))[k], c = atalhos.chave(tipo), aqui = lsGet(c); if (Array.isArray(v)) { if (v.length) localStorage.setItem(c, v.join(",")); else localStorage.removeItem(c); } else if (aqui) await chrome.storage.local.set({ [k]: aqui.split(",").filter(Boolean) }); } } catch (e) { /* sem storage */ } },
+    async carregar() { try { for (const tipo of ["dente", "extra"]) { const k = atalhos.longe(tipo), v = (await chrome.storage.local.get(k))[k], c = atalhos.chave(tipo), aqui = lsGet(c); if (Array.isArray(v)) { if (v.length) localStorage.setItem(c, v.join(",")); else localStorage.removeItem(c); } else if (aqui) await chrome.storage.local.set({ [k]: aqui.split(",").filter(Boolean) }); }
+      // R10.5: a "Avaliação em cirurgia" tinha ficado fixada na tela do dente sem querer. Sai uma vez só, em todos os aparelhos; quem quiser fixa de novo
+      const AV = "c:aval-cirurgia", feito = "proc.atalhos.aval." + (lsGet("pd.usuario") || "dono"), l = (lsGet(atalhos.chave("dente")) || "").split(","); if (!(await chrome.storage.local.get(feito))[feito]) { if (l.includes(AV)) await atalhos.gravar("dente", l.filter((x) => x && x !== AV)); await chrome.storage.local.set({ [feito]: 1 }); } } catch (e) { /* sem storage */ } },
   };
   const brl = (v) => "R$ " + v.toLocaleString("pt-BR", Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // R9.10: senha de cada pessoa (qualquer texto, não só 4 números). Guardada como SHA-256 com sal ("s1:sal:hash"), nunca o texto;

@@ -281,9 +281,9 @@
       const eu = ++vez, c = await cfg(), pac = await o.pac(); if (eu !== vez) return;
       const tipo = TIPO[atual]; box.textContent = ""; conta = null;
       if (atual === "Financeira") return financeira(pac);
-      if (/^Cartão/.test(atual) && o.soReceber && o.confirma && CELULAR() && ANDROID()) { // R9.87: cartão por aproximação no próprio celular
+      if (/^Cartão/.test(atual) && o.soReceber && o.confirma && CELULAR() && ANDROID() && !(o.junto && o.junto())) { // R9.87: cartão por aproximação no próprio celular
         const debito = /débito/.test(atual), vz = el("select", "cl-in", null, { "aria-label": "Parcelas" }); for (let q = 1; q <= 12; q++) vz.appendChild(new Option(q === 1 ? "À vista" : q + " vezes", String(q)));
-        const b = btn("Aproximar o cartão no celular", "", "cel", () => tap(o, debito ? 1 : Number(vz.value), debito)); if (!debito) box.appendChild(campo("Parcelas", vz)); box.append(b, el("p", "cob-tx", "Pelo aplicativo do Asaas, com a sua conta. Precisa de Android 10 ou mais novo, com aproximação (NFC). A taxa é a do Asaas.")); return;
+        const b = btn("Aproximar o cartão no celular", "", "cel", () => tap(o, debito ? 1 : o.parcelas ? o.parcelas() : Number(vz.value), debito)); if (!debito && !o.parcelas) box.appendChild(campo("Parcelas", vz)); box.append(b, el("p", "cob-tx", "Pelo aplicativo do Asaas, com a sua conta. Precisa de Android 10 ou mais novo, com aproximação (NFC). A taxa é a do Asaas.")); return;
       }
       if ((!tipo || o.soReceber) && atual !== "Pix") return;
       const semCpf = !cpfOk(so(pac && pac.cpf)) && !cnpjOk(so(pac && pac.cpf)), cpf = semCpf ? el("input", "cl-in", null, { inputmode: "numeric", placeholder: "000.000.000-00", "aria-label": "CPF do paciente", maxlength: "14" }) : null; if (cpf) cpf.oninput = () => { cpf.value = C.cpfBR(cpf.value); };
@@ -355,6 +355,6 @@
   /** R9.99 · pede ao Asaas para avisar na hora. Uma vez por conta; sem a permissão na chave, a conferência de sempre continua. */
   async function ligarAviso() { const c = await cfg(); if (!c.asaas || c.aviso != null) return; const eu = await root.SMClin.usuarioAtual(); if (eu && eu.pode.direto) return; try { const r = await servidor({ acao: "avisar" }); await guardar({ aviso: !!r.aviso }); } catch (e) { /* servidor antigo: tenta na próxima */ } }
 
-  root.SMCobrar = { chavePix, pix, crc16, qr, qrSvg, TAXAS, taxa, cfg, lerBol, mudarBol, conferir, criar, cancelar, adiar, cobrarParcela, baixar, servidor, casaTap, acharTap, perguntaTap, ligarAviso, trazerDoSite, mensagem, mostrar, painel, configurar };
+  root.SMCobrar = { chavePix, pix, crc16, qr, qrSvg, TAXAS, taxa, cfg, guardar, lerBol, mudarBol, conferir, criar, cancelar, adiar, cobrarParcela, baixar, servidor, casaTap, acharTap, perguntaTap, ligarAviso, trazerDoSite, mensagem, mostrar, painel, configurar };
   if (typeof module !== "undefined" && module.exports) module.exports = root.SMCobrar;
 })(typeof globalThis !== "undefined" ? globalThis : this);
