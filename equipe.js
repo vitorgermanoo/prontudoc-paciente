@@ -40,8 +40,9 @@
       ...segue(() => (!UFS.includes(D.cro.uf) ? "Confira o estado do CRO. Exemplo: SP." : !D.cro.numero ? "Escreva o número do CRO." : !D.esp.length ? "Marque pelo menos uma área." : "")));
   }
   const sobre = () => mostra("Um pouco sobre você", "Rapidinho. Ajuda a clínica a se organizar.", escolhe("Em quais dias você trabalha?", ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((x) => [x, x]), (v) => D.resp.dias.includes(v), (v) => vira(D.resp.dias, v)),
+    ...(["asb", "tsb"].includes(c.funcao) ? [escolhe("Você realiza radiografias?", [[true, "Sim"], [false, "Não"]], (v) => D.resp.raio === v, (v) => { D.resp.raio = v; }, true)] : []),
     campo("Em uma emergência, quem avisamos? (opcional)", [D.resp, "emergencia"], { placeholder: "Nome e telefone", maxlength: "90", autocomplete: "off" }), campo("Já usou outro sistema de clínica? (opcional)", [D.resp, "sistema"], { placeholder: "Qual?", maxlength: "60", autocomplete: "off" }), campo("Algo que a clínica precisa saber? (opcional)", [D.resp, "obs"], { placeholder: "Ex.: horário de saída, alergia", maxlength: "300", autocomplete: "off" }),
-    ...segue(() => (D.resp.dias.length ? "" : "Marque os dias em que você trabalha.")));
+    ...segue(() => (!D.resp.dias.length ? "Marque os dias em que você trabalha." : ["asb", "tsb"].includes(c.funcao) && typeof D.resp.raio !== "boolean" ? "Responda se você realiza radiografias." : "")));
   function senha() {
     const REQ = [["8 caracteres ou mais", (s) => s.length >= 8], ["Uma letra", (s) => /[a-z]/i.test(s)], ["Um número", (s) => /\d/.test(s)]], l = campo(c.novo ? "Senha" : "Senha nova", [D, "senha"], { type: "password", autocomplete: "new-password", maxlength: "72" }), i = l.querySelector("input"), rq = el("ul", "rq"), li = REQ.map(([t]) => el("li", "", t)), v = el("button", "", "Mostrar", { type: "button" }), cx = el("div", "sn"), conta = () => REQ.forEach((r, k) => li[k].classList.toggle("ok", r[1](i.value)));
     rq.append(...li); i.addEventListener("input", conta); conta(); v.onclick = () => { const p = i.type === "password"; i.type = p ? "text" : "password"; v.textContent = p ? "Esconder" : "Mostrar"; }; cx.append(l, v);
